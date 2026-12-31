@@ -1,8 +1,9 @@
 extends Node3D
-## Builds the arena, then adds the hero, the camera and the practice targets.
+## Builds the arena, then adds the hero, camera, screen info and monsters.
 
 const Hero := preload("res://scripts/hero.gd")
-const Target := preload("res://scripts/practice_target.gd")
+const Monster := preload("res://scripts/monster.gd")
+const Hud := preload("res://scripts/hud.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
 const FLOOR_SHADER := """
@@ -18,22 +19,56 @@ void fragment() {
 }
 """
 
+var _hero: Node3D
+var _respawn_left := 0.0
+
 
 func _ready() -> void:
 	_build_light()
 	_build_arena()
 
-	var hero := Hero.new()
-	add_child(hero)
+	_hero = Hero.new()
+	add_child(_hero)
 
 	var camera := CameraRig.new()
-	camera.hero = hero
+	camera.hero = _hero
 	add_child(camera)
 
-	for spot in [Vector3(0, 0, -5), Vector3(1.6, 0, -5.6), Vector3(-6, 0, -2), Vector3(6, 0, 3)]:
-		var target := Target.new()
-		target.position = spot
-		add_child(target)
+	var hud := Hud.new()
+	hud.hero = _hero
+	add_child(hud)
+
+
+func _physics_process(delta: float) -> void:
+	_respawn_left -= delta
+	if _respawn_left > 0.0 or _hero.is_dead():
+		return
+	if get_tree().get_nodes_in_group("enemies").size() < Tuning.monster_count:
+		_respawn_left = Tuning.monster_respawn_time
+		_spawn_monster()
+
+
+func _spawn_monster() -> void:
+	var edge: float = Tuning.arena_size / 2.0 - 1.5
+	for attempt in 20:
+		var spot := Vector3(randf_range(-edge, edge), 0, randf_range(-edge, edge))
+		if spot.distance_to(_hero.global_position) < 9.0 or not _spot_free(spot):
+			continue
+		var monster := Monster.new()
+		monster.hero = _hero
+		monster.position = spot
+		add_child(monster)
+		return
+
+
+func _spot_free(spot: Vector3) -> bool:
+	var ball := SphereShape3D.new()
+	ball.radius = 0.7
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = ball
+	query.transform.origin = spot + Vector3.UP
+	query.collision_mask = 1 | 4
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _build_light() -> void:

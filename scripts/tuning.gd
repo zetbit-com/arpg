@@ -1,6 +1,26 @@
 extends Node
 ## ALL GAME NUMBERS LIVE HERE. Distances are in metres, times in seconds.
 
+# --- Hero ---
+var hero_health := 100.0
+
+# --- Dodge roll (space) ---
+var roll_distance := 4.6
+var roll_time := 0.34                # nothing can hurt you during the roll
+var roll_pause := 0.06               # shortest wait before the next roll
+
+# --- Monster ---
+var monster_health := 30.0
+var monster_speed := 4.6
+var monster_damage := 8.0
+var monster_attack_range := 1.7      # starts its attack this close
+var monster_attack_reach := 2.3      # the strike can hit this far
+var monster_windup := 0.5            # warning time (orange glow) before the strike
+var monster_rest := 0.8              # pause after a strike
+var monster_lunge_speed := 7.0
+var monster_count := 5               # how many are alive at once
+var monster_respawn_time := 1.2
+
 # --- Hero movement ---
 var hero_speed := 7.0
 var hero_acceleration := 70.0        # higher = starts and stops more sharply

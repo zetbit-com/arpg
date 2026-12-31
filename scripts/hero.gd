@@ -1,7 +1,10 @@
 extends CharacterBody3D
-## The player: WASD to move, mouse to aim, left click to swing.
+## The player: WASD to move, mouse to aim, left click to swing, space to roll.
 
 const CHEST_HEIGHT := 0.9
+const DamageNumber := preload("res://scripts/damage_number.gd")
+
+var health: float = Tuning.hero_health
 
 var _aim := Vector3.FORWARD
 var _model: Node3D
@@ -13,6 +16,12 @@ var _windup_left := -1.0      # time until the current swing lands, -1 = none
 var _click_left := 0.0        # remembers a click made slightly too early
 var _swing_side := 1.0
 var _swing_tween: Tween
+var _roll_left := 0.0         # time left in the current roll
+var _roll_pause_left := 0.0
+var _roll_press_left := 0.0   # remembers space pressed slightly too early
+var _roll_way := Vector3.FORWARD
+var _body_material: StandardMaterial3D
+var _hurt_tween: Tween
 
 
 func _ready() -> void:
@@ -25,12 +34,23 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_click_left = Tuning.attack_click_memory
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE:
+		_roll_press_left = 0.2
 
 
 func _physics_process(delta: float) -> void:
-	_move(delta)
+	if is_dead():
+		return
 	_attack_left -= delta
 	_click_left -= delta
+	_roll_press_left -= delta
+	_roll_pause_left -= delta
+	if _roll_left <= 0.0 and _roll_press_left > 0.0 and _roll_pause_left <= 0.0:
+		_start_roll()
+	if _roll_left > 0.0:
+		_roll(delta)
+		return
+	_move(delta)
 
 	if _attack_left <= 0.0:
 		_update_aim()
@@ -43,16 +63,81 @@ func _physics_process(delta: float) -> void:
 			_land_attack()
 
 
-func _move(delta: float) -> void:
+func is_dead() -> bool:
+	return health <= 0.0
+
+
+func take_hit(damage: float) -> void:
+	if is_dead() or _roll_left > 0.0:
+		return
+	health = maxf(health - damage, 0.0)
+	get_parent().add_child(DamageNumber.new().setup(
+			damage, global_position + Vector3.UP * 2.0, Color(1.0, 0.35, 0.3)))
+	get_viewport().get_camera_3d().shake()
+	if _hurt_tween:
+		_hurt_tween.kill()
+	_body_material.emission_energy_multiplier = 1.5
+	_hurt_tween = create_tween()
+	_hurt_tween.tween_property(_body_material, "emission_energy_multiplier", 0.0, 0.2)
+	if is_dead():
+		create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
+				.tween_property(_model, "rotation:x", PI / 2.0, 0.3)
+
+
+## Rolls where you walk, or where you aim when standing still.
+## It cancels a swing, and passes through monsters so you never get trapped.
+func _start_roll() -> void:
+	_roll_press_left = 0.0
+	_roll_left = Tuning.roll_time
+	_attack_left = 0.0
+	_windup_left = -1.0
+	if _swing_tween:
+		_swing_tween.kill()
+	_sword_pivot.rotation.y = -0.7
+	_update_aim()
+	_roll_way = _walk_wish()
+	if _roll_way == Vector3.ZERO:
+		_roll_way = _aim
+	collision_mask = 1
+	collision_layer = 0
+
+
+func _roll(delta: float) -> void:
+	_roll_left -= delta
+	# Fast at the start, slower at the end.
+	var done := clampf(1.0 - _roll_left / Tuning.roll_time, 0.0, 1.0)
+	var pace := lerpf(1.35, 0.65, done)
+	velocity = _roll_way * pace * Tuning.roll_distance / Tuning.roll_time
+	move_and_slide()
+	global_position.y = 0.0
+
+	var turn := Basis(Vector3.UP, atan2(-_roll_way.x, -_roll_way.z)) * Basis(Vector3.RIGHT, -TAU * done)
+	var middle := Vector3.UP * CHEST_HEIGHT
+	_model.transform = Transform3D(turn, middle - turn * middle)
+
+	if _roll_left <= 0.0:
+		_model.transform = Transform3D.IDENTITY
+		_model.rotation.y = atan2(-_roll_way.x, -_roll_way.z)
+		collision_mask = 1 | 4
+		collision_layer = 2
+		velocity = _walk_wish() * Tuning.hero_speed
+		_roll_pause_left = Tuning.roll_pause
+
+
+func _walk_wish() -> Vector3:
 	var wish := Vector3.ZERO
 	if Input.is_physical_key_pressed(KEY_W): wish.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S): wish.z += 1.0
 	if Input.is_physical_key_pressed(KEY_A): wish.x -= 1.0
 	if Input.is_physical_key_pressed(KEY_D): wish.x += 1.0
+	return wish.normalized()
+
+
+func _move(delta: float) -> void:
 	var speed: float = Tuning.hero_speed
 	if _attack_left > 0.0:
 		speed *= Tuning.attack_move_factor
-	velocity = velocity.move_toward(wish.normalized() * speed, Tuning.hero_acceleration * delta)
+	velocity = velocity.move_toward(_walk_wish() * speed, Tuning.hero_acceleration * delta)
 	move_and_slide()
 	global_position.y = 0.0
 
@@ -142,6 +227,10 @@ func _build_body() -> void:
 	body_mesh.radius = 0.45
 	body_mesh.height = 1.8
 	_add_part(_model, body_mesh, Vector3(0, 0.9, 0), Color(0.25, 0.55, 0.9))
+	_body_material = body_mesh.material
+	_body_material.emission_enabled = true
+	_body_material.emission = Color(1.0, 0.1, 0.05)
+	_body_material.emission_energy_multiplier = 0.0
 
 	var visor := BoxMesh.new()
 	visor.size = Vector3(0.5, 0.16, 0.25)

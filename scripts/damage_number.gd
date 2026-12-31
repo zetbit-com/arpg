@@ -2,11 +2,13 @@ extends Label3D
 ## A number that pops up, floats and fades away. Use: DamageNumber.new().setup(...)
 
 var _start := Vector3.ZERO
+var _color := Color(1.0, 0.92, 0.55)
 
 
-func setup(amount: float, spot: Vector3) -> Label3D:
+func setup(amount: float, spot: Vector3, color := Color(1.0, 0.92, 0.55)) -> Label3D:
 	text = str(roundi(amount))
 	_start = spot + Vector3(randf_range(-0.35, 0.35), 0, 0)
+	_color = color
 	return self
 
 
@@ -19,7 +21,7 @@ func _ready() -> void:
 	font_size = 96
 	outline_size = 24
 	pixel_size = 0.007 * Tuning.number_size
-	modulate = Color(1.0, 0.92, 0.55)
+	modulate = _color
 	global_position = _start
 	scale = Vector3.ONE * 1.5
 

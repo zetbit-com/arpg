@@ -14,11 +14,12 @@ Names, art and story must be original.
 
 ## Plan
 First playable version only:
-- [x] Arena, fixed camera, WASD, mouse aim, left click attack, practice targets
+- [x] Arena, fixed camera, WASD, mouse aim, left click attack, practice targets (now replaced by monsters)
 - [x] Damage numbers, camera shake
-- [ ] Monster that chases, attacks, has health and dies
-- [ ] Health and mana on screen, death and instant restart
-- [ ] Right click skill, space dodge roll
+- [x] Monster that chases, attacks, has health and dies
+- [x] Health on screen, death and instant restart (R)
+- [x] Space dodge roll, like Path of Exile 2: rolls where you walk, no cooldown, cancels a swing, cannot be hurt
+- [ ] Right click skill, with mana on screen
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
 more skills and modifiers; levels and small passive tree; more monsters and a boss; random maps;
@@ -28,8 +29,12 @@ better graphics and sound.
 - Skills: gem system like Path of Exile 2, skill gems changed by support gems.
 - Crafting: simple, like Torchlight Infinite. Spend a currency and roll the stat you want.
   Show every prefix and suffix, the range it can roll, and its chance.
-- Loot: pick up items from a distance with a key. The owner said "A", but A is also walk left: ask which key.
+- Items: borrow Torchlight Infinite's system, basic stats only at first, no advanced stats.
+- Loot: pick up items from a distance with F.
 - Levelling: no campaign. Level up in an endless-monsters mode like Diablo 4's Helltide.
+  Levels 1-100 are the main progression; the endgame starts after 100.
+- Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
+  They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
 
 ## Decisions
