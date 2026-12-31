@@ -234,7 +234,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.has("gives"):
 		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
 		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
-	lines.append(["Mana: %d       Uses per second: %.1f" % [ceili(stats.mana), 1.0 / stats.time], white])
+	lines.append(["Mana: %d" % ceili(stats.mana) + ("       Uses per second: %.1f" % (1.0 / stats.time) if stats.wait <= 0.0 else ""), white])
 	if stats.form in ["area", "ring", "comet"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
 		lines.append(["Radius: %.1f metres" % stats.blast, white])
 	if stats.form == "chain":

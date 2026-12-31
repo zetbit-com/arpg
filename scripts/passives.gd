@@ -31,11 +31,11 @@ const TEXT := {
 	"move_speed": "%s%% faster walking", "roll": "Rolls %s%% farther", "potion": "Potions give %s%% more",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot",
 	"crit": "+%s%% critical chance", "crit_damage": "Critical hits deal %s%% more", "poison": "Poison deals %s%% more",
-	"poison_hit": "Every hit poisons for %s%% of its damage", "leech": "+%s health for each hit",
+	"poison_hit": "Every hit, also of minions, poisons for %s%% of its damage", "leech": "+%s health for each hit, also of minions",
 	"guard": "%s%% less damage taken", "dodge": "+%s%% chance to avoid a hit", "frail": "%s%% less health",
-	"reach": "Melee attacks reach %s%% farther", "shots": "+%s projectile for all shots", "ricochet": "Projectiles jump to %s more monsters",
-	"homing": "Projectiles curve towards monsters", "fork": "Projectiles split in two", "back": "Projectiles come back to you",
-	"again": "Area skills strike again for %s%%", "ready": "Movement and buff skills are ready %s%% sooner", "buff_time": "Buffs last %s%% longer",
+	"reach": "Melee attacks reach %s%% farther", "shots": "All shots have +%s projectile", "ricochet": "Projectiles jump on to another monster (+%s)",
+	"homing": "Projectiles curve towards monsters", "fork": "Projectiles split in two behind the first monster", "back": "Projectiles fly back to you and hit everything again",
+	"again": "Area skills strike a second time for %s%% of the damage", "ready": "Movement and buff skills are ready %s%% sooner", "buff_time": "Buffs last %s%% longer",
 	"minion_damage": "Minions deal %s%% more damage", "minion_speed": "Minions attack and run %s%% faster", "minion_life": "Minions stay %s%% longer",
 	"minion_guard": "Minions take %s%% less damage", "minions": "+%s minions at the same time",
 	"elite": "%s%% more damage to elites and bosses", "armour": "+%s armour",
@@ -285,6 +285,8 @@ func has(id: String) -> bool:
 func stat_text(stat: String, value: float) -> String:
 	if stat == "projectiles":
 		return "Fireball throws %d more fireball%s" % [value, "" if value == 1 else "s"]
+	if stat in ["homing", "fork", "back"]:   # they work or they do not, without a number
+		return TEXT[stat]
 	if value < 0.0:
 		return TEXT[stat].replace("more", "less").replace("faster", "slower").replace("+%s", "-%s") % String.num(-value, 1).trim_suffix(".0")
 	return TEXT[stat] % String.num(value, 1).trim_suffix(".0")

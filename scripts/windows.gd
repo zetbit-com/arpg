@@ -513,8 +513,8 @@ func _fill_cutting() -> void:
 func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 	# First the skills of the weapon in the hand. The others only when asked for, there are many.
 	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 22)
+	grid.columns = 7 if _other_weapons else 1
+	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 6)
 	list.add_child(grid)
 	for id: String in Gems.SKILLS:
@@ -538,7 +538,8 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 		var kind: String = {"single": "one target", "area": "many targets", "buff": "buff", "move": "movement"}[Gems.SKILLS[id].role]
 		if Gems.SKILLS[id].form == "minion":
 			kind = "minions"
-		row.add_child(_make_choice("%s  (%s)\n%s" % [Gems.SKILLS[id].name, kind if not _other_weapons else Gems.SKILLS[id].weapon, text], Gems.SKILLS[id].color.lightened(0.15), useless, action))
+		if not _other_weapons:   # those are only pictures, their tooltip says the rest
+			row.add_child(_make_choice("%s  (%s)\n%s" % [Gems.SKILLS[id].name, kind, text], Gems.SKILLS[id].color.lightened(0.15), useless, action))
 		picture.mouse_entered.connect(func() -> void: tooltip.show_for(picture, Skills.describe(id), _left))
 		picture.mouse_exited.connect(tooltip.hide_for)
 		row.modulate.a = 0.5 if useless else 1.0

@@ -29,6 +29,7 @@ First playable version only:
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
 - [x] Events: the Rift, the Blood Circle, the Last Journey
+- [x] Six classes with 33 skills, minions, buffs, movement skills; skill tree zones for all of them
 - [x] A red portal to harder maps, +1 to +5
 - [x] Skill tree with the Mage zone and the shared middle
 - [x] Levels 1-60, one skill point each, monsters always at the level of the hero
@@ -67,7 +68,8 @@ better graphics and sound.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
 - Planned classes by weapon (owner): sword, staff (Mage), bow, crossbow, dagger, sceptre (summoner).
-- Classes: the class decides the first weapon (`classes` in `tuning.gd`): Mage has a staff, Warrior a sword but no skills of his own yet. More weapon types and skills come later.
+- Classes (all six work): Mage (staff), Warrior (sword), Ranger (bow), Hunter (crossbow), Assassin (dagger), Summoner (sceptre). `classes` in `tuning.gd`: first weapon, color, small bonus.
+  Owner's pattern: every class has at least one skill for a single target, one area, one buff and one movement skill (`role` in `skill_list.gd`). Inspiration is Path of Exile 2, with our own names.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
@@ -90,7 +92,7 @@ better graphics and sound.
 - The window for making a support has one row for each tier with round icons (`_draw_support`); each support stands in the row of its first tier (`from`), and rows too good for the gem are hidden.
 - Look: flat and cartoon-like, simple shapes with a dark outline, no downloaded models (owner likes a simple, 2D-like look).
   `themes.gd` has the colors of each map theme (meadow, beach, snow, cave, autumn, desert, swamp, lava, each with a name shown by `map_title.gd`; the map seed picks one; `sea` = water or lava instead of walls), `scenery.gd` trees and flowers,
-  `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the Mage and Warrior and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
+  `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the six classes and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
   Tall scenery never stands just south of the path, because the camera looks from there.
 - A raw support first shows the G window to pick the spell. If its 3 sockets are full, the new support always goes to the bag and the player decides (owner asked for this).
 - Skill gems in the bag can be recycled into a raw support gem (`recycle_tier`), but never the only skill gem, because a hero without one gets the next for certain.
@@ -112,9 +114,9 @@ better graphics and sound.
 - The built game also updates itself (`updater.gd`, started by the menu): asks GitHub at the start, downloads, checks the SHA-256, and a PowerShell script swaps the files after the game has closed. "dev" never updates. An update that failed once is not tried again by itself.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
-  Round tree: a middle for everybody and six class zones: Mage (staff), Summoner (sceptre), Assassin (dagger), Warrior (sword), Hunter (crossbow), Ranger (bow). Only the Mage zone works, the others are locked copies until their class exists: add a zone to `ZONES` with the id of the class.
+  Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.
+  The owner finds plain damage nodes boring: big nodes should do something (skills that trigger other skills, chain, split, spread, explode).
   Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
-  Until the sword has a zone, `sword_bonus_per_level` keeps it from falling behind.
 - Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), a random number (1 to 4) in each map, planned in `map.gd`; the path gets longer when they need the room, with about the same number of normal groups (owner asked for this):
   The Rift (owner: like Abyss): a crack opens when a hero comes close, monsters climb out; it can be walked over.
   Blood Circle (like Ritual): F at the altar, a ring closes, three waves; nobody inside can leave.
@@ -130,7 +132,12 @@ better graphics and sound.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
 - The game starts in full screen; F11 switches.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import; the small `.import` files with `importer="keep"` put them into the built game), made by `tools/make_sounds.py`.
-- A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
+- A new skill: texts in `skill_list.gd`, numbers in `skills` in `tuning.gd` (all possible numbers: `EMPTY` in `gems.gd`), a picture in `_picture` in `icons.gd`. Usually no other code: `form` says how it works
+  (shot = `fireball.gd`, area/line = `area_hit.gd`, strike, chain, ring, comet, minion = `minion.gd`, move, buff), `_make` in `hero.gd` builds it, also for the copies of other players.
+- Every hit of the own hero goes through `Triggers.strike` (`triggers.gd`): critical hits, poison, and rules (`does`) of the skill tree and of buffs that make one skill call another. What a rule makes starts no other rules, except by killing.
+- `Gear.total(stat)` = gear + skill tree + class bonus + active buffs. "spell" and "cast_speed" count for all skills of all classes; "phys" is damage without an element.
+- Buffs and waiting times are in `skills.gd`. Minions belong to a hero, live only on his PC with damage, the others see a copy; monsters attack minions that are clearly closer (`Net.nearest_target`), bosses never.
+- A boss always drops a raw skill gem until the hero has 4 skills.
 - `scripts/map.gd` makes a new random map every time the scene loads (start, portal, New map in the menu). Monsters are all placed at the start and do not respawn.
 - Characters: `scripts/save.gd` keeps the list; every character has a folder with his files. `Save.choose(id)` loads one.
 - The save folder is still named ARPG (`custom_user_dir_name` in project.godot), so renaming the game keeps the saved gems.
