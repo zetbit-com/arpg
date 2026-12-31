@@ -250,11 +250,9 @@ func _fill_pool(side: VBoxContainer) -> void:
 	side.add_child(craft)
 	if craft.disabled:
 		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
-	var back := _wide_button("Back to equipment", 385)
-	back.pressed.connect(func() -> void:
+	side.add_child(_back_button("Back to equipment", 385, func() -> void:
 		_craft_item = {}
-		_rebuild.call_deferred())
-	side.add_child(back)
+		_rebuild.call_deferred()))
 
 
 func _craft() -> void:
@@ -327,6 +325,29 @@ func _wide_button(text: String, wide: float) -> Button:
 	return button
 
 
+## Blue and with an arrow, so it is easy to find.
+func _back_button(text: String, wide: float, action: Callable) -> Button:
+	var button := _wide_button("       " + text, wide)
+	button.custom_minimum_size.y = 44
+	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.add_theme_font_size_override("font_size", 20)
+	button.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.13, 0.25, 0.42) if state == "normal" else Color(0.19, 0.36, 0.58)
+		box.border_color = Color(0.45, 0.68, 0.95)
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(5)
+		box.content_margin_left = 10
+		button.add_theme_stylebox_override(state, box)
+	button.draw.connect(func() -> void:
+		var tip := Vector2(16, button.size.y / 2.0)
+		for way: Vector2 in [Vector2(18, 0), Vector2(8, -8), Vector2(8, 8)]:
+			button.draw_line(tip, tip + way, Color(0.92, 0.96, 1.0), 3.0, true))
+	button.pressed.connect(action)
+	return button
+
+
 # --- Left side: socketed gems ---
 
 ## With pick, a click chooses the spell that a new support is for.
@@ -386,7 +407,7 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 	if pick:
 		list.add_child(_text("Click the spell that should get the new support." if Gems.skill_slots.any(func(skill: Dictionary) -> bool: return not skill.is_empty()) \
 				else "You have no spell yet. Cut a raw skill gem and socket it first.", 16, GREY))
-		_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
+		list.add_child(_back_button("Back", 200, _open.bind(_page)))
 		return
 	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
 
@@ -451,7 +472,7 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 		row.add_child(picture)
 		row.add_child(_make_choice(Gems.SKILLS[id].name + "\n" + text, Gems.SKILLS[id].color, useless, action))
 		row.modulate.a = 0.5 if useless else 1.0
-	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
+	list.add_child(_back_button("Back", 200, _open.bind(_page)))
 
 
 ## One row for each tier, with the supports that start to exist there.
@@ -483,9 +504,9 @@ func _list_supports(list: VBoxContainer) -> void:
 			row.add_child(_support_tile(id, tier))
 	if Gems.SKILLS[_cut_for].supports.any(func(id: String) -> bool: return Tuning.supports[id].from < tier):
 		list.add_child(_text("Better gems unlock more supports.", 16, GREY))
-	_add_choice(list, "Back", Color.WHITE, false, func() -> void:
+	list.add_child(_back_button("Back", 200, func() -> void:
 		_cut_for = ""
-		_rebuild.call_deferred())
+		_rebuild.call_deferred()))
 
 
 func _tier_badge(tier: int) -> Label:
