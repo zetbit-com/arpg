@@ -187,6 +187,8 @@ func _potion(color: Color, key: String, left: float) -> ProgressBar:
 
 func _label(text: String, size: int) -> Label:
 	var label := Label.new()
+	label.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.07, 0.9))
+	label.add_theme_constant_override("outline_size", 6)   # readable on bright maps
 	label.text = text
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

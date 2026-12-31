@@ -1,6 +1,8 @@
 extends Node3D
 ## A slow glowing ball thrown by a boss or a spitter. Rolling goes through it.
 
+const Effects := preload("res://scripts/effects.gd")
+
 var hero: Node3D
 var way := Vector3.FORWARD
 var damage := 10.0
@@ -19,6 +21,7 @@ func _ready() -> void:
 	var ball := MeshInstance3D.new()
 	ball.mesh = mesh
 	add_child(ball)
+	Effects.trail(self, Color(color, 0.8), Color(color, 0.0), 10, 0.22, 0.3, 0.0)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.5

@@ -7,21 +7,55 @@ const SHAPES := ["winding", "s_curve", "zigzag", "circle", "spiral", "horseshoe"
 const ROCK_THICKNESS := 6      # cells of rock around the path
 const WALL_HEIGHT := 1.3
 
-const FLOOR_SHADER := """
+const Themes := preload("res://scripts/themes.gd")
+const Scenery := preload("res://scripts/scenery.gd")
+
+## Flat patches of two colors on top, one color on the sides. The halls also have tiles.
+const GROUND_SHADER := """
 shader_type spatial;
+uniform vec3 color_a : source_color;
+uniform vec3 color_b : source_color;
+uniform vec3 side : source_color;
+uniform float lines;
 varying vec3 world;
-void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying float up;
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up = NORMAL.y; }
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
+float soft(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+}
 void fragment() {
+	float patches = smoothstep(0.47, 0.53, soft(world.xz * 0.35) * 0.65 + soft(world.xz * 1.3) * 0.35);
 	vec2 cell = world.xz / 2.0;
 	vec2 edge = abs(fract(cell - 0.5) - 0.5) / fwidth(cell);
-	float line = 1.0 - clamp(min(edge.x, edge.y), 0.0, 1.0);
-	vec3 stone = mix(vec3(0.15, 0.15, 0.165), vec3(0.215, 0.205, 0.20), dice(floor(cell)));
-	ALBEDO = mix(stone, vec3(0.09, 0.09, 0.10), line * 0.7);
-	ROUGHNESS = 0.95;
+	float line = (1.0 - clamp(min(edge.x, edge.y), 0.0, 1.0)) * lines;
+	vec3 color = mix(color_a, color_b, mix(patches, dice(floor(cell)), lines));
+	color = mix(color, color_a * 0.55, line * 0.7);
+	ALBEDO = mix(side, color, step(0.5, up));
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+"""
+const WATER_SHADER := """
+shader_type spatial;
+uniform vec3 color_a : source_color;
+uniform vec3 color_b : source_color;
+varying vec3 world;
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = world.xz * 0.55;
+	p += vec2(sin(p.y * 1.3 + TIME * 0.7), cos(p.x * 1.1 + TIME * 0.6)) * 0.6;
+	float waves = sin(p.x * 1.7 + TIME * 0.5) * cos(p.y * 1.9 - TIME * 0.4);
+	float foam = 1.0 - smoothstep(0.03, 0.06, abs(waves - 0.35));
+	ALBEDO = mix(mix(color_a, color_b, smoothstep(-0.05, 0.05, waves)), vec3(0.80, 0.94, 0.97), foam * 0.7);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
 }
 """
 
+var theme := Themes.current()
 var path := PackedVector3Array()      # middle of the path, one point every 2 metres
 var packs: Array[PackedVector3Array] = []   # where each group of monsters stands
 var branches: Array = []              # other ways that leave the path and join it again
@@ -274,23 +308,30 @@ func _spot_of(cell: Vector2i) -> Vector3:
 # --- Building ---
 
 func _build_floor() -> void:
-	var shader := Shader.new()
-	shader.code = FLOOR_SHADER
-	var material := ShaderMaterial.new()
-	material.shader = shader
+	var look: Dictionary = Themes.ALL[theme]
+	var ground := _floor.duplicate()
+	if theme == "beach":   # sand below the stones at the shore too
+		ground.merge(_edge_cells())
 	var boxes: Array[Transform3D] = []
-	for area in _merge(_floor):
-		boxes.append(_box_transform(area, 0.2, -0.1))
-	_add_boxes(boxes, material)
+	for area in _merge(ground):
+		boxes.append(_box_transform(area, 1.0, -0.5))
+	_add_boxes(boxes, _shader(GROUND_SHADER, look.ground, look.ground[0].darkened(0.2), look.lines))
 
 
-func _build_walls() -> void:
+## The wall cells that touch the floor.
+func _edge_cells() -> Dictionary:
 	var wall := {}
 	for cell: Vector2i in _floor:
 		for x in range(-1, 2):
 			for y in range(-1, 2):
 				if not _floor.has(cell + Vector2i(x, y)):
 					wall[cell + Vector2i(x, y)] = true
+	return wall
+
+
+func _build_walls() -> void:
+	var look: Dictionary = Themes.ALL[theme]
+	var wall := _edge_cells()
 	# Only the inner edge blocks. The rock behind it is just to look at.
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -315,16 +356,47 @@ func _build_walls() -> void:
 					rock[near] = true
 					next.append(near)
 		edge = next
-	var rock_boxes: Array[Transform3D] = []
-	for area in _merge(rock):
-		rock_boxes.append(_box_transform(area, WALL_HEIGHT, WALL_HEIGHT / 2.0))
-	_add_boxes(rock_boxes, _plain(Color(0.23, 0.21, 0.25)))
+	if theme == "beach":
+		_build_sea(look)
+	else:
+		var rock_boxes: Array[Transform3D] = []
+		for area in _merge(rock):
+			rock_boxes.append(_box_transform(area, WALL_HEIGHT, WALL_HEIGHT / 2.0))
+		_add_boxes(rock_boxes, _shader(GROUND_SHADER, look.wall_top, look.wall_side, 0.0))
 
-	var stone_boxes: Array[Transform3D] = []
-	for cell: Vector2i in _rocks:
-		var height := randf_range(1.0, 1.7)
-		stone_boxes.append(_box_transform(Rect2i(cell, Vector2i.ONE), height, height / 2.0))
-	_add_boxes(stone_boxes, _plain(Color(0.38, 0.35, 0.37)))
+	var scenery := Scenery.new()
+	scenery.theme = theme
+	scenery.stone = look.stone
+	scenery.floor_cells = _floor
+	scenery.rocks = _rocks
+	scenery.edge = wall
+	scenery.outside = rock
+	scenery.top = WALL_HEIGHT
+	add_child(scenery)
+
+
+func _build_sea(look: Dictionary) -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(700, 700)
+	var sea := MeshInstance3D.new()
+	sea.mesh = plane
+	sea.material_override = _shader(WATER_SHADER, look.wall_top)
+	sea.position.y = -0.4
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
+
+
+func _shader(code: String, colors: Array, side := Color.BLACK, lines := 0.0) -> ShaderMaterial:
+	var shader := Shader.new()
+	shader.code = code
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("color_a", colors[0])
+	material.set_shader_parameter("color_b", colors[1])
+	if code == GROUND_SHADER:
+		material.set_shader_parameter("side", side)
+		material.set_shader_parameter("lines", lines)
+	return material
 
 
 ## Joins cells into as few rectangles as possible, so the map stays fast.
@@ -373,10 +445,3 @@ func _add_boxes(boxes: Array[Transform3D], material: Material) -> void:
 	visual.multimesh = many
 	visual.material_override = material
 	add_child(visual)
-
-
-func _plain(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.95
-	return material

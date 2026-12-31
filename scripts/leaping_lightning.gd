@@ -1,6 +1,8 @@
 extends Node3D
 ## Strikes the monster you aim at, then leaps to others close to it.
 
+const Effects := preload("res://scripts/effects.gd")
+
 var stats := {}
 var way := Vector3.FORWARD
 var mine := true   # false: made by another player, it only looks real
@@ -71,8 +73,12 @@ func _open_end() -> Vector3:
 
 
 func _show_bolt(points: PackedVector3Array) -> void:
+	for i in range(1, points.size()):
+		Effects.burst.call_deferred(get_parent(), points[i], Color(0.95, 0.97, 1.0), Color(0.45, 0.5, 1.0, 0.1), 8, 6.0, 0.1, 0.3)
+		Effects.mark.call_deferred(get_parent(), points[i], 0.5, Color(0.12, 0.1, 0.25, 0.4), 1.2)
+	Effects.flash.call_deferred(get_parent(), points[1], Color(0.6, 0.65, 1.0), 7.0)
 	var tween := create_tween().set_parallel()
-	for look: Array in [[0.22, Color(0.45, 0.6, 1.0, 0.45)], [0.07, Color(0.95, 0.97, 1.0, 1.0)]]:
+	for look: Array in [[0.3, Color(0.25, 0.35, 1.0, 0.8)], [0.1, Color(0.95, 0.97, 1.0, 1.0)]]:
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

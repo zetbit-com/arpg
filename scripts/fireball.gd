@@ -1,12 +1,14 @@
 extends Node3D
 ## Flies straight, explodes on the first monster or wall, and burns everything close by.
 
+const Effects := preload("res://scripts/effects.gd")
 const Burning := preload("res://scripts/burning.gd")
 
 var way := Vector3.FORWARD
 var mine := true              # false: thrown by another player, it only looks real
 var stats := {}               # damage, blast size, supports: see gems.gd
 var _flown := 0.0
+var _trail: CPUParticles3D
 var _pierce_left := 0
 var _target: Node3D           # the monster a homing ball follows
 var _burned: Array[Node3D] = []   # each ball hurts a monster only once
@@ -17,6 +19,11 @@ func _ready() -> void:
 	var size := 1.0 if stats.blast > 1.0 else 0.6
 	add_child(_ball(0.28 * size, stats.color, 1.0))
 	add_child(_ball(0.42 * size, stats.color.darkened(0.2), 0.35))
+	if stats.blast > 1.0:
+		add_child(_ball(0.16, Color(1.0, 0.95, 0.6), 1.0))
+		_trail = Effects.trail(self, Color(1.0, 0.75, 0.2, 0.95), Color(0.8, 0.15, 0.05, 0.0), 26, 0.3)
+	else:
+		_trail = Effects.trail(self, Color(stats.color.lightened(0.3), 0.9), Color(stats.color, 0.0), 12, 0.13, 0.25, 0.0)
 	var light := OmniLight3D.new()
 	light.light_color = stats.color
 	light.light_energy = 3.0
@@ -34,7 +41,7 @@ func _physics_process(delta: float) -> void:
 		# Stay just outside the wall, so the blast is not blocked by it.
 		global_position = wall.position - way * 0.1
 		_explode()
-		queue_free()
+		_finish()
 		return
 	global_position += step
 	_flown += step.length()
@@ -42,13 +49,13 @@ func _physics_process(delta: float) -> void:
 		if _flat_distance(enemy) < stats.catch + enemy.body_radius() - 0.45 and not _burned.has(enemy):
 			_explode()
 			if _pierce_left <= 0:
-				queue_free()
+				_finish()
 				return
 			_pierce_left -= 1
 			break
 	if _flown > Tuning.fireball_range:
 		_explode()
-		queue_free()
+		_finish()
 
 
 ## Turns towards a monster in front. Balls from the same cast prefer different monsters.
@@ -110,6 +117,7 @@ func _explode() -> void:
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
 
+	_show_sparks()
 	var blast := _ball(1.0, stats.color, 0.6)
 	blast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	blast.scale = Vector3.ONE * 0.4
@@ -120,6 +128,24 @@ func _explode() -> void:
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(blast.material_override, "albedo_color:a", 0.0, 0.25)
 	tween.chain().tween_callback(blast.queue_free)
+
+
+func _show_sparks() -> void:
+	var world := get_parent()
+	if stats.blast <= 1.0:
+		Effects.burst(world, global_position, stats.color.lightened(0.4), Color(stats.color, 0.0), 7, 4.0, 0.1, 0.3)
+		return
+	Effects.burst(world, global_position, Color(1.0, 0.9, 0.35), Color(1.0, 0.25, 0.05, 0.2), 16, 5.0 + stats.blast * 1.5, 0.22, 0.45)
+	Effects.burst(world, global_position, Color(0.3, 0.26, 0.26, 0.6), Color(0.2, 0.2, 0.2, 0.0), 7, 2.2, 0.6, 0.8, -2.0)
+	Effects.wave(world, global_position, stats.blast, Color(1.0, 0.7, 0.25, 0.9))
+	Effects.mark(world, global_position, stats.blast * 0.55, Color(0.1, 0.06, 0.05, 0.45), 2.5)
+	Effects.flash(world, global_position, stats.color, stats.blast * 3.0)
+
+
+## Gone, but the last flames of its trail stay for a moment.
+func _finish() -> void:
+	Effects.let_go(_trail, get_parent())
+	queue_free()
 
 
 func _flat_distance(enemy: Node3D) -> float:

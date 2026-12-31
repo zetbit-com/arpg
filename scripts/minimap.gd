@@ -52,7 +52,7 @@ func _uncover(middle: Vector2i) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.03, 0.05, 0.6))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.03, 0.05, 0.72))
 	var here := _spot(hero.global_position)
 	var shift := size / 2.0 - here
 	draw_texture_rect(_texture, Rect2(shift, Vector2(_image.get_size()) * SCALE), false)

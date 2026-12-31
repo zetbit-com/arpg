@@ -3,6 +3,9 @@ extends CharacterBody3D
 
 const DamageNumber := preload("res://scripts/damage_number.gd")
 const Loot := preload("res://scripts/loot.gd")
+const Shapes := preload("res://scripts/shapes.gd")
+const MonsterLooks := preload("res://scripts/monster_looks.gd")
+const Effects := preload("res://scripts/effects.gd")
 const BAR_WIDTH := 1.1
 
 var net_id := -1                   # its number, the same for all players
@@ -15,6 +18,7 @@ const ABILITIES := ["Swift", "Sturdy", "Savage", "Volatile", "Splitting", "Regen
 var rank := "normal"               # normal, magic or rare, see monster_ranks in tuning.gd
 var abilities: Array = []
 var kind := "brute"                # see monster_kinds in tuning.gd
+var look := "brute"                # which model, see monster_looks.gd
 var windup_time: float = Tuning.monster_windup
 var rest_time: float = Tuning.monster_rest
 var size := 1.0                    # 2 = twice as big
@@ -56,6 +60,7 @@ var _flash_tween: Tween
 ## Call this before adding it to the map.
 func set_kind(new_kind: String) -> void:
 	kind = new_kind
+	look = new_kind
 	var data: Dictionary = Tuning.monster_kinds[kind]
 	size = data.size
 	body_color = data.color
@@ -416,6 +421,7 @@ func _die_here(push: Vector3) -> void:
 	collision_layer = 0
 	_bar.visible = false
 	Sound.play("kill")
+	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
 	Net.local_hero.on_kill(_worth())
 	var drops := _drops()
 	for i in drops.size():
@@ -480,26 +486,10 @@ func _build_body() -> void:
 
 	_model = Node3D.new()
 	add_child(_model)
-	_material = StandardMaterial3D.new()
-	_material.albedo_color = body_color
+	_material = Shapes.new_paint(body_color)
 	_material.emission_enabled = true
 	_material.emission_energy_multiplier = 0.0
-	var mesh := CapsuleMesh.new()
-	mesh.radius = body_radius()
-	mesh.height = 1.7 * size
-	mesh.material = _material
-	var body := MeshInstance3D.new()
-	body.mesh = mesh
-	body.position.y = 0.85 * size
-	_model.add_child(body)
-	for x: float in [-0.17, 0.17]:
-		var eye := BoxMesh.new()
-		eye.size = Vector3(0.13, 0.1, 0.12) * size
-		eye.material = _flat_material(Color(1.0, 0.9, 0.3))
-		var eye_node := MeshInstance3D.new()
-		eye_node.mesh = eye
-		eye_node.position = Vector3(x, 1.35, -0.4) * size
-		_model.add_child(eye_node)
+	_model.add_child(MonsterLooks.build(look, _material, size))
 
 	# Health bar, tilted to face the fixed camera. Hidden until the first hit.
 	_bar = Node3D.new()

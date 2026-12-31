@@ -1,6 +1,7 @@
 extends Node3D
 ## Starts a map: light, the random map, the hero, camera, screen info, monsters and the portal.
 
+const Themes := preload("res://scripts/themes.gd")
 const Map := preload("res://scripts/map.gd")
 const Chest := preload("res://scripts/chest.gd")
 const Portal := preload("res://scripts/portal.gd")
@@ -105,20 +106,21 @@ func open_portal() -> void:
 
 
 func _build_light() -> void:
+	var look: Dictionary = Themes.ALL[Themes.current()]
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
-	sun.light_color = Color(1.0, 0.93, 0.82)
-	sun.light_energy = 1.3
+	sun.light_color = look.sun
+	sun.light_energy = look.sun_power
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 50.0
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.04, 0.04, 0.06)
+	env.background_color = look.sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.62, 0.8)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = look.shade
+	env.ambient_light_energy = look.shade_power
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)

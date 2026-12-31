@@ -15,6 +15,7 @@ var _calls_done := 0
 
 func _init() -> void:
 	size = 2.0
+	look = "boss"
 	body_color = Color(0.45, 0.16, 0.42)
 	attack_range = Tuning.boss_strike_range
 	attack_reach = Tuning.boss_strike_reach

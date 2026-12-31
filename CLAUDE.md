@@ -36,6 +36,7 @@ First playable version only:
 - [x] Magic groups and rare elites with random abilities, like Torchlight Infinite (`monster_ranks`)
 - [x] Minimap in the top right (`scripts/minimap.gd`), uncovers where the hero has been
 - [x] Comet; supports in tiers T7 to T1, 15 of them, most based on the popular ones of Path of Exile 2 (`supports` in `tuning.gd`)
+- [x] Graphics, first step: map themes, monster models, spell effects
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -82,6 +83,10 @@ better graphics and sound.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
 - Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
 - The window for making a support has one row for each tier with round icons (`_draw_support`); each support stands in the row of its first tier (`from`), and rows too good for the gem are hidden.
+- Look: flat and cartoon-like, simple shapes with a dark outline, no downloaded models (owner likes a simple, 2D-like look).
+  `themes.gd` has the colors of each map theme (meadow, beach, snow, cave; the map seed picks one), `scenery.gd` trees and flowers,
+  `monster_looks.gd` a model for each kind and the boss, `walk.gd` moves their legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
+  Tall scenery never stands just south of the path, because the camera looks from there.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

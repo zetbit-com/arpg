@@ -118,5 +118,7 @@ func _draw_slot(slot: Button, index: int) -> void:
 		"comet":
 			slot.draw_line(middle + Vector2(18, -20), middle + Vector2(-2, 4), Color(0.45, 0.7, 1.0, 0.6), 9.0, true)
 			slot.draw_circle(middle + Vector2(-5, 7), 12.0, Color(0.7, 0.9, 1.0))
+	slot.draw_string_outline(ThemeDB.fallback_font, Vector2(0, SLOT_SIZE + 17), Skills.SLOT_NAMES[index],
+			HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, 15, 6, Color(0.05, 0.04, 0.07, 0.9))
 	slot.draw_string(ThemeDB.fallback_font, Vector2(0, SLOT_SIZE + 17), Skills.SLOT_NAMES[index],
 			HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, 15, Color(0.85, 0.85, 0.85))

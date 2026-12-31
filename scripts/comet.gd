@@ -2,6 +2,7 @@ extends Node3D
 ## A big ball of ice that falls on a spot after a moment, hurts everything there and slows it.
 ## Its position is the spot on the ground.
 
+const Effects := preload("res://scripts/effects.gd")
 const HEIGHT := 15.0
 
 var stats := {}
@@ -9,6 +10,7 @@ var mine := true   # false: cast by another player, it only looks real
 var _ball: MeshInstance3D
 var _ring: MeshInstance3D
 var _fallen := 0.0
+var _trail: CPUParticles3D
 
 
 func _ready() -> void:
@@ -28,6 +30,7 @@ func _ready() -> void:
 	light.light_energy = 4.0
 	light.omni_range = 8.0
 	_ball.add_child(light)
+	_trail = Effects.trail(_ball, Color(0.9, 0.98, 1.0, 0.9), Color(0.4, 0.7, 1.0, 0.0), 40, 0.6, 0.4, 0.0)
 	var torus := TorusMesh.new()
 	torus.inner_radius = 0.93
 	torus.outer_radius = 1.0
@@ -69,6 +72,14 @@ func _land() -> void:
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
+	var world := get_parent()
+	Effects.let_go(_trail, world)
+	Effects.burst(world, global_position + Vector3.UP * 0.3, Color(0.85, 0.97, 1.0), Color(0.5, 0.8, 1.0, 0.5), 22, 6.0 + stats.blast * 1.5, 0.24, 0.7, 14.0, "cone")
+	Effects.burst(world, global_position + Vector3.UP * 0.2, Color(0.9, 0.96, 1.0, 0.6), Color(0.8, 0.9, 1.0, 0.0), 10, 3.5, 0.7, 0.7, 0.0)
+	Effects.wave(world, global_position, stats.blast * 1.05, Color(0.8, 0.95, 1.0, 0.95), 0.35)
+	Effects.mark(world, global_position, stats.blast * 0.8, Color(0.6, 0.87, 1.0, 0.5), 2.0)
+	Effects.spikes(world, global_position, stats.blast * 0.55, 8, 0.6)
+	Effects.flash(world, global_position + Vector3.UP, Color(0.5, 0.8, 1.0), stats.blast * 3.0, 5.0)
 	_ball.visible = false
 	_ring.visible = false
 	var sphere := SphereMesh.new()
