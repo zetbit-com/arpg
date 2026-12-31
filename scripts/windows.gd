@@ -412,7 +412,7 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 			_gold_border(gem)
 		row.add_child(gem)
 		var middle := VBoxContainer.new()
-		middle.custom_minimum_size.x = 480
+		middle.custom_minimum_size.x = 440
 		row.add_child(middle)
 		var title := "%s, level %d" % [Gems.SKILLS[skill.id].name, skill.level]
 		if not Skills.fits_weapon(skill.id):
@@ -424,15 +424,21 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 			for line: String in _stats_text(skill.id).split("\n"):
 				var stats := _text(line, 16, Color(0.75, 0.75, 0.8) if not line.begins_with("+") else Color(1.0, 0.82, 0.55))
 				stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				stats.custom_minimum_size.x = 480
+				stats.custom_minimum_size.x = 440
 				middle.add_child(stats)
 		elif free > 0:
 			middle.add_child(_text("%d empty socket%s" % [free, "" if free == 1 else "s"], 16, Color(0.35, 0.95, 0.4)))
 		else:
 			middle.add_child(_text("Sockets are full. The new support goes to your bag", 16, Color(1.0, 0.75, 0.4)))
-		for socket in Gems.SUPPORT_SOCKETS:
+		var sockets := HBoxContainer.new()
+		sockets.add_theme_constant_override("separation", 6)
+		row.add_child(sockets)
+		for socket: int in Tuning.most_sockets:
+			if socket >= skill.supports.size():
+				sockets.add_child(_locked_socket(socket + 1))
+				continue
 			var id: String = skill.supports[socket]
-			var button := _square(56) if id == "" else _support_button(id, 56)
+			var button := _square(48) if id == "" else _support_button(id, 48)
 			button.pressed.connect(on_click)
 			if i == Gems.chosen and not pick:
 				_gold_border(button)
@@ -446,13 +452,60 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 						[Gems.support_name(id, skill.tiers[socket]), Gems.SUPPORTS[id].color.lightened(0.35)],
 						[Gems.support_text(id, skill.tiers[socket]), Color.WHITE], [hint, GREY]], _left))
 				button.mouse_exited.connect(tooltip.hide_for)
-			row.add_child(button)
+			sockets.add_child(button)
 	if pick:
 		list.add_child(_text("Click the spell that should get the new support." if Gems.skill_slots.any(func(skill: Dictionary) -> bool: return not skill.is_empty()) \
 				else "You have no spell yet. Cut a raw skill gem and socket it first.", 16, GREY))
 		list.add_child(_back_button("Back", 200, _open.bind(_page)))
 		return
 	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
+
+
+## A socket that a Jeweler's Orb can open.
+func _locked_socket(number: int) -> Control:
+	var place := Control.new()
+	place.custom_minimum_size = Vector2(48, 48)
+	place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	place.draw.connect(func() -> void:
+		var c := Vector2(24, 24)
+		place.draw_arc(c, 15.0, 0, TAU, 28, Color(0.30, 0.29, 0.32), 1.5, true)
+		place.draw_rect(Rect2(c + Vector2(-5, -1), Vector2(10, 8)), Color(0.36, 0.35, 0.38))
+		place.draw_arc(c + Vector2(0, -1), 3.6, PI, TAU, 12, Color(0.36, 0.35, 0.38), 2.0, true))
+	place.mouse_entered.connect(func() -> void:
+		var names: Array[String] = []
+		for id: String in Tuning.orbs:
+			if Tuning.orbs[id].sockets >= number:
+				names.append(Tuning.orbs[id].name)
+		tooltip.show_for(place, [["Locked socket", Color(0.8, 0.78, 0.74)], ["Opened by a legendary item:", Color.WHITE], [" or ".join(names), Gems.LEGENDARY]], _left))
+	place.mouse_exited.connect(tooltip.hide_for)
+	return place
+
+
+## An orb: which skill gets the sockets? Skills that would gain nothing cannot be clicked.
+func _list_orb(list: VBoxContainer, orb: Dictionary) -> void:
+	var goal: int = Tuning.orbs[orb.id].sockets
+	var any := false
+	for skill: Dictionary in Gems.skill_slots:
+		if skill.is_empty():
+			continue
+		var have: int = skill.supports.size()
+		var useless := have >= goal
+		any = any or not useless
+		var action := _cut.bind(Gems.use_orb.bind(_cutting, skill.id))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		list.add_child(row)
+		var picture := _skill_button(skill.id, 64)
+		picture.disabled = useless
+		picture.pressed.connect(action)
+		row.add_child(picture)
+		row.add_child(_make_choice("%s\n%s" % [Gems.SKILLS[skill.id].name, "Already has %d sockets" % have if useless else "From %d to %d sockets" % [have, goal]],
+				Gems.SKILLS[skill.id].color.lightened(0.15), useless, action))
+		row.modulate.a = 0.45 if useless else 1.0
+	if not any:
+		list.add_child(_text("None of your skills would gain a socket. Keep the orb for later.", 16, Color(1.0, 0.75, 0.4)))
+	list.add_child(_text("Only skills in a skill slot are shown. The supports in it stay.", 16, GREY))
+	list.add_child(_back_button("Back", 200, _open.bind(_page)))
 
 
 func _pick_spell(id: String) -> void:
@@ -493,7 +546,10 @@ func _stats_text(id: String) -> String:
 
 func _fill_cutting() -> void:
 	var raw: Dictionary = Gems.bag[_cutting]
-	if raw.kind == "raw_skill":
+	if raw.kind == "orb":
+		_left = _panel(Vector2(60, 60), "Which skill gets %d sockets?" % Tuning.orbs[raw.id].sockets)
+		_list_orb(_left.get_child(0), raw)
+	elif raw.kind == "raw_skill":
 		_left = _panel(Vector2(60, 60), "What should this gem become?")
 		_list_skills(_left.get_child(0), raw)
 	elif _cut_for == "":
@@ -551,7 +607,7 @@ func _list_supports(list: VBoxContainer) -> void:
 	var tier: int = Gems.bag[_cutting].level
 	list.add_child(_text("Your gem is tier %d, so any of these becomes a T%d support." % [tier, tier], 17, GREY))
 	if not Gems.socketed_skill(_cut_for).supports.has(""):
-		list.add_child(_text("All 3 sockets are full, so the new support goes to your bag.", 17, Color(1.0, 0.75, 0.4)))
+		list.add_child(_text("All its sockets are full, so the new support goes to your bag.", 17, Color(1.0, 0.75, 0.4)))
 	for row_tier in range(7, tier - 1, -1):
 		var ids: Array = Gems.SKILLS[_cut_for].supports.filter(func(id: String) -> bool:
 			return Tuning.supports[id].from == row_tier)
@@ -802,7 +858,7 @@ func _show_hover(button: Control, item: Dictionary, slot: Variant) -> void:
 		if item.kind == "gear":
 			hint = "Left click: options and crafting.   Right click: %s." % ("take off" if slot is String else "wear")
 		else:
-			hint = "Left click: options.   Right click: %s." % ("cut" if item.kind.begins_with("raw") else "socket")
+			hint = "Left click: options.   Right click: %s." % ("use" if item.kind == "orb" else ("cut" if item.kind.begins_with("raw") else "socket"))
 	_hover = _float()
 	_fill_details(_hover.get_child(0), item)
 	if hint != "":
@@ -1086,7 +1142,7 @@ func _add_actions(list: VBoxContainer) -> void:
 			_action(row, "Break (1 shard)" if item.rarity == 2 else "Destroy", _break_selected)
 			_action(row, "Drop", _drop_selected)
 	else:
-		_action(row, "Cut" if item.kind.begins_with("raw") else "Socket", _use_item.bind(_selected))
+		_action(row, "Use" if item.kind == "orb" else ("Cut" if item.kind.begins_with("raw") else "Socket"), _use_item.bind(_selected))
 		if item.kind in ["skill", "raw_skill"]:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
 		_action(row, "Drop" if item.count == 1 else "Drop 1", _drop_selected)
@@ -1132,7 +1188,7 @@ func _use_item(slot: int) -> void:
 	if item.kind == "gear":
 		_page = "gear"
 		Gear.wear(slot)
-	elif item.kind.begins_with("raw"):
+	elif item.kind.begins_with("raw") or item.kind == "orb":
 		_cutting = slot
 		_cut_for = ""
 	else:
@@ -1212,10 +1268,30 @@ func _item_button(item: Dictionary, side: float) -> Button:
 		return _skill_button(item.id, side)
 	if item.kind == "support":
 		return _support_button(item.id, side)
+	if item.kind == "orb":
+		return _orb_button(item.id, side)
 	if item.kind != "gear":
 		return _gem_button(Gems.item_color(item), side, item.kind.begins_with("raw"))
 	var button := _square(side)
 	button.draw.connect(func() -> void: _draw_gear(button, item.get("type", item.id), Gear.RARITY_COLORS[item.rarity], side))
+	return button
+
+
+## A golden ball with one bright stone for each socket it gives.
+func _orb_button(id: String, side: float) -> Button:
+	var button := _square(side)
+	button.draw.connect(func() -> void:
+		var c := Vector2(side, side) / 2.0
+		var r := side * 0.36
+		button.draw_circle(c, r * 1.2, Color(Gems.LEGENDARY, 0.22), true, -1.0, true)
+		button.draw_circle(c, r, Color(0.32, 0.12, 0.02), true, -1.0, true)
+		button.draw_circle(c, r * 0.88, Gems.LEGENDARY, true, -1.0, true)
+		button.draw_circle(c - Vector2(r, r) * 0.22, r * 0.5, Color(1.0, 0.8, 0.4, 0.55), true, -1.0, true)
+		var stones: int = Tuning.orbs[id].sockets
+		for i in stones:
+			var at := c + Vector2.UP.rotated(TAU * i / stones) * r * 0.52
+			button.draw_circle(at, r * 0.2, Color(0.25, 0.08, 0.02), true, -1.0, true)
+			button.draw_circle(at, r * 0.14, Color(1.0, 0.97, 0.85), true, -1.0, true))
 	return button
 
 

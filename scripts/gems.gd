@@ -4,9 +4,9 @@ extends Node
 ## then you socket them. Everything here is saved between games.
 ##
 ## An item is a Dictionary: kind, id, level, count. An empty bag slot is {}.
-## Kinds: raw_skill, raw_support, skill, support, and gear (see gear.gd).
+## Kinds: raw_skill, raw_support, skill (with "sockets"), support, orb (legendary, see `orbs` in tuning.gd), and gear (see gear.gd).
 ## For supports and raw supports, level is the tier: 7 is the worst, 1 the best.
-## A socketed skill is {id, level, supports: ["", "", ""], tiers: [0, 0, 0]}, an empty slot is {}.
+## A socketed skill is {id, level, supports: ["", ""], tiers: [0, 0]}, one entry for each socket. An empty slot is {}.
 
 signal changed
 signal message(text: String)
@@ -16,7 +16,7 @@ const GEAR_SLOTS := 40      # the first slots of the bag are for gear
 const GEM_SLOTS := 20       # the rest is for gems
 const BAG_SIZE := GEAR_SLOTS + GEM_SLOTS
 const SKILL_SLOTS := 5
-const SUPPORT_SOCKETS := 3
+const LEGENDARY := Color(1.0, 0.52, 0.08)
 const MAX_LEVEL := 20
 
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -88,6 +88,10 @@ func load_character() -> void:
 			skill_slots[i] = old_slots[i]
 		if not file.get_value("gems", "has_tiers", false):
 			_add_tiers()
+		if not file.get_value("gems", "has_sockets", false):   # gems from before there were orbs keep their 3 sockets
+			for item: Dictionary in bag:
+				if item.get("kind", "") == "skill":
+					item.sockets = 3
 	_choose_any()
 	changed.emit()
 
@@ -103,7 +107,7 @@ func _add_tiers() -> void:
 		if skill.is_empty():
 			continue
 		skill.tiers = [0, 0, 0]
-		for i in SUPPORT_SOCKETS:
+		for i in 3:
 			skill.supports[i] = OLD_NAMES.get(skill.supports[i], skill.supports[i])
 			if skill.supports[i] != "":
 				skill.tiers[i] = tier
@@ -112,6 +116,7 @@ func _add_tiers() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("gems", "has_tiers", true)
+	file.set_value("gems", "has_sockets", true)
 	file.set_value("gems", "bag", bag)
 	file.set_value("gems", "craft_shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
@@ -133,7 +138,8 @@ func item_name(item: Dictionary) -> String:
 		"shards": return "%d Shards" % item.count if item.count > 1 else "1 Shard"
 		"raw_skill": return "Raw Skill Gem (level %d)" % item.level
 		"raw_support": return "Raw Support Gem (T%d)" % item.level
-		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level]
+		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level] + (", %d sockets" % sockets_of(item) if sockets_of(item) > Tuning.start_sockets else "")
+		"orb": return Tuning.orbs[item.id].name
 	return support_name(item.id, item.level)
 
 
@@ -141,7 +147,8 @@ func item_text(item: Dictionary) -> String:
 	match item.kind:
 		"raw_skill": return "Right click to cut it into a spell, or to raise the level of a spell you have."
 		"raw_support": return "Right click to cut it into a tier %d support of your choice. T1 is the best." % item.level
-		"skill": return "Right click to socket it."
+		"skill": return "%d sockets for supports. Right click to socket it." % sockets_of(item)
+		"orb": return "Legendary. Gives one of your skill gems %d sockets for supports. Right click to use it." % Tuning.orbs[item.id].sockets
 	return support_text(item.id, item.level) + " Right click to socket it."
 
 
@@ -152,6 +159,7 @@ func item_color(item: Dictionary) -> Color:
 		"raw_skill": return Color(0.55, 0.8, 0.95)
 		"raw_support": return Color(0.8, 0.8, 0.8)
 		"skill": return SKILLS[item.id].color
+		"orb": return LEGENDARY
 	return SUPPORTS[item.id].color
 
 
@@ -207,7 +215,8 @@ func find_same(item: Dictionary) -> int:
 		return -1
 	for i in bag.size():
 		var other: Dictionary = bag[i]
-		if not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level:
+		if not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
+				and (item.kind != "skill" or sockets_of(other) == sockets_of(item)):
 			return i
 	return -1
 
@@ -368,8 +377,60 @@ func recycle_tier(gem_level: int) -> int:
 	return maxi(Gear.best_tier(1 + roundi((gem_level - 1) * Tuning.gem_level_every)), 2)
 
 
+# --- Sockets and orbs ---
+
+func sockets_of(item: Dictionary) -> int:
+	return item.get("sockets", Tuning.start_sockets)
+
+
+## Sets the sockets of a socketed skill. An orb that would change nothing is never used up.
+func use_orb(bag_slot: int, id: String) -> bool:
+	var orb: Dictionary = bag[bag_slot]
+	var skill := socketed_skill(id)
+	if orb.get("kind", "") != "orb" or skill.is_empty():
+		return false
+	var goal: int = Tuning.orbs[orb.id].sockets
+	if skill.supports.size() >= goal:
+		message.emit("%s already has %d sockets" % [SKILLS[id].name, skill.supports.size()])
+		return false
+	_grow(skill, goal)
+	_take_one(bag_slot)
+	Sound.play("level_up")
+	message.emit("%s now has %d sockets" % [SKILLS[id].name, goal])
+	_save()
+	return true
+
+
+func _grow(skill: Dictionary, goal: int) -> void:
+	while skill.supports.size() < goal:
+		skill.supports.append("")
+		skill.tiers.append(0)
+
+
+## About one orb in 5 maps. worth: how much experience the monster gives, so elites and bosses drop it more often.
+func roll_orb(monster_level: int, worth: float) -> Dictionary:
+	var map := Tuning.at_level(Tuning.kills_for_level, monster_level) * Tuning.map_worth
+	if randf() >= Tuning.orb_per_map * worth / map:
+		return {}
+	var best := "minor"
+	for id: String in Tuning.orbs:
+		if monster_level >= Tuning.orbs[id].from:
+			best = id
+	return {"kind": "orb", "id": best, "level": 1, "count": 1}
+
+
+var _sure_slot := -1      # recycling a gem with extra sockets asks once more
+var _sure_at := -10000
+
+
 ## Turns one skill gem from the bag into a raw support gem.
 func recycle(bag_slot: int) -> void:
+	if sockets_of(bag[bag_slot]) > Tuning.start_sockets and not (_sure_slot == bag_slot and Time.get_ticks_msec() - _sure_at < 5000):
+		_sure_slot = bag_slot
+		_sure_at = Time.get_ticks_msec()
+		message.emit("This gem has %d sockets, they would be lost. Click again if you are sure" % sockets_of(bag[bag_slot]))
+		return
+	_sure_slot = -1
 	var gems := 0
 	for skill: Dictionary in skill_slots:
 		gems += 0 if skill.is_empty() else 1
@@ -403,8 +464,10 @@ func _socket_skill(bag_slot: int, item: Dictionary) -> void:
 	var owned := socketed_skill(item.id)
 	if not owned.is_empty():
 		# Swap the gem, keep its supports.
-		var old := {"kind": "skill", "id": owned.id, "level": owned.level}
+		# The gem in use always keeps the most sockets of the two.
+		var old := {"kind": "skill", "id": owned.id, "level": owned.level, "sockets": mini(owned.supports.size(), sockets_of(item))}
 		owned.level = item.level
+		_grow(owned, sockets_of(item))
 		_take_one(bag_slot)
 		add_item(old)
 		return
@@ -412,7 +475,8 @@ func _socket_skill(bag_slot: int, item: Dictionary) -> void:
 	if free < 0:
 		message.emit("All skill slots are used")
 		return
-	skill_slots[free] = {"id": item.id, "level": item.level, "supports": ["", "", ""], "tiers": [0, 0, 0]}
+	skill_slots[free] = {"id": item.id, "level": item.level, "supports": [], "tiers": []}
+	_grow(skill_slots[free], sockets_of(item))
 	chosen = free
 	Sound.play("socket")
 	_take_one(bag_slot)
@@ -450,7 +514,7 @@ func _socket_support(bag_slot: int, item: Dictionary) -> void:
 		Sound.play("socket")
 		add_item(old)
 	elif not skill.supports.has(""):
-		message.emit("All 3 sockets are used. Click a support to take it out")
+		message.emit("All %d sockets are used. Click a support to take it out" % skill.supports.size())
 	else:
 		var free: int = skill.supports.find("")
 		skill.supports[free] = item.id
@@ -475,8 +539,8 @@ func unsocket_support(skill_slot: int, socket: int) -> void:
 ## Takes a spell out. Its supports go back to the bag too.
 func unsocket_skill(skill_slot: int) -> void:
 	var skill: Dictionary = skill_slots[skill_slot]
-	var gems := [{"kind": "skill", "id": skill.id, "level": skill.level}]
-	for i in SUPPORT_SOCKETS:
+	var gems := [{"kind": "skill", "id": skill.id, "level": skill.level, "sockets": skill.supports.size()}]
+	for i: int in skill.supports.size():
 		if skill.supports[i] != "":
 			gems.append({"kind": "support", "id": skill.supports[i], "level": skill.tiers[i]})
 	if bag.slice(GEAR_SLOTS).count({}) < gems.size():
@@ -541,7 +605,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	var faster: float = 1.0 + Gear.total("cast_speed") / 100.0
 	stats.time /= faster
 	var more: float = 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
-	for i in SUPPORT_SOCKETS:
+	for i: int in gem.supports.size():
 		var id: String = gem.supports[i]
 		if id == "":
 			continue

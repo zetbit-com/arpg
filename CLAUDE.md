@@ -78,7 +78,7 @@ better graphics and sound.
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
 - All tunable numbers are in `scripts/tuning.gd` (autoload `Tuning`).
 - Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
-- As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Raw support gems drop with a tier; cutting a better tier of a support a spell already has upgrades it. Not built: attribute requirements.
+- As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: 2 support sockets at the start, up to 5 with orbs. Raw support gems drop with a tier; cutting a better tier of a support a spell already has upgrades it. Not built: attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
 - Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
 - Every level gives +8 health and +3% damage (owner asked that levels raise both), besides the skill point.
@@ -114,6 +114,8 @@ better graphics and sound.
 - The built game also updates itself (`updater.gd`, started by the menu): asks GitHub at the start, downloads, checks the SHA-256, and a PowerShell script swaps the files after the game has closed. "dev" never updates. An update that failed once is not tried again by itself.
 - Added fire, cold and lightning damage (weapon, gloves, ring): one stat for all skills and attacks, never separate ones for spells and attacks (owner decided this). It counts like weapon damage of that element (`_added` in `gems.gd`) and grows with the bonus of its element, of skills or of free attacks. All of one hit is one damage number.
 - Items and gems can be dropped (button, or Shift + left click in the bag). Everybody in the group can take them; the host decides who was first (`drop_item`, `take_shared` in `net.gd`). What you dropped yourself is only taken back from very close. Monster and chest loot stays private.
+- Legendary items (orange, `Gems.LEGENDARY`): so far the Jeweler's Orbs (`orbs` in `tuning.gd`). Skill gems start with 2 sockets; Minor sets 3 (monster level 1-19), Major 4 (20-49), Perfect 5 (from 50). About one in 5 maps (`orb_per_map`, `map_worth` is measured: run a count again when the number of monsters changes).
+  An orb is never used up when it would change nothing (owner asked for this). The number of sockets is the size of `supports`; an unsocketed gem has `sockets`. Gems from before keep 3. More legendary items will follow.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
   Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.

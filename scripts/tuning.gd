@@ -133,6 +133,19 @@ var portal_range := 3.0              # how close you must be to leave through th
 var portal_pause := 0.6              # F does not use the portal this soon after picking something up
 var chest_range := 7.0               # how close you must be to open a chest
 
+# --- Legendary items ---
+# Jeweler's Orbs give a skill gem more sockets. A new gem has start_sockets.
+var start_sockets := 2
+var most_sockets := 5
+var orb_per_map := 0.2               # 0.2 = one orb in 5 maps
+var map_worth := 1.3                 # a map with its events gives about this many levels of experience (measured)
+## from: the first monster level that drops it. Only the best one possible drops.
+var orbs := {
+	"minor": {"name": "Minor Jeweler's Orb", "sockets": 3, "from": 1},
+	"major": {"name": "Major Jeweler's Orb", "sockets": 4, "from": 20},
+	"perfect": {"name": "Perfect Jeweler's Orb", "sockets": 5, "from": 50},
+}
+
 # --- Gear ---
 var drop_gear := 0.04                # chance for each dead monster
 var gear_magic_chance := 0.38

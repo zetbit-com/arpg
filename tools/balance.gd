@@ -27,7 +27,7 @@ func _ready() -> void:
 		Progress.level = 1
 		Passives.taken = {}
 		_spend()
-		Gems.skill_slots[0] = {"id": "fireball", "level": 1, "supports": ["", "", ""], "tiers": [0, 0, 0]}
+		Gems.skill_slots[0] = {"id": "fireball", "level": 1, "supports": ["", ""], "tiers": [0, 0]}
 		while true:
 			var level: int = Progress.level
 			if level in LEVELS:

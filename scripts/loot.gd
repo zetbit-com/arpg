@@ -39,13 +39,30 @@ func _ready() -> void:
 		box.size = Vector3(0.5, 0.28, 0.36)
 		box.material = material
 		_gem.mesh = box
+	if item.kind == "orb":
+		var orb := SphereMesh.new()
+		orb.radius = 0.3
+		orb.height = 0.6
+		orb.material = material
+		material.emission_energy_multiplier = 1.6
+		_gem.mesh = orb
+		Effects.wave.call_deferred(get_parent(), position, 3.5, Color(Gems.LEGENDARY * 1.8, 0.95), 0.6)
+		Sound.play("level_up")
+		var light := OmniLight3D.new()
+		light.light_color = color
+		light.light_energy = 3.0
+		light.omni_range = 6.0
+		light.position.y = 1.2
+		add_child(light)
 	add_child(_gem)
 	# The better it is, the higher its light: magic low, rare gear and gems high.
 	var worth: float = 2.6
 	if item.kind == "gear":
 		worth = [0.0, 1.5, 4.2][item.rarity]
+	elif item.kind == "orb":
+		worth = 7.0
 	if worth > 0.0:
-		Effects.pillar(self, Color(color, 0.75), worth, 0.16 if worth < 4.0 else 0.24)
+		Effects.pillar(self, Color(color, 0.75), worth, 0.16 if worth < 4.0 else (0.24 if worth < 6.0 else 0.5))
 	if worth > 4.0:
 		Effects.trail(self, Color(color.lightened(0.4), 0.9), Color(color, 0.0), 8, 0.09, 1.0, 1.4).emission_sphere_radius = 0.5
 

@@ -210,7 +210,7 @@ func describe(skill: String) -> Array:
 	if Gems.SKILLS.has(skill):
 		_describe_numbers(Gems.spell_stats(skill), lines, white)
 		if not gem.is_empty():
-			for i in Gems.SUPPORT_SOCKETS:
+			for i: int in gem.supports.size():
 				var id: String = gem.supports[i]
 				if id != "":
 					lines.append(["%s: %s" % [Gems.support_name(id, gem.tiers[i]), Gems.support_text(id, gem.tiers[i])],

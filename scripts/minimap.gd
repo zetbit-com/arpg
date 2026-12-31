@@ -59,7 +59,8 @@ func _draw() -> void:
 	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
 		_dot(chest.global_position, shift, Color(1.0, 0.8, 0.3), 4.0, true)
 	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
-		_dot(loot.global_position, shift, Color(0.6, 0.95, 1.0), 2.5, true)
+		var orb: bool = loot.item.kind == "orb"
+		_dot(loot.global_position, shift, Gems.LEGENDARY if orb else Color(0.6, 0.95, 1.0), 6.0 if orb else 2.5, not orb)
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if not enemy.is_chasing():
 			continue
