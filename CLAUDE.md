@@ -57,6 +57,7 @@ better graphics and sound.
   Step 1 (done): works on one PC and in the home network. All of it is in `scripts/net.gd`: the host runs monsters, every player runs his own hero, spells and loot.
   Step 2: play it, then polish (dying, rewards, difficulty for more players). Step 3: Epic Online Services for the code and the connection
   (free; plugin EOSG has a MultiplayerPeer, so only the part "Connecting" in `net.gd` changes; needs the owner's own Epic developer account and product).
+  No friendly fire, ever: spells only look for the group `enemies`, and heroes are never in it.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
 - Classes: the class decides the first weapon (`classes` in `tuning.gd`): Mage has a staff, Warrior a sword but no skills of his own yet. More weapon types and skills come later.

@@ -496,11 +496,10 @@ func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
 	if _info == null:
 		return
 	_clear_info()
-	var table := GridContainer.new()
-	table.columns = 4
-	table.add_theme_constant_override("h_separation", 6)
-	table.add_theme_constant_override("v_separation", 0)
-	_info.add_child(table)
+	var groups := VBoxContainer.new()
+	groups.add_theme_constant_override("separation", 5)
+	_info.add_child(groups)
+	var table := _add_group(groups, Color(0.4, 0.38, 0.34))
 	var a := Gear.describe(item)
 	var b := Gear.describe(worn)
 	_add_line(table, "", a[0][0], a[0][1], 0, b[0][0] + " (equipped)", b[0][1])
@@ -513,6 +512,7 @@ func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
 				"" if other == null else Gear.STAT_TEXT[stat] % other, plain)
 	for kind: String in ["prefix", "suffix"]:
 		var color: Color = Gear.KIND_COLORS[kind]
+		table = _add_group(groups, color.darkened(0.45))
 		var pairs := _pair_up(_rolls_of(item, kind), _rolls_of(worn, kind))
 		for i in Gear.PLACES:
 			var left: Dictionary = pairs[i][0]
@@ -563,23 +563,54 @@ func _arrow(mine: Variant, other: Variant) -> int:
 	return 0 if mine == null or other == null else signi(int(mine) - int(other))
 
 
-func _add_line(table: GridContainer, title: String, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+## A bordered box for some lines of the comparison.
+func _add_group(groups: VBoxContainer, color: Color) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.12, 0.12, 0.15)
+	box.border_color = color
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	box.content_margin_top = 1
+	box.content_margin_bottom = 1
+	panel.add_theme_stylebox_override("panel", box)
+	groups.add_child(panel)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	panel.add_child(lines)
+	return lines
+
+
+func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+	# A thin border above every line, except the first one of a group.
+	var frame := PanelContainer.new()
+	var thin := StyleBoxFlat.new()
+	thin.bg_color = Color.TRANSPARENT
+	thin.border_color = Color(0.26, 0.26, 0.3)
+	thin.border_width_top = 1 if lines.get_child_count() > 0 else 0
+	frame.add_theme_stylebox_override("panel", thin)
+	lines.add_child(frame)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	frame.add_child(row)
 	var head := _text(title, 15, GREY)
-	head.custom_minimum_size = Vector2(66, 21)
-	table.add_child(head)
+	head.custom_minimum_size = Vector2(62, 22)
+	row.add_child(head)
 	var sign := Control.new()
-	sign.custom_minimum_size = Vector2(16, 21)
+	sign.custom_minimum_size = Vector2(16, 22)
 	if arrow != 0:
 		sign.draw.connect(func() -> void:
-			var up := PackedVector2Array([Vector2(2, 15), Vector2(8, 5), Vector2(14, 15)])
-			var down := PackedVector2Array([Vector2(2, 6), Vector2(14, 6), Vector2(8, 16)])
+			var up := PackedVector2Array([Vector2(2, 16), Vector2(8, 6), Vector2(14, 16)])
+			var down := PackedVector2Array([Vector2(2, 7), Vector2(14, 7), Vector2(8, 17)])
 			sign.draw_colored_polygon(up if arrow > 0 else down, Color(0.35, 0.95, 0.4) if arrow > 0 else Color(1.0, 0.35, 0.3)))
-	table.add_child(sign)
+	row.add_child(sign)
 	for side: Array in [[left, left_color], [right, right_color]]:
 		var label := _text(side[0], 15, side[1])
-		label.custom_minimum_size = Vector2((BAG_WIDTH - 100) / 2.0, 21)
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0, 22)
 		label.clip_text = true
-		table.add_child(label)
+		row.add_child(label)
 
 
 func _clear_info() -> void:
