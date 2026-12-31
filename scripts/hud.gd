@@ -124,7 +124,7 @@ func _place_small_bars() -> void:
 	_hero_mana.visible = Settings.mana_above and not hero.is_dead()
 	if not _hero_health.visible and not _hero_mana.visible:
 		return
-	var head: Vector3 = hero.get_global_transform_interpolated().origin + Vector3.UP * 2.25
+	var head: Vector3 = hero.get_global_transform_interpolated().origin + Vector3.UP * 2.6
 	var spot := get_viewport().get_camera_3d().unproject_position(head) - Vector2(46, 10)
 	if _hero_mana.visible:
 		_hero_mana.position = spot

@@ -7,6 +7,8 @@ const Fireball := preload("res://scripts/fireball.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
+const Shapes := preload("res://scripts/shapes.gd")
+const HeroLooks := preload("res://scripts/hero_looks.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
 var player := 0               # 0 = the own hero, otherwise the copy of another player
@@ -22,6 +24,9 @@ var _mana_coming := 0.0
 var _aim := Vector3.FORWARD
 var _aim_spot := Vector3.ZERO  # the place on the ground under the mouse
 var _model: Node3D
+var _looks: Node3D            # the body, see hero_looks.gd
+var _arm: Node3D
+var _class := ""
 var _sword_pivot: Node3D
 var _sword_look: Node3D
 var _staff_look: Node3D
@@ -143,7 +148,7 @@ func walk_speed() -> float:
 
 ## What the others need to know about the own hero, many times a second.
 func net_state() -> Array:
-	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name]
+	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name, Save.info()["class"]]
 
 
 func apply_state(state: Array) -> void:
@@ -151,6 +156,7 @@ func apply_state(state: Array) -> void:
 	var old_level: int = _net[5] if not _net.is_empty() else -1
 	_net = state
 	health = state[2]
+	_wear_class(state[7])
 	_staff_look.visible = state[4] == "staff"
 	_sword_look.visible = state[4] != "staff"
 	if old_level != state[5]:
@@ -163,7 +169,7 @@ func apply_state(state: Array) -> void:
 func _become_copy() -> void:
 	set_process_unhandled_input(false)
 	collision_mask = 0
-	(_model.get_child(0) as MeshInstance3D).mesh.material.albedo_color = Color(0.3, 0.75, 0.4)
+	_body_material.albedo_color = Color(0.25, 0.62, 0.35)
 	var label := Label3D.new()
 	label.name = "Name"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -172,7 +178,7 @@ func _become_copy() -> void:
 	label.outline_size = 14
 	label.pixel_size = 0.007
 	label.modulate = Color(0.6, 1.0, 0.65)
-	label.position.y = 2.4
+	label.position.y = 2.7
 	add_child(label)
 
 
@@ -621,37 +627,22 @@ func _build_body() -> void:
 	_model = Node3D.new()
 	add_child(_model)
 
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.45
-	body_mesh.height = 1.8
-	_add_part(_model, body_mesh, Vector3(0, 0.9, 0), Color(0.25, 0.55, 0.9))
-	_body_material = body_mesh.material
+	_body_material = Shapes.new_paint(Color(0.22, 0.42, 0.85))
 	_body_material.emission_enabled = true
 	_body_material.emission = Color(1.0, 0.1, 0.05)
 	_body_material.emission_energy_multiplier = 0.0
-
-	var visor := BoxMesh.new()
-	visor.size = Vector3(0.5, 0.16, 0.25)
-	_add_part(_model, visor, Vector3(0, 1.4, -0.35), Color(1.0, 0.85, 0.4))
 
 	_sword_pivot = Node3D.new()
 	_sword_pivot.position.y = 0.95
 	_sword_pivot.rotation.y = -0.7
 	_model.add_child(_sword_pivot)
-	var blade := BoxMesh.new()
-	blade.size = Vector3(0.12, 0.06, 1.6)
 	_sword_look = Node3D.new()
 	_sword_pivot.add_child(_sword_look)
-	_add_part(_sword_look, blade, Vector3(0, 0, -1.3), Color(0.9, 0.93, 1.0))
+	HeroLooks.sword(_sword_look)
 	_staff_look = Node3D.new()
 	_sword_pivot.add_child(_staff_look)
-	var rod := BoxMesh.new()
-	rod.size = Vector3(0.09, 0.09, 1.9)
-	_add_part(_staff_look, rod, Vector3(0, 0, -0.95), Color(0.45, 0.3, 0.2))
-	var orb := SphereMesh.new()
-	orb.radius = 0.17
-	orb.height = 0.34
-	_add_part(_staff_look, orb, Vector3(0, 0, -1.95), Color(0.75, 0.5, 1.0))
+	HeroLooks.staff(_staff_look)
+	_wear_class(Save.info()["class"])
 	_show_weapon()
 	if player == 0:
 		Gems.changed.connect(_show_weapon)
@@ -675,15 +666,17 @@ func _show_weapon() -> void:
 	_sword_look.visible = not _staff_look.visible
 
 
-func _add_part(parent: Node3D, mesh: PrimitiveMesh, spot: Vector3, color: Color) -> void:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.6
-	mesh.material = material
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.position = spot
-	parent.add_child(part)
+## The body of a class. A copy of another player learns his class from the news.
+func _wear_class(hero_class: String) -> void:
+	if hero_class == _class:
+		return
+	_class = hero_class
+	for old: Node3D in [_looks, _arm]:
+		if old:
+			old.queue_free()
+	_looks = HeroLooks.build(hero_class, _body_material)
+	_model.add_child(_looks)
+	_arm = HeroLooks.weapon_arm(_sword_pivot, hero_class, _body_material)
 
 
 ## A flat crescent that matches the real reach and width of the swing.
