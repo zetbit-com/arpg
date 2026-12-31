@@ -1,5 +1,5 @@
 extends Node3D
-## A gem lying on the ground. F pulls it to the hero from a distance.
+## A gem or a piece of gear lying on the ground. F pulls it to the hero from a distance.
 
 var item := {}
 var _hero: Node3D
@@ -25,6 +25,11 @@ func _ready() -> void:
 	mesh.material = material
 	_gem = MeshInstance3D.new()
 	_gem.mesh = mesh
+	if item.kind == "gear":
+		var box := BoxMesh.new()
+		box.size = Vector3(0.5, 0.28, 0.36)
+		box.material = material
+		_gem.mesh = box
 	add_child(_gem)
 
 	var label := Label3D.new()

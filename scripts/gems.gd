@@ -4,7 +4,7 @@ extends Node
 ## then you socket them. Everything here is saved between games.
 ##
 ## An item is a Dictionary: kind, id, level, count. An empty bag slot is {}.
-## Kinds: raw_skill, raw_support, skill, support.
+## Kinds: raw_skill, raw_support, skill, support, and gear (see gear.gd).
 ## A socketed skill is {id, level, supports: ["", "", ""]}, an empty slot is {}.
 
 signal changed
@@ -69,6 +69,7 @@ func _save() -> void:
 
 func item_name(item: Dictionary) -> String:
 	match item.kind:
+		"gear": return item.name
 		"raw_skill": return "Raw Skill Gem (level %d)" % item.level
 		"raw_support": return "Raw Support Gem"
 		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level]
@@ -85,6 +86,7 @@ func item_text(item: Dictionary) -> String:
 
 func item_color(item: Dictionary) -> Color:
 	match item.kind:
+		"gear": return Gear.RARITY_COLORS[item.rarity]
 		"raw_skill": return Color(0.55, 0.8, 0.95)
 		"raw_support": return Color(0.8, 0.8, 0.8)
 		"skill": return SKILLS[item.id].color
@@ -107,17 +109,11 @@ func support_text(id: String) -> String:
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
 
 
-func works_with(support: String) -> String:
-	var names: Array[String] = []
-	for id: String in SKILLS:
-		if SKILLS[id].supports.has(support):
-			names.append(SKILLS[id].name)
-	return ", ".join(names)
-
-
 # --- Bag ---
 
 func find_same(item: Dictionary) -> int:
+	if item.kind == "gear":
+		return -1
 	for i in bag.size():
 		var other: Dictionary = bag[i]
 		if not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level:
@@ -138,9 +134,20 @@ func add_item(item: Dictionary) -> bool:
 		spot = bag.find({})
 		if spot < 0:
 			return false
-		bag[spot] = {"kind": item.kind, "id": item.id, "level": item.level, "count": 1}
+		bag[spot] = item.duplicate(true)
+		bag[spot].count = 1
 	_save()
 	return true
+
+
+func save_bag() -> void:
+	_save()
+
+
+func destroy(slot: int) -> void:
+	bag[slot] = {}
+	Sound.play("cut")
+	_save()
 
 
 func _take_one(slot: int) -> void:
@@ -173,14 +180,22 @@ func cut_skill(bag_slot: int, id: String) -> void:
 		_save()
 
 
-func cut_support(bag_slot: int, id: String) -> void:
+## The new support goes straight into the spell it was cut for, or to the bag if that is full.
+func cut_support(bag_slot: int, id: String, spell: String) -> void:
+	var skill := socketed_skill(spell)
+	var free: int = skill.supports.find("")
 	var gem := {"kind": "support", "id": id, "level": 1}
-	if bag[bag_slot].count > 1 and not has_room(gem):
+	if free < 0 and bag[bag_slot].count > 1 and not has_room(gem):
 		message.emit("Your bag is full")
 		return
 	Sound.play("cut")
 	_take_one(bag_slot)
-	add_item(gem)
+	if free >= 0:
+		skill.supports[free] = id
+		_save()
+	else:
+		add_item(gem)
+		message.emit("The new support is in your bag")
 
 
 # --- Sockets ---
@@ -296,6 +311,8 @@ func spell_stats(spell: String) -> Dictionary:
 	var gem := socketed_skill(spell)
 	if gem.is_empty():
 		return stats
+	stats.damage *= 1.0 + Gear.total("spell") / 100.0
+	stats.time /= 1.0 + Gear.total("cast_speed") / 100.0
 	stats.damage *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
 	for id: String in gem.supports:
 		if id == "":

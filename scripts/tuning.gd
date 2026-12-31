@@ -53,6 +53,32 @@ var drop_skill_gem := 0.08
 var drop_level_up_chance := 0.4      # chance that a dropped skill gem is one level higher, again and again
 var pickup_range := 8.0              # how far F reaches
 
+# --- Gear ---
+var drop_gear := 0.16                # chance for each dead monster
+var gear_magic_chance := 0.38
+var gear_rare_chance := 0.12         # the rest is normal
+var gear_base := {                   # what every item of that type has: [lowest, highest]
+	"weapon": {"sword_flat": [2, 5]}, "helmet": {"health": [6, 12]}, "amulet": {"spell": [4, 9]},
+	"chest": {"health": [12, 22]}, "ring": {"mana": [5, 10]}, "gloves": {"attack_speed": [3, 6]},
+	"belt": {"health": [5, 10], "mana": [3, 6]}, "boots": {"move_speed": [3, 6]},
+}
+## The random stats. No slots listed = can be on any item.
+var gear_stats := {
+	"health": {"kind": "prefix", "stat": "health", "word": "Sturdy", "roll": [8, 30], "slots": []},
+	"mana": {"kind": "prefix", "stat": "mana", "word": "Clear", "roll": [6, 20], "slots": []},
+	"sword": {"kind": "prefix", "stat": "sword", "word": "Sharp", "roll": [8, 25],
+			"slots": ["weapon", "gloves", "ring", "amulet"]},
+	"spell": {"kind": "prefix", "stat": "spell", "word": "Glowing", "roll": [8, 25],
+			"slots": ["weapon", "helmet", "ring", "amulet"]},
+	"attack_speed": {"kind": "suffix", "stat": "attack_speed", "word": "of Fury", "roll": [4, 12],
+			"slots": ["weapon", "gloves", "ring"]},
+	"cast_speed": {"kind": "suffix", "stat": "cast_speed", "word": "of Focus", "roll": [4, 12],
+			"slots": ["weapon", "helmet", "amulet", "ring"]},
+	"move_speed": {"kind": "suffix", "stat": "move_speed", "word": "of Haste", "roll": [5, 14], "slots": ["boots"]},
+	"health_regen": {"kind": "suffix", "stat": "health_regen", "word": "of Healing", "roll": [1, 3], "slots": []},
+	"mana_regen": {"kind": "suffix", "stat": "mana_regen", "word": "of Springs", "roll": [1, 3], "slots": []},
+}
+
 # --- Supports ---
 var support_extra_projectiles := 2
 var support_multi_damage := 0.7      # each projectile deals this part of the damage
@@ -84,7 +110,7 @@ var monster_attack_reach := 2.3      # the strike can hit this far
 var monster_windup := 0.5            # warning time (orange glow) before the strike
 var monster_rest := 0.8              # pause after a strike
 var monster_lunge_speed := 7.0
-var monster_wake_range := 15.0       # waits until you are this close (the screen edge is about 11 away)
+var monster_wake_range := 17.5       # waits until you are this close (the top of the screen is about 14 away)
 
 # --- Hero movement ---
 var hero_speed := 7.0
@@ -113,6 +139,7 @@ var number_time := 0.7
 var camera_height := 13.0
 var camera_distance := 9.0           # how far behind the hero
 var camera_fov := 45.0
+var camera_look_ahead := 2.5         # higher = the hero stands lower on the screen
 var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
 # --- Map ---

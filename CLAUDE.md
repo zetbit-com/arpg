@@ -22,9 +22,10 @@ First playable version only:
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time. Shown as a fill level, no number (owner found it distracting)
 - [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
-- [x] Gems: raw gems drop, F picks up, G gem menu, C bag. Fireball with 3 support sockets and 6 supports
+- [x] Gems: raw gems drop, F picks up, G gem menu, C equipment and bag. Fireball with 3 support sockets and 6 supports
 - [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
 - [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
+- [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -52,6 +53,8 @@ better graphics and sound.
 - Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
 - As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
+- Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
+- The game starts in full screen; F11 switches.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import, hence `.gdignore`), made by `tools/make_sounds.py`.
 - A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
 - `scripts/map.gd` makes a new random map every time the scene loads (start, death, portal). Monsters are all placed at the start and do not respawn.

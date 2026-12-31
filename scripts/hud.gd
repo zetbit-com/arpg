@@ -31,7 +31,7 @@ func _ready() -> void:
 	windows.hero = hero
 	add_child(windows)
 
-	var hint := _label("F  pick up      G  gems      C  bag", 17)
+	var hint := _label("F  pick up      G  gems      C  equipment", 17)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hint.offset_top = 14
 	hint.offset_bottom = 40
@@ -58,8 +58,8 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_fill(_health_bar, hero.health, Tuning.hero_health)
-	_fill(_mana_bar, hero.mana, Tuning.hero_mana)
+	_fill(_health_bar, hero.health, hero.max_health())
+	_fill(_mana_bar, hero.mana, hero.max_mana())
 	_mana_bar.modulate = Color(2.2, 1.4, 1.4) if hero.no_mana_left > 0.0 else Color.WHITE
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)
@@ -67,6 +67,9 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
+		var full := get_window().mode == Window.MODE_FULLSCREEN
+		get_window().mode = Window.MODE_MAXIMIZED if full else Window.MODE_FULLSCREEN
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
 

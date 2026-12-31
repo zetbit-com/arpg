@@ -1,15 +1,16 @@
 extends Control
-## The gem menu (G) and the bag (C). The game is paused while they are open.
+## The menus. G: skill gems and bag. C: equipment and bag. The game is paused while they are open.
 
-const CELL := 62.0
+const CELL := 54.0
+const GREY := Color(0.62, 0.62, 0.67)
 
 var hero: Node3D
-var _skills_open := false
-var _bag_open := false
+var _page := ""               # "gems", "gear" or "" when closed
 var _cutting := -1            # bag slot of the raw gem being cut, -1 = none
+var _cut_for := ""            # the spell a new support is for
 var _left: PanelContainer
 var _right: PanelContainer
-var _info: Label
+var _info: HBoxContainer
 
 
 func _ready() -> void:
@@ -22,23 +23,21 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo) or hero.is_dead():
 		return
 	match event.physical_keycode:
-		KEY_G:
-			var open := not _skills_open
-			_show(open, open)
-		KEY_C: _show(_skills_open and not _bag_open, not _bag_open)
-		KEY_ESCAPE: _show(false, false)
+		KEY_G: _open("" if _page == "gems" else "gems")
+		KEY_C: _open("" if _page == "gear" else "gear")
+		KEY_ESCAPE: _open("")
 
 
-func _show(skills: bool, bag: bool) -> void:
-	_skills_open = skills
-	_bag_open = bag
+func _open(page: String) -> void:
+	_page = page
 	_cutting = -1
-	get_tree().paused = skills or bag
+	_cut_for = ""
+	get_tree().paused = page != ""
 	_rebuild()
 
 
 func _refresh_later() -> void:
-	if _skills_open or _bag_open:
+	if _page != "":
 		_rebuild.call_deferred()
 
 
@@ -48,15 +47,56 @@ func _rebuild() -> void:
 			panel.queue_free()
 	_left = null
 	_right = null
-	if _cutting >= 0:
-		_left = _panel(Vector2(60, 90), "What should this gem become?")
-		_fill_cutting(_left.get_child(0))
-	elif _skills_open:
+	_info = null
+	if _page == "":
+		return
+	if _cutting >= 0 and not Gems.bag[_cutting].is_empty():
+		_fill_cutting()
+	elif _page == "gems":
 		_left = _panel(Vector2(60, 90), "Skill gems")
 		_fill_skills(_left.get_child(0))
-	if _bag_open:
-		_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 90), "Bag")
-		_fill_bag(_right.get_child(0))
+	else:
+		_left = _panel(Vector2(60, 90), "Equipment")
+		_fill_gear(_left.get_child(0))
+	_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 90), "Bag")
+	_fill_bag(_right.get_child(0))
+
+
+# --- Left side: equipment ---
+
+func _fill_gear(list: VBoxContainer) -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 18)
+	grid.add_theme_constant_override("v_separation", 8)
+	list.add_child(grid)
+	for slot: String in Gear.SLOTS:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		row.custom_minimum_size.x = 300
+		grid.add_child(row)
+		if Gear.worn.has(slot):
+			var item: Dictionary = Gear.worn[slot]
+			var button := _item_button(item, 64)
+			button.pressed.connect(Gear.take_off.bind(slot))
+			button.mouse_entered.connect(func() -> void: _show_info([Gear.describe(item) + [["Click to take it off.", GREY]]]))
+			row.add_child(button)
+			row.add_child(_text(item.name, 18, Gear.RARITY_COLORS[item.rarity]))
+		else:
+			row.add_child(_square(64))
+			row.add_child(_text(Gear.SLOT_NAMES[slot], 18, Color(0.45, 0.45, 0.5)))
+	list.add_child(_text("Your stats", 22))
+	var stats := GridContainer.new()
+	stats.columns = 2
+	stats.add_theme_constant_override("h_separation", 40)
+	list.add_child(stats)
+	for line: String in [
+			"Health: %d" % hero.max_health(), "Mana: %d" % hero.max_mana(),
+			"Sword damage: %d" % roundi(hero.sword_damage()), "Swings per second: %.1f" % (1.0 / hero.swing_time()),
+			"Spell damage: +%d%%" % Gear.total("spell"), "Casting speed: +%d%%" % Gear.total("cast_speed"),
+			"Walking speed: +%d%%" % Gear.total("move_speed"),
+			"Regeneration: %d health, %d mana per second" % [Gear.total("health_regen"), Tuning.mana_regen + Gear.total("mana_regen")]]:
+		stats.add_child(_text(line, 17, Color(0.8, 0.8, 0.85)))
 
 
 # --- Left side: socketed gems ---
@@ -68,31 +108,31 @@ func _fill_skills(list: VBoxContainer) -> void:
 		row.add_theme_constant_override("separation", 12)
 		list.add_child(row)
 		if skill.is_empty():
-			row.add_child(_gem_button(Color.TRANSPARENT, 72))
+			row.add_child(_square(72))
 			row.add_child(_text("Empty skill slot", 18, Color(0.5, 0.5, 0.55)))
 			continue
 		var gem := _gem_button(Gems.SKILLS[skill.id].color, 72)
 		gem.pressed.connect(Gems.unsocket_skill.bind(i))
 		row.add_child(gem)
 		var middle := VBoxContainer.new()
-		middle.custom_minimum_size.x = 330
+		middle.custom_minimum_size.x = 370
 		row.add_child(middle)
 		middle.add_child(_text("%s, level %d" % [Gems.SKILLS[skill.id].name, skill.level], 22))
 		middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
-			var color: Color = Gems.SUPPORTS[id].color if id != "" else Color.TRANSPARENT
-			var button := _gem_button(color, 56)
+			var button := _square(56) if id == "" else _gem_button(Gems.SUPPORTS[id].color, 56)
 			if id != "":
 				button.pressed.connect(Gems.unsocket_support.bind(i, socket))
-				button.mouse_entered.connect(_describe_support.bind(id))
+				button.mouse_entered.connect(func() -> void: _show_info([[
+						[Gems.SUPPORTS[id].name, Gems.SUPPORTS[id].color.lightened(0.35)],
+						[Gems.support_text(id), Color.WHITE], ["Click to take it out.", GREY]]]))
 			else:
 				button.pressed.connect(Gems.choose.bind(i))
 				if i == Gems.chosen:
 					_gold_border(button)
 			row.add_child(button)
-	list.add_child(_text("Click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports go into the spell with the gold sockets. Click an empty socket to choose another spell.",
-			16, Color(0.6, 0.6, 0.65)))
+	list.add_child(_text("Click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports from the bag go into the spell with the gold sockets. Click an empty socket to choose another spell.", 16, GREY))
 
 
 func _stats_text(id: String) -> String:
@@ -107,24 +147,64 @@ func _stats_text(id: String) -> String:
 
 # --- Left side: cutting a raw gem ---
 
-func _fill_cutting(list: VBoxContainer) -> void:
+func _fill_cutting() -> void:
 	var raw: Dictionary = Gems.bag[_cutting]
 	if raw.kind == "raw_skill":
-		for id: String in Gems.SKILLS:
-			var owned := Gems.socketed_skill(id)
-			var text := "%s\nMake a new level %d gem" % [Gems.SKILLS[id].name, raw.level]
-			var useless := false
-			if not owned.is_empty():
-				useless = owned.level >= raw.level
-				text = "%s\n" % Gems.SKILLS[id].name + (
-						"Yours is already level %d" % owned.level if useless
-						else "Raise yours from level %d to %d" % [owned.level, raw.level])
-			_add_choice(list, text, Gems.SKILLS[id].color, useless, Gems.cut_skill.bind(_cutting, id))
+		_left = _panel(Vector2(60, 90), "What should this gem become?")
+		_list_skills(_left.get_child(0), raw)
+	elif _cut_for == "":
+		_left = _panel(Vector2(60, 90), "Which spell is this support for?")
+		_list_spells_to_support(_left.get_child(0))
 	else:
-		for id: String in Gems.SUPPORTS:
-			_add_choice(list, "%s   (for %s)\n%s" % [Gems.SUPPORTS[id].name, Gems.works_with(id), Gems.support_text(id)],
-					Gems.SUPPORTS[id].color, false, Gems.cut_support.bind(_cutting, id))
-	_add_choice(list, "Back", Color.WHITE, false, Callable())
+		_left = _panel(Vector2(60, 90), "Supports for " + Gems.SKILLS[_cut_for].name)
+		_list_supports(_left.get_child(0))
+
+
+func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
+	for id: String in Gems.SKILLS:
+		var owned := Gems.socketed_skill(id)
+		var text := "Make a new level %d gem" % raw.level
+		var useless := false
+		if not owned.is_empty():
+			useless = owned.level >= raw.level
+			text = "Yours is already level %d" % owned.level if useless \
+					else "Raise yours from level %d to %d" % [owned.level, raw.level]
+		_add_choice(list, Gems.SKILLS[id].name + "\n" + text, Gems.SKILLS[id].color, useless,
+				_cut.bind(Gems.cut_skill.bind(_cutting, id)))
+	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
+
+
+func _list_spells_to_support(list: VBoxContainer) -> void:
+	var any := false
+	for skill: Dictionary in Gems.skill_slots:
+		if skill.is_empty():
+			continue
+		any = true
+		var free: int = skill.supports.count("")
+		_add_choice(list, "%s, level %d\n%s" % [Gems.SKILLS[skill.id].name, skill.level,
+				"%d of 3 sockets free" % free if free > 0 else "All 3 sockets are used, the new support will go to your bag"],
+				Gems.SKILLS[skill.id].color, false, func() -> void:
+					_cut_for = skill.id
+					_rebuild.call_deferred())
+	if not any:
+		list.add_child(_text("You have no spell yet. Cut a raw skill gem and socket it first.", 18, GREY))
+	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
+
+
+func _list_supports(list: VBoxContainer) -> void:
+	var skill := Gems.socketed_skill(_cut_for)
+	for id: String in Gems.SKILLS[_cut_for].supports:
+		var has: bool = skill.supports.has(id)
+		_add_choice(list, Gems.SUPPORTS[id].name + ("   (already in this spell)" if has else "") + "\n" + Gems.support_text(id),
+				Gems.SUPPORTS[id].color, has, _cut.bind(Gems.cut_support.bind(_cutting, id, _cut_for)))
+	_add_choice(list, "Back", Color.WHITE, false, func() -> void:
+		_cut_for = ""
+		_rebuild.call_deferred())
+
+
+func _cut(action: Callable) -> void:
+	action.call()
+	_open.call_deferred("gems")
 
 
 func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, action: Callable) -> void:
@@ -136,11 +216,7 @@ func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, act
 	button.custom_minimum_size.x = 560
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", color.lightened(0.35))
-	button.pressed.connect(func() -> void:
-		if action.is_valid():
-			action.call()
-		_cutting = -1
-		_rebuild.call_deferred())
+	button.pressed.connect(action)
 	list.add_child(button)
 
 
@@ -152,47 +228,67 @@ func _fill_bag(list: VBoxContainer) -> void:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	list.add_child(grid)
-	_info = _text("Point at a gem to see what it does.", 17, Color(0.8, 0.8, 0.85))
-	_info.custom_minimum_size = Vector2(8 * (CELL + 6) - 6, 78)
-	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_info = HBoxContainer.new()
+	_info.custom_minimum_size = Vector2(8 * (CELL + 6) - 6, 225)
+	_info.add_theme_constant_override("separation", 14)
 	list.add_child(_info)
+	_show_info([[["Point at something to see what it does.", GREY]]])
 	for i in Gems.bag.size():
 		var item: Dictionary = Gems.bag[i]
 		if item.is_empty():
-			grid.add_child(_gem_button(Color.TRANSPARENT, CELL))
+			grid.add_child(_square(CELL))
 			continue
-		var raw: bool = item.kind.begins_with("raw")
-		var button := _gem_button(Gems.item_color(item), CELL, raw)
+		var button := _item_button(item, CELL)
 		if item.count > 1:
 			button.text = str(item.count)
 		button.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
-		button.mouse_entered.connect(_describe.bind(item, _info))
+		button.mouse_entered.connect(_describe.bind(item))
 		button.pressed.connect(_use_item.bind(i))
 		grid.add_child(button)
 
 
-func _describe(item: Dictionary, info: Label) -> void:
-	info.text = Gems.item_name(item) + "\n" + Gems.item_text(item)
+func _describe(item: Dictionary) -> void:
+	if item.kind != "gear":
+		_show_info([[[Gems.item_name(item), Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), Color.WHITE]]])
+		return
+	var columns := [Gear.describe(item) + [["Click to wear it.\nCtrl + click destroys it.", GREY]]]
+	if Gear.worn.has(item.id):
+		columns.append([["You are wearing:", GREY]] + Gear.describe(Gear.worn[item.id]))
+	_show_info(columns)
 
 
-func _describe_support(id: String) -> void:
-	if _info:
-		_info.text = Gems.SUPPORTS[id].name + "\n" + Gems.support_text(id) + " Click to take it out."
-
-
-func _gold_border(button: Button) -> void:
-	for state: String in ["normal", "hover", "pressed"]:
-		var box: StyleBoxFlat = button.get_theme_stylebox(state)
-		box.border_color = Color(0.95, 0.78, 0.3)
-		box.set_border_width_all(2)
+## Each column is a list of [line, color].
+func _show_info(columns: Array) -> void:
+	if _info == null:
+		return
+	for old in _info.get_children():
+		_info.remove_child(old)
+		old.queue_free()
+	for lines: Array in columns:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 0)
+		_info.add_child(column)
+		for line: Array in lines:
+			var label := _text(line[0], 16, line[1])
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = (8 * (CELL + 6) - 6 - 14 * (columns.size() - 1)) / columns.size()
+			column.add_child(label)
 
 
 func _use_item(slot: int) -> void:
-	if Gems.bag[slot].kind.begins_with("raw"):
+	var item: Dictionary = Gems.bag[slot]
+	if item.kind == "gear":
+		if Input.is_key_pressed(KEY_CTRL):
+			Gems.destroy(slot)
+		else:
+			_page = "gear"
+			Gear.wear(slot)
+	elif item.kind.begins_with("raw"):
 		_cutting = slot
+		_cut_for = ""
 	else:
+		_page = "gems"
 		_cutting = -1
-		_skills_open = true
 		Gems.socket_from_bag(slot)
 	_rebuild.call_deferred()
 
@@ -225,13 +321,14 @@ func _text(text: String, font_size: int, color := Color.WHITE) -> Label:
 	return label
 
 
-## A square socket. Raw gems are drawn rough, cut gems as a bright diamond.
-func _gem_button(color: Color, side: float, raw := false) -> Button:
+## An empty square slot.
+func _square(side: float) -> Button:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(side, side)
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	button.add_theme_font_size_override("font_size", 18)
 	for state: String in ["normal", "hover", "pressed"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(0.16, 0.16, 0.2) if state == "normal" else Color(0.26, 0.26, 0.32)
@@ -240,17 +337,66 @@ func _gem_button(color: Color, side: float, raw := false) -> Button:
 		box.set_corner_radius_all(4)
 		box.content_margin_right = 5
 		button.add_theme_stylebox_override(state, box)
-	button.add_theme_font_size_override("font_size", 18)
-	if color.a > 0.0:
-		button.draw.connect(func() -> void:
-			var c := Vector2(side, side) / 2.0
-			var r := side * 0.3
-			var shape := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)])
-			if raw:
-				shape = PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.8), c + Vector2(r * 0.6, -r * 0.6),
-						c + Vector2(r * 0.8, r * 0.4), c + Vector2(0, r * 0.8), c + Vector2(-r * 0.8, r * 0.3)])
-			button.draw_colored_polygon(shape, color.darkened(0.15))
-			button.draw_line(shape[0], c, color.lightened(0.5), 2.0, true)
-			button.draw_line(shape[1], c, color.lightened(0.3), 2.0, true)
-			button.draw_line(shape[3], c, color.lightened(0.3), 2.0, true))
 	return button
+
+
+func _gold_border(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = button.get_theme_stylebox(state)
+		box.border_color = Color(0.95, 0.78, 0.3)
+		box.set_border_width_all(2)
+
+
+func _item_button(item: Dictionary, side: float) -> Button:
+	if item.kind != "gear":
+		return _gem_button(Gems.item_color(item), side, item.kind.begins_with("raw"))
+	var button := _square(side)
+	button.draw.connect(func() -> void: _draw_gear(button, item.id, Gear.RARITY_COLORS[item.rarity], side))
+	return button
+
+
+## Raw gems are drawn rough, cut gems as a bright diamond.
+func _gem_button(color: Color, side: float, raw := false) -> Button:
+	var button := _square(side)
+	button.draw.connect(func() -> void:
+		var c := Vector2(side, side) / 2.0
+		var r := side * 0.3
+		var shape := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r * 0.8, 0), c + Vector2(0, r), c + Vector2(-r * 0.8, 0)])
+		if raw:
+			shape = PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.8), c + Vector2(r * 0.6, -r * 0.6),
+					c + Vector2(r * 0.8, r * 0.4), c + Vector2(0, r * 0.8), c + Vector2(-r * 0.8, r * 0.3)])
+		button.draw_colored_polygon(shape, color.darkened(0.15))
+		button.draw_line(shape[0], c, color.lightened(0.5), 2.0, true)
+		button.draw_line(shape[1], c, color.lightened(0.3), 2.0, true)
+		button.draw_line(shape[3], c, color.lightened(0.3), 2.0, true))
+	return button
+
+
+## Simple pictures. Shapes are given in a square from -1 to 1.
+func _draw_gear(button: Button, slot: String, color: Color, side: float) -> void:
+	var c := Vector2(side, side) / 2.0
+	var r := side * 0.34
+	var shape: Array = []
+	match slot:
+		"weapon":
+			button.draw_line(c + Vector2(-0.6, 0.6) * r, c + Vector2(0.95, -0.95) * r, color, side * 0.09, true)
+			button.draw_line(c + Vector2(-0.75, 0.05) * r, c + Vector2(-0.05, 0.75) * r, color.darkened(0.3), side * 0.08, true)
+			button.draw_line(c + Vector2(-0.95, 0.95) * r, c + Vector2(-0.4, 0.4) * r, color.darkened(0.3), side * 0.08, true)
+		"helmet": shape = [[-0.8, 0.8], [-0.8, -0.2], [-0.4, -0.8], [0.4, -0.8], [0.8, -0.2], [0.8, 0.8], [0.3, 0.8], [0.3, 0.1], [-0.3, 0.1], [-0.3, 0.8]]
+		"chest": shape = [[-1, -0.8], [-0.35, -0.8], [0, -0.5], [0.35, -0.8], [1, -0.8], [0.9, -0.1], [0.6, -0.1], [0.6, 0.9], [-0.6, 0.9], [-0.6, -0.1], [-0.9, -0.1]]
+		"gloves": shape = [[-0.5, 0.9], [-0.5, 0.1], [-0.95, -0.2], [-0.7, -0.5], [-0.4, -0.3], [-0.4, -0.9], [0.6, -0.9], [0.6, 0.9]]
+		"boots": shape = [[-0.5, -0.9], [0.15, -0.9], [0.15, 0.2], [0.9, 0.5], [0.9, 0.9], [-0.5, 0.9]]
+		"belt":
+			button.draw_rect(Rect2(c + Vector2(-1, -0.25) * r, Vector2(2, 0.5) * r), color.darkened(0.3))
+			button.draw_rect(Rect2(c + Vector2(-0.35, -0.45) * r, Vector2(0.7, 0.9) * r), color, false, 3.0)
+		"amulet":
+			button.draw_arc(c + Vector2(0, -0.35) * r, r * 0.65, 0.0, TAU, 24, color.darkened(0.3), 2.0, true)
+			button.draw_circle(c + Vector2(0, 0.55) * r, r * 0.38, color)
+		"ring":
+			button.draw_arc(c + Vector2(0, 0.2) * r, r * 0.65, 0.0, TAU, 24, color.darkened(0.2), side * 0.07, true)
+			button.draw_circle(c + Vector2(0, -0.6) * r, r * 0.3, color)
+	if not shape.is_empty():
+		var points := PackedVector2Array()
+		for point: Array in shape:
+			points.append(c + Vector2(point[0], point[1]) * r)
+		button.draw_colored_polygon(points, color.darkened(0.1))

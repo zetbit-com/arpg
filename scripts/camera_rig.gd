@@ -31,4 +31,5 @@ func shake() -> void:
 func _place() -> void:
 	fov = Tuning.camera_fov
 	var offset := Vector3(0, Tuning.camera_height, Tuning.camera_distance)
-	look_at_from_position(_focus + offset, _focus, Vector3.UP)
+	var target := _focus + Vector3(0, 0, -Tuning.camera_look_ahead)
+	look_at_from_position(target + offset, target, Vector3.UP)

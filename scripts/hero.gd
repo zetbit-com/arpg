@@ -8,8 +8,8 @@ const FrostRing := preload("res://scripts/frost_ring.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
-var health: float = Tuning.hero_health
-var mana: float = Tuning.hero_mana
+var health: float = max_health()
+var mana: float = max_mana()
 var health_potions: float = Tuning.potion_uses   # 1.5 = one ready, the next half full
 var mana_potions: float = Tuning.potion_uses
 var no_mana_left := 0.0       # above 0 while the mana bar should flash
@@ -87,6 +87,28 @@ func _physics_process(delta: float) -> void:
 			_land_attack()
 
 
+# --- Stats, with gear counted in ---
+
+func max_health() -> float:
+	return Tuning.hero_health + Gear.total("health")
+
+
+func max_mana() -> float:
+	return Tuning.hero_mana + Gear.total("mana")
+
+
+func sword_damage() -> float:
+	return (Tuning.attack_damage + Gear.total("sword_flat")) * (1.0 + Gear.total("sword") / 100.0)
+
+
+func swing_time() -> float:
+	return Tuning.attack_time / (1.0 + Gear.total("attack_speed") / 100.0)
+
+
+func walk_speed() -> float:
+	return Tuning.hero_speed * (1.0 + Gear.total("move_speed") / 100.0)
+
+
 func is_dead() -> bool:
 	return health <= 0.0
 
@@ -121,7 +143,7 @@ func _fill_potions(amount: float) -> void:
 	mana_potions = minf(mana_potions + amount, Tuning.potion_uses)
 
 
-## Pulls in every gem close enough.
+## Pulls in everything close enough.
 func _pick_up() -> void:
 	if is_dead():
 		return
@@ -132,7 +154,7 @@ func _pick_up() -> void:
 
 ## A potion is never wasted when the bar is already full.
 func _drink_health() -> void:
-	if is_dead() or health_potions < 1.0 or health + _healing >= Tuning.hero_health:
+	if is_dead() or health_potions < 1.0 or health + _healing >= max_health():
 		return
 	Sound.play("potion")
 	health_potions -= 1.0
@@ -140,7 +162,7 @@ func _drink_health() -> void:
 
 
 func _drink_mana() -> void:
-	if is_dead() or mana_potions < 1.0 or mana + _mana_coming >= Tuning.hero_mana:
+	if is_dead() or mana_potions < 1.0 or mana + _mana_coming >= max_mana():
 		return
 	Sound.play("potion")
 	mana_potions -= 1.0
@@ -152,10 +174,10 @@ func _recover(delta: float) -> void:
 	_fill_potions(Tuning.potion_per_second * delta)
 	var heal := minf(_healing, Tuning.potion_health / Tuning.potion_time * delta)
 	_healing -= heal
-	health = minf(health + heal, Tuning.hero_health)
+	health = minf(health + heal + Gear.total("health_regen") * delta, max_health())
 	var drink := minf(_mana_coming, Tuning.potion_mana / Tuning.potion_time * delta)
 	_mana_coming -= drink
-	mana = minf(mana + drink + Tuning.mana_regen * delta, Tuning.hero_mana)
+	mana = minf(mana + drink + (Tuning.mana_regen + Gear.total("mana_regen")) * delta, max_mana())
 
 
 func _cast(spell: String) -> void:
@@ -255,7 +277,7 @@ func _roll(delta: float) -> void:
 		_model.rotation.y = atan2(-_roll_way.x, -_roll_way.z)
 		collision_mask = 1 | 4
 		collision_layer = 2
-		velocity = _walk_wish() * Tuning.hero_speed
+		velocity = _walk_wish() * walk_speed()
 		_roll_pause_left = Tuning.roll_pause
 
 
@@ -269,7 +291,7 @@ func _walk_wish() -> Vector3:
 
 
 func _move(delta: float) -> void:
-	var speed: float = Tuning.hero_speed
+	var speed: float = walk_speed()
 	if _attack_left > 0.0:
 		speed *= Tuning.attack_move_factor
 	velocity = velocity.move_toward(_walk_wish() * speed, Tuning.hero_acceleration * delta)
@@ -294,7 +316,7 @@ func _update_aim() -> void:
 
 
 func _start_attack() -> void:
-	_attack_left = Tuning.attack_time
+	_attack_left = swing_time()
 	_windup_left = Tuning.attack_windup
 	_swing_side = -_swing_side
 
@@ -325,7 +347,7 @@ func _land_attack() -> void:
 		if _wall_between(enemy):
 			continue
 		var push := to_enemy.normalized() if distance > 0.01 else _aim
-		enemy.take_hit(Tuning.attack_damage, push * Tuning.attack_knockback)
+		enemy.take_hit(sword_damage(), push * Tuning.attack_knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
