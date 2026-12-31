@@ -52,6 +52,12 @@ better graphics and sound.
 - Loot: pick up items from a distance with F.
 - Levelling: no campaign. Level up in an endless-monsters mode like Diablo 4's Helltide.
   Levels 1-60 are the main progression (owner lowered it from 100); the endgame starts after 60.
+- Multiplayer (being considered, not started). The owner wants: "Host" in the menu gives a unique code, "Join" asks for that code.
+  The host is the server: it runs monsters and gives loot. Every player sees only his own loot.
+  Plan: 1) make the game work for several heroes with Godot's own multiplayer, tested on one PC or home network;
+  2) personal loot, death, portal and no pausing in menus; 3) Epic Online Services for the code and the connection
+  (free; plugin EOSG has a MultiplayerPeer, so step 1 stays the same; needs the owner's own Epic developer account and product).
+  Until then, avoid new code that assumes there is only one hero.
 - Classes (later): the class decides the weapon type the hero starts with. More weapon types and skills for them come with it.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
