@@ -1097,7 +1097,9 @@ func _add_actions(list: VBoxContainer) -> void:
 		_action(row, "Cut" if item.kind.begins_with("raw") else "Socket", _use_item.bind(_selected))
 		if item.kind in ["skill", "raw_skill"]:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
-		_action(row, "Drop", _drop_selected)
+		_action(row, "Drop" if item.count == 1 else "Drop 1", _drop_selected)
+		if item.count > 1:
+			_action(row, "Drop all %d" % item.count, _drop_selected.bind(true))
 
 
 func _action(row: Control, text: String, action: Callable) -> void:
@@ -1109,13 +1111,13 @@ func _action(row: Control, text: String, action: Callable) -> void:
 
 
 ## On the ground, where friends can take it.
-func _drop_selected() -> void:
+func _drop_selected(all := false) -> void:
 	if is_same(_selected_item(), _craft_item):
 		_craft_item = {}
 	var slot: int = _selected
-	if Gems.bag[slot].count <= 1:
+	if all or Gems.bag[slot].count <= 1:
 		_selected = null
-	Gems.drop(slot)
+	Gems.drop(slot, all)
 	_rebuild.call_deferred()
 
 

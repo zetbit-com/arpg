@@ -121,6 +121,12 @@ func _save() -> void:
 
 # --- Names and descriptions ---
 
+## With the number of a stack: "Raw Support Gem (T5)  x3".
+func stack_name(item: Dictionary) -> String:
+	var count: int = item.get("count", 1) if item.kind != "shards" else 1
+	return item_name(item) + ("  x%d" % count if count > 1 else "")
+
+
 func item_name(item: Dictionary) -> String:
 	match item.kind:
 		"gear": return item.name
@@ -218,13 +224,13 @@ func add_item(item: Dictionary) -> bool:
 		return true
 	var spot := find_same(item)
 	if spot >= 0:
-		bag[spot].count += 1
+		bag[spot].count += item.get("count", 1)
 	else:
 		spot = _free_slot(item.kind)
 		if spot < 0:
 			return false
 		bag[spot] = item.duplicate(true)
-		bag[spot].count = 1
+		bag[spot].count = item.get("count", 1)
 	_save()
 	return true
 
@@ -241,14 +247,17 @@ func save_bag() -> void:
 	_save()
 
 
-## Throws one item on the ground.
-func drop(slot: int) -> void:
+## Throws one item on the ground, or the whole stack.
+func drop(slot: int, all := false) -> void:
 	var hero: Node3D = Net.local_hero
 	if bag[slot].is_empty() or not is_instance_valid(hero) or hero.is_dead():
 		return
 	var item: Dictionary = bag[slot].duplicate(true)
-	item.count = 1
-	_take_one(slot)
+	if all:
+		bag[slot] = {}
+	else:
+		item.count = 1
+		_take_one(slot)
 	Sound.play("roll")
 	_save()
 	hero.throw_away(item)

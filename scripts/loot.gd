@@ -50,7 +50,7 @@ func _ready() -> void:
 		Effects.trail(self, Color(color.lightened(0.4), 0.9), Color(color, 0.0), 8, 0.09, 1.0, 1.4).emission_sphere_radius = 0.5
 
 	var label := Label3D.new()
-	label.text = Gems.item_name(item)
+	label.text = Gems.stack_name(item)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 48
@@ -102,7 +102,7 @@ func _process(delta: float) -> void:
 		if _ghost:
 			queue_free()
 		elif Gems.add_item(item):
-			Gems.message.emit("Picked up: " + Gems.item_name(item))
+			Gems.message.emit("Picked up: " + Gems.stack_name(item))
 			Sound.play("pickup")
 			queue_free()
 		elif shared_id >= 0:   # the bag got full on the way: back to the ground

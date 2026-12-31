@@ -510,7 +510,7 @@ func _show_drop(his_seed: int, number: int, item: Dictionary, spot: Vector3, fro
 	if is_instance_valid(thrower):
 		loot.throw_from(thrower.global_position)
 		if not loot.mine:
-			Gems.message.emit("%s dropped: %s" % [thrower.hero_name(), Gems.item_name(item)])
+			Gems.message.emit("%s dropped: %s" % [thrower.hero_name(), Gems.stack_name(item)])
 
 
 func take_shared(number: int) -> void:
