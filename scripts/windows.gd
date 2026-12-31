@@ -505,10 +505,12 @@ func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
 	_add_line(table, "", a[0][0], a[0][1], 0, b[0][0] + " (equipped)", b[0][1])
 	_add_line(table, "", a[1][0], a[1][1], 0, b[1][0], b[1][1])
 	var plain := Color(0.92, 0.92, 0.92)
+	# What every item of this type has. It is not a prefix or suffix, and crafting cannot change it.
+	table = _add_group(groups, Color(0.4, 0.38, 0.34))
 	for stat: String in _union(item.base.keys(), worn.base.keys()):
 		var mine: Variant = item.base.get(stat)
 		var other: Variant = worn.base.get(stat)
-		_add_line(table, "", "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
+		_add_line(table, "Base" if table.get_child_count() == 0 else "", "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
 				"" if other == null else Gear.STAT_TEXT[stat] % other, plain)
 	for kind: String in ["prefix", "suffix"]:
 		var color: Color = Gear.KIND_COLORS[kind]

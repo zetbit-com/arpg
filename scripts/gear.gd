@@ -312,7 +312,7 @@ func describe(item: Dictionary) -> Array:
 	var lines := [[item.name, RARITY_COLORS[item.rarity]],
 			["%s %s, item level %d" % [RARITY_NAMES[item.rarity], type_name(item).to_lower(), item.level], Color(0.6, 0.6, 0.65)]]
 	for stat: String in item.base:
-		lines.append([STAT_TEXT[stat] % item.base[stat], Color(0.9, 0.9, 0.9)])
+		lines.append(["Base:  " + STAT_TEXT[stat] % item.base[stat], Color(0.9, 0.9, 0.9)])
 	for kind: String in ["prefix", "suffix"]:
 		for roll: Dictionary in item.stats:
 			var stat: Dictionary = Tuning.gear_stats[roll.id]
