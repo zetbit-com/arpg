@@ -65,6 +65,8 @@ var _left_foot := false
 var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := 0      # pressed F at a portal: 1 = the normal one, 2 = the red one
+var _beat := 0.0
+var _walked := 0.0
 static var cannot_die := false   # from the test page (F1)
 var _took_at := -10000        # when F last picked something up
 
@@ -306,17 +308,42 @@ func _use_skills() -> void:
 			continue
 		if Skills.wait_left(skill) > 0.0:
 			continue
-		if mana < Skills.mana_cost(skill):
+		if not can_pay(skill):
 			if no_mana_left <= 0.0:
 				Sound.play("no_mana")
 			no_mana_left = 0.25
 			continue
-		mana -= Skills.mana_cost(skill)
+		_pay(skill)
 		if Skills.is_basic(skill):
 			_attack()
 		else:
 			_cast(skill)
 		return
+
+
+## With the legendary Blood Oath skills cost health.
+func can_pay(skill: String) -> bool:
+	var cost: float = Skills.mana_cost(skill)
+	if cost > 0.0 and Gear.power_total("blood") > 0.0:
+		return health > _in_blood(cost) + 1.0
+	return mana >= cost
+
+
+func _pay(skill: String) -> void:
+	var cost: float = Skills.mana_cost(skill)
+	if Gear.power_total("blood") > 0.0:
+		health -= _in_blood(cost)
+	else:
+		mana -= cost
+
+
+func _in_blood(cost: float) -> float:
+	return cost / max_mana() * max_health() * Tuning.blood_part
+
+
+## Where the mouse points, as far as a skill can reach.
+func aim_spot(far: float) -> Vector3:
+	return _reachable(_aim_spot, far)
 
 
 func on_kill(worth := 1.0) -> void:
@@ -422,6 +449,10 @@ func _potion_size(amount: float) -> float:
 
 func _recover(delta: float) -> void:
 	no_mana_left -= delta
+	_beat += delta
+	if _beat >= 1.0:
+		_beat = 0.0
+		Triggers.fire("time", global_position, null, {})
 	_fill_potions(Tuning.potion_per_second * delta)
 	var heal := minf(_healing, _potion_size(Tuning.potion_health * max_health()) / Tuning.potion_time * delta)
 	_healing -= heal
@@ -918,6 +949,10 @@ func _move(delta: float) -> void:
 	velocity = velocity.move_toward(_walk_wish() * speed, Tuning.hero_acceleration * delta)
 	move_and_slide()
 	global_position.y = 0.0
+	_walked += get_real_velocity().length() * delta
+	if _walked > Tuning.walk_step:
+		_walked = 0.0
+		Triggers.fire("walk", global_position, null, {})
 
 
 func _update_aim() -> void:

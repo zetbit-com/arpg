@@ -36,7 +36,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	for i in _slots.size():
 		var skill: String = Skills.slots[i]
-		var ready: bool = skill == "" or (hero.mana >= Skills.mana_cost(skill) and Skills.fits_weapon(skill) and Skills.wait_left(skill) <= 0.0)
+		var ready: bool = skill == "" or (hero.can_pay(skill) and Skills.fits_weapon(skill) and Skills.wait_left(skill) <= 0.0)
 		_slots[i].self_modulate = Color.WHITE if ready else Color(0.45, 0.45, 0.6)
 		if skill != "" and Skills.wait_left(skill) > -0.1 and (Skills.waits.has(skill) or _slots[i].has_meta("waits")):
 			_slots[i].set_meta("waits", true)

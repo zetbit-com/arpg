@@ -147,13 +147,22 @@ var orbs := {
 }
 
 # --- Gear ---
+# --- Legendary items (what they do is in legendaries.gd) ---
+var legendary_from := 8              # the first monster level that drops them
+var legendary_per_map := 0.35        # from all monsters of a map together
+var boss_legendary_chance := 0.12    # and this from each boss
+var blood_part := 0.25                # Blood Oath: a skill that costs 10% of the mana costs 2.5% of the health
+var gamble := [0.3, 2.1]             # Gambler's Grip: the least and the most of the damage
+var walk_step := 2.4                 # every so many meters something can happen while walking
+var legendary_own_class := 0.5       # the part that belongs to the class of the hero
+
 var drop_gear := 0.04                # chance for each dead monster
 var gear_magic_chance := 0.38
 var gear_rare_chance := 0.12         # the rest is normal
 # --- Crafting ---
 # One shard is one roll. Shards must stay rare (about 4 in a map), or heroes get too strong.
 var drop_shards := 0.008             # chance for each dead monster, more for magic and rare ones
-var break_shards := [0, 0, 1]        # for breaking a normal, magic or rare item
+var break_shards := [0, 0, 1, 5]     # for breaking a normal, magic, rare or legendary item
 
 # --- Gear stats ---
 ## What every item of that type has at item level 1: [lowest, highest].

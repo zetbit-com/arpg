@@ -3,6 +3,7 @@ extends Control
 
 const MapWindow := preload("res://scripts/map_window.gd")
 const DebugWindow := preload("res://scripts/debug_window.gd")
+const StatsPage := preload("res://scripts/stats_page.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
 const CELL := 48.0
@@ -113,7 +114,7 @@ func _rebuild() -> void:
 		_left = _panel(Vector2(60, 60), "Skill gems")
 		_fill_skills(_left.get_child(0))
 	else:
-		_left = _panel(Vector2(60, 60), "Equipment")
+		_left = _panel(Vector2(30, 30), "Equipment")
 		_fill_gear(_left.get_child(0))
 	_right = _panel(Vector2(size.x - BAG_WIDTH - 40 - 36, 40), "Bag")
 	var shards := _text("%d shard%s" % [Gems.shards, "" if Gems.shards == 1 else "s"], 20, Color(1.0, 0.6, 0.4))
@@ -141,7 +142,7 @@ func _fill_gear(list: VBoxContainer) -> void:
 		grid.add_child(row)
 		if Gear.worn.has(slot):
 			var item: Dictionary = Gear.worn[slot]
-			var button := _item_button(item, 64)
+			var button := _item_button(item, 54)
 			button.pressed.connect(_select.bind(slot, button))
 			button.gui_input.connect(_on_right_click.bind(Gear.take_off.bind(slot)))
 			button.mouse_entered.connect(_show_hover.bind(button, item, slot))
@@ -151,40 +152,20 @@ func _fill_gear(list: VBoxContainer) -> void:
 			row.add_child(button)
 			row.add_child(_text(item.name, 18, Gear.RARITY_COLORS[item.rarity]))
 		else:
-			row.add_child(_square(64))
+			row.add_child(_square(54))
 			row.add_child(_text(Gear.SLOT_NAMES[slot], 18, Color(0.45, 0.45, 0.5)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	list.add_child(row)
-	row.add_child(_text("Level %d" % Progress.level, 20, Color(1.0, 0.85, 0.5)))
+	row.add_child(_text("Level %d   (+%d health, +%d%% damage)" % [Progress.level, Tuning.hero_health_per_level * (Progress.level - 1),
+			roundi(Tuning.hero_damage_per_level * (Progress.level - 1) * 100)], 18, Color(1.0, 0.85, 0.5)))
 	var points := Passives.points_left()
 	_action(row, "Skill tree (P)" + ("   %d point%s left" % [points, "" if points == 1 else "s"] if points > 0 else ""), _open.bind("tree"))
 	if points > 0:
 		row.get_child(1).add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
-	var stats := GridContainer.new()
-	stats.columns = 2
-	stats.add_theme_constant_override("h_separation", 40)
+	var stats := StatsPage.new()
+	stats.hero = hero
 	list.add_child(stats)
-	for line: String in [
-			"From your level: +%d health" % (Tuning.hero_health_per_level * (Progress.level - 1)),
-			"From your level: +%d%% damage" % roundi(Tuning.hero_damage_per_level * (Progress.level - 1) * 100),
-			"Health: %d" % hero.max_health(), "Mana: %d" % hero.max_mana(),
-			"Weapon damage: %d" % roundi(Gear.weapon_damage()),
-			"Basic attack: %d damage, %.1f per second" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()],
-			"Skill damage: +%d%%" % Gear.total("spell"), "Skill speed: +%d%%" % Gear.total("cast_speed"),
-			"Walking speed: +%d%%" % Gear.total("move_speed"),
-			"Armour: %d (blocks %d%%)" % [Gear.total("armour"), roundi(hero.blocked() * 100)],
-			"Regeneration: %d health, %d mana per second" % [int(Gear.total("health_regen")), Tuning.mana_regen + Gear.total("mana_regen")]]:
-		stats.add_child(_text(line, 17, Color(0.8, 0.8, 0.85)))
-	# These only when there is something to show.
-	for extra: Array in [["crit", "Critical chance: %d%%"], ["dodge", "Dodge: %d%% of hits miss you"], ["guard", "Damage taken: -%d%%"], ["leech", "Health for each hit: +%d"],
-			["poison_hit", "Hits poison for %d%% again"], ["minion_damage", "Minion damage: +%d%%"], ["area", "Size of blasts: +%d%%"]]:
-		var value := Gear.total(extra[0])
-		if value > 0.0:
-			stats.add_child(_text(extra[1] % roundi(minf(value, 65.0) if extra[0] == "dodge" else (minf(value, 60.0) if extra[0] == "guard" else value)), 17, Color(0.72, 0.84, 1.0)))
-	var added := Gems.extra_text(Gems.basic_stats(hero.basic_damage(), hero.basic_time()))
-	if added != "":
-		stats.add_child(_text("Added to attacks: " + added, 17, Color(1.0, 0.82, 0.55)))
 
 
 # --- Left side: crafting ---
@@ -237,6 +218,9 @@ func _fill_crafting(list: VBoxContainer) -> void:
 	words.add_child(_text(lines[0][0], 22, lines[0][1]))
 	for i in range(1, 3 + _craft_item.base.size()):
 		words.add_child(_text(lines[i][0], 16, lines[i][1]))
+
+	if _craft_item.has("power"):
+		item_side.add_child(_power_label(_craft_item, 425.0))
 
 	for kind: String in ["prefix", "suffix"]:
 		item_side.add_child(_text("Prefixes" if kind == "prefix" else "Suffixes", 18, Gear.KIND_COLORS[kind]))
@@ -1019,6 +1003,22 @@ func _fill_gear_details(list: VBoxContainer, item: Dictionary, worn: Dictionary)
 			_add_line(table, title, text, color, arrow, right, color)
 
 
+	# The powers of legendary items, one below the other.
+	for one: Dictionary in [item, worn] if two else [item]:
+		if one.has("power"):
+			table = _add_group(groups, Gems.LEGENDARY.darkened(0.3))
+			if is_same(one, worn):
+				table.add_child(_text("You would lose:  " + one.name, 14, GREY))
+			table.add_child(_power_label(one, 560.0 if two else 420.0))
+
+
+func _power_label(item: Dictionary, wide: float) -> Label:
+	var label := _text(Gear.power_text(item), 16, Gems.LEGENDARY.lightened(0.3))
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = wide
+	return label
+
+
 ## Three lines of [mine, other]. Shared stats come first, the rest fills the free places.
 func _pair_up(mine: Dictionary, other: Dictionary) -> Array:
 	var pairs := []
@@ -1131,7 +1131,7 @@ func _select(slot: Variant, button: Control = null) -> void:
 		return
 	_selected = slot
 	var item := _selected_item()
-	if slot is int and item.kind == "gear" and Input.is_key_pressed(KEY_CTRL):
+	if slot is int and item.kind == "gear" and item.rarity < 3 and Input.is_key_pressed(KEY_CTRL):
 		_break_selected()
 		return
 	if slot is int and Input.is_key_pressed(KEY_SHIFT):
@@ -1159,7 +1159,7 @@ func _add_actions(list: VBoxContainer) -> void:
 			_action(row, "Take off", Gear.take_off.bind(_selected))
 		_action(row, "Craft", _choose_craft_item.bind(item))
 		if _selected is int:
-			_action(row, "Break (1 shard)" if item.rarity == 2 else "Destroy", _break_selected)
+			_action(row, ["Destroy", "Destroy", "Break (1 shard)", "Break (%d shards)" % Tuning.break_shards[3]][item.rarity], _break_selected)
 			_action(row, "Drop", _drop_selected)
 	else:
 		_action(row, "Use" if item.kind == "orb" else ("Cut" if item.kind.begins_with("raw") else "Socket"), _use_item.bind(_selected))

@@ -279,7 +279,7 @@ func sums() -> Dictionary:
 
 ## Has the hero a node with a special rule?
 func has(id: String) -> bool:
-	return taken.has(id)
+	return taken.has(id) or Gear.grants(id)
 
 
 func stat_text(stat: String, value: float) -> String:
@@ -294,7 +294,7 @@ func stat_text(stat: String, value: float) -> String:
 
 ## Everything that multiplies the damage of an attack right now.
 func damage_factor(is_spell: bool, element := "") -> float:
-	var factor := 1.0 + total("all_damage") / 100.0
+	var factor := 1.0 + (total("all_damage") + Gear.power_total("all_damage")) / 100.0
 	factor *= 1.0 + Skills.buff_total("all_damage") / 100.0
 	var hero: Node3D = Net.local_hero
 	if has("warrior_living") and is_instance_valid(hero):

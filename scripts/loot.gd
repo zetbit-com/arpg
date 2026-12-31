@@ -20,6 +20,8 @@ func _ready() -> void:
 	add_to_group("loot")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var color := Gems.item_color(item)
+	if item.get("rarity", 0) == 3:
+		color = Color(1.0, 0.24, 0.02)   # its light must not look like the yellow of rare items
 	var mesh := SphereMesh.new()   # very few sides, so it looks like a cut gem
 	mesh.radius = 0.24
 	mesh.height = 0.62
@@ -46,6 +48,10 @@ func _ready() -> void:
 		orb.material = material
 		material.emission_energy_multiplier = 1.6
 		_gem.mesh = orb
+	var legendary: bool = item.kind == "orb" or item.get("rarity", 0) == 3
+	if legendary:
+		if item.kind == "gear" and shared_id < 0:
+			Gems.message.emit("Legendary!   " + item.name)
 		Effects.wave.call_deferred(get_parent(), position, 3.5, Color(Gems.LEGENDARY * 1.8, 0.95), 0.6)
 		Sound.play("legendary")
 		var light := OmniLight3D.new()
@@ -58,7 +64,7 @@ func _ready() -> void:
 	# The better it is, the higher its light: magic low, rare gear and gems high.
 	var worth: float = 2.6
 	if item.kind == "gear":
-		worth = [0.0, 1.5, 4.2][item.rarity]
+		worth = [0.0, 1.5, 4.2, 7.0][item.rarity]
 	elif item.kind == "orb":
 		worth = 7.0
 	if worth > 0.0:

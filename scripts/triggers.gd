@@ -3,9 +3,11 @@ extends Node
 ## one skill call another. The rules come from the skill tree and from active buffs, as a Dictionary "does":
 ##   on: "hit", "kill", "cast", "basic" (free attack), "roll", "move" (landed after a movement skill), "hurt", "crit", "expire" (a minion is gone)
 ##   or_on: a second event. or: a second "if"
+##   and for legendary items: "walk" (every few steps), "time" (every second)
 ##   of: only for these skills, forms or elements ("minion" for hits of minions). if: "cold", "frozen", "shocked", "burning", "poisoned", "elite", "full" (health)
 ##   nth: only each nth time. chance: 0.2 = 20%. pause: seconds until it can happen again
 ##   do: "cast" (a new skill, with the numbers of `skills` in tuning.gd; skill: the gem whose level and supports count), "heal" (% health), "mana", "ready" (movement skills),
+##       "free" (another attack skill of the hero), "gift" (a random buff of legendaries.gd),
 ##       "spread" (ailments and poison jump to others), "gain" (a short buff)
 ## What a rule makes never starts other rules, except by killing something.
 
@@ -40,6 +42,8 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		damage *= 1.0 + 0.5 * clampf(enemy.global_position.distance_to(hero.global_position) / 14.0, 0.0, 1.0)
 	if Passives.has("assassin_wildfire") and enemy.health_part() > 0.99:
 		damage *= 2.0
+	if Gear.power_total("gamble") > 0.0:
+		damage *= randf_range(Tuning.gamble[0], Tuning.gamble[1])
 	var lucky: bool = randf() * 100.0 < Gear.total("crit") + stats.crit
 	if lucky:
 		damage *= 1.0 + Tuning.crit_damage + Gear.total("crit_damage") / 100.0
@@ -107,7 +111,7 @@ func fire(event: String, spot: Vector3, enemy: Node3D, stats: Dictionary) -> voi
 	var hero: Node3D = Net.local_hero
 	if not is_instance_valid(hero) or hero.is_dead():
 		return
-	for rule: Array in Passives.rules + Skills.buff_rules():
+	for rule: Array in Passives.rules + Gear.rules() + Skills.buff_rules():
 		var does: Dictionary = rule[1]
 		if event not in [does.on, does.get("or_on", "")] or not _fits(does, enemy, stats):
 			continue
@@ -144,7 +148,7 @@ func _state(which: String, enemy: Node3D, _stats: Dictionary) -> bool:
 	return true
 
 
-func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, _stats: Dictionary) -> void:
+func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, stats: Dictionary) -> void:
 	var hero: Node3D = Net.local_hero
 	match does.do:
 		"cast":
@@ -158,6 +162,8 @@ func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, _stats: Di
 			var way: Vector3 = hero.aim()
 			if made.around:
 				way = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			if does.has("from_hero"):
+				spot = hero.global_position
 			if made.form == "line" and enemy:
 				way = (spot - hero.global_position).normalized()
 			# A moment later: it can be seen better, and the monster list is not changed while it is read.
@@ -168,6 +174,27 @@ func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, _stats: Di
 		"ready": Skills.make_ready()
 		"gain": Skills.gain("tree_" + id, does.gives, does.life)
 		"spread": _spread(does, spot, enemy)
+		"free": _cast_free(stats.get("id", ""))
+		"gift":
+			var gift: Array = Gear.Legendaries.GIFTS.pick_random()
+			Skills.gain("tree_" + id, gift[1], does.life)
+			Gems.message.emit(gift[0])
+			Effects.wave(hero.get_parent(), hero.global_position, 2.4, Color(1.6, 0.9, 0.3, 0.95), 0.4)
+
+
+## One of the other attack skills of the hero, without mana.
+func _cast_free(not_this: String) -> void:
+	var ids: Array = Gems.skill_slots.map(func(gem: Dictionary) -> String: return gem.get("id", "")).filter(func(one: String) -> bool:
+		return one not in ["", not_this] and Skills.fits_weapon(one) and Gems.SKILLS[one].form in ["shot", "area", "line", "chain", "ring", "comet"])
+	if ids.is_empty():
+		return
+	var hero: Node3D = Net.local_hero
+	var made: Dictionary = Gems.spell_stats(ids.pick_random())
+	made.depth = 1
+	var spot: Vector3 = hero.global_position
+	if made.form in ["area", "comet"]:
+		spot = hero.aim_spot(made.ahead if made.ahead > 0.0 else made.range)
+	get_tree().create_timer(0.12, false).timeout.connect(_cast_now.bind(made, spot, hero.aim(), 0, Net.map_seed))
 
 
 func _spread(does: Dictionary, spot: Vector3, from: Node3D) -> void:

@@ -2,9 +2,11 @@ extends Node
 ## Gear: what can drop, its random stats, and what the hero wears. Saved between games.
 ##
 ## A gear item is {kind: "gear", id: slot, name, rarity, base: {stat: value}, stats: [{id, tier, value}], level, count}.
+## A legendary (rarity 3) also has "power": its place in legendaries.gd.
 ## `level` is the item level: the level of the monster that dropped it. It decides which tiers can appear.
 ## `stats` are the random prefixes and suffixes.
 
+const Legendaries := preload("res://scripts/legendaries.gd")
 const SAVE_FILE := "gear.cfg"
 const SLOTS := ["weapon", "helmet", "amulet", "chest", "ring", "gloves", "belt", "boots"]
 const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
@@ -13,8 +15,8 @@ const KIND_COLORS := {"prefix": Color(0.6, 0.75, 1.0), "suffix": Color(0.6, 0.95
 const WORST_TIER := 7
 const PLACES := 3   # an item can have 3 prefixes and 3 suffixes
 const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword", "bow": "Bow", "crossbow": "Crossbow", "dagger": "Dagger", "sceptre": "Sceptre"}
-const RARITY_NAMES := ["Normal", "Magic", "Rare"]
-const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3)]
+const RARITY_NAMES := ["Normal", "Magic", "Rare", "Legendary"]
+const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3), Legendaries.COLOR]
 
 ## How each stat reads. %s is the number.
 const STAT_TEXT := {
@@ -110,7 +112,60 @@ func total(stat: String) -> float:
 		for roll: Dictionary in item.stats:
 			if Tuning.gear_stats[roll.id].stat == stat:
 				sum += roll.value
+	return sum + power_total(stat)
+
+
+# --- The powers of legendary items ---
+
+func powers() -> Array:
+	return worn.values().filter(func(item: Dictionary) -> bool: return Legendaries.ITEMS.has(item.get("power", ""))) \
+			.map(func(item: Dictionary) -> Dictionary: return Legendaries.ITEMS[item.power])
+
+
+func power_total(stat: String) -> float:
+	var sum := 0.0
+	for item: Dictionary in worn.values():
+		if item.has("power"):
+			sum += Legendaries.ITEMS.get(item.power, {}).get("gives", {}).get(stat, 0.0)
 	return sum
+
+
+## Does a worn legendary work like this node of the skill tree?
+func grants(node: String) -> bool:
+	for item: Dictionary in worn.values():
+		if item.has("power") and Legendaries.ITEMS.get(item.power, {}).get("key", "") == node:
+			return true
+	return false
+
+
+## In the same form as those of the skill tree: [id, does].
+func rules() -> Array:
+	var all := []
+	for item: Dictionary in worn.values():
+		if item.has("power") and Legendaries.ITEMS.get(item.power, {}).has("does"):
+			all.append(["legend_" + item.power, Legendaries.ITEMS[item.power].does])
+	return all
+
+
+## Changes the numbers of a skill. Returns how much more damage it deals (1.0 = the same).
+func change_skill(spell: String, stats: Dictionary) -> float:
+	var more := 1.0
+	for item: Dictionary in worn.values():
+		if not item.has("power"):
+			continue
+		var changes: Dictionary = Legendaries.ITEMS.get(item.power, {}).get("skills", {}).get(spell, {})
+		for key: String in changes:
+			var value: Variant = changes[key]
+			match key:
+				"more": more *= 1.0 + value / 100.0
+				"size": stats.blast *= 1.0 + value / 100.0
+				"wait": stats.wait *= value / 100.0
+				_:
+					if value is bool:
+						stats[key] = value
+					else:
+						stats[key] += value
+	return more
 
 
 # --- Wearing ---
@@ -155,6 +210,29 @@ func roll_drop(item_level: int, luck := 1.0) -> Dictionary:
 	return make(SLOTS.pick_random(), rarity, item_level)
 
 
+func make_legendary(id: String, item_level: int) -> Dictionary:
+	var info: Dictionary = Legendaries.ITEMS[id]
+	var item := make(info.slot, 3, item_level, Tuning.classes[info["for"]].weapon if info.slot == "weapon" else "")
+	item.power = id
+	item.name = info.name
+	return item
+
+
+## Half of them belong to the class of the hero, the others are for everybody.
+func any_legendary(item_level: int) -> Dictionary:
+	var own: String = Save.info()["class"] if randf() < Tuning.legendary_own_class else ""
+	return make_legendary(Legendaries.of_class(own).pick_random(), item_level)
+
+
+## {} = nothing, as nearly always. worth: how many kills the monster counts for, so every level gives about the same for a map.
+func roll_legendary(monster_level: int, worth: float) -> Dictionary:
+	if monster_level < Tuning.legendary_from:
+		return {}
+	var map := Tuning.at_level(Tuning.kills_for_level, mini(monster_level, Tuning.max_level)) * Tuning.map_worth
+	var luck: float = (1.0 + total("luck") / 100.0) * (1.0 + Tuning.depth_luck * Net.trip.depth)
+	return any_legendary(monster_level) if randf() < Tuning.legendary_per_map * luck * worth / map else {}
+
+
 func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 	var base := {}
 	for stat: String in Tuning.gear_base[slot]:
@@ -175,12 +253,12 @@ func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 			_add_stat(item, "prefix")
 		if which != 0:
 			_add_stat(item, "suffix")
-	elif rarity == 2:
-		# Rare: 3 to 5 stats, at most 3 of each kind.
+	elif rarity >= 2:
+		# Rare: 3 to 5 stats, at most 3 of each kind. Legendary: 4 to 6.
 		_add_stat(item, "prefix")
 		_add_stat(item, "suffix")
 		var roll := randf()
-		for i in (1 if roll < 0.5 else (2 if roll < 0.85 else 3)):
+		for i in (1 if roll < 0.5 else (2 if roll < 0.85 else 3)) + (1 if rarity == 3 else 0):
 			var kind := "prefix" if randf() < 0.5 else "suffix"
 			if _count(item, kind) >= PLACES:
 				kind = "suffix" if kind == "prefix" else "prefix"
@@ -331,7 +409,13 @@ func describe(item: Dictionary) -> Array:
 			var stat: Dictionary = Tuning.gear_stats[roll.id]
 			if stat.kind == kind:
 				lines.append([stat_line(roll), KIND_COLORS[kind]])
+	if item.has("power"):
+		lines.append([power_text(item), Legendaries.COLOR.lightened(0.25)])
 	return lines
+
+
+func power_text(item: Dictionary) -> String:
+	return Legendaries.ITEMS.get(item.get("power", ""), {}).get("text", "")
 
 
 func stat_line(roll: Dictionary) -> String:

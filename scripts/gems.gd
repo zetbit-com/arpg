@@ -602,10 +602,11 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 		return stats
 	var element: String = info.element
 	stats.damage *= _gear_factor(element)
+	var level: int = gem.level + int(Gear.total("gem_level"))
 	stats.mana *= 1.0 + Tuning.mana_per_gem_level * (gem.level - 1)
 	var faster: float = 1.0 + Gear.total("cast_speed") / 100.0
 	stats.time /= faster
-	var more: float = 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
+	var more: float = 1.0 + Tuning.damage_per_gem_level * (level - 1)
 	for i: int in gem.supports.size():
 		var id: String = gem.supports[i]
 		if id == "":
@@ -653,6 +654,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
 	stats.wait /= 1.0 + Gear.total("ready") / 100.0
 	_add_tree(stats)
+	more *= Gear.change_skill(spell, stats)
 	match spell:
 		"fireball": stats.projectiles += int(Gear.total("projectiles"))
 		"lightning": stats.jumps += int(Gear.total("chain"))
@@ -809,6 +811,8 @@ func boss_drops(boss_level: int) -> Array:
 		else:
 			drops.append(_raw_support(boss_level))
 	gem_dropped = true
+	if boss_level >= Tuning.legendary_from and randf() < Tuning.boss_legendary_chance:
+		drops.append(Gear.any_legendary(boss_level))
 	return drops
 
 

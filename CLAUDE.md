@@ -124,6 +124,8 @@ better graphics and sound.
   The boss of the deepest map opens the next depth (`Progress.depth`, saved per character). Only the host opens maps. T opens a portal home anywhere; until another map is opened or the game is closed, the group can go back into the map (`Net.left_map` remembers what is dead, done and opened).
   In test scripts at level 60 `Net.next_map()` goes to the hideout; use `Net._travel` for a map (see `tools/bot.gd`, `DEPTH`).
   Ideas for later: legendary gear, special rewards for each event, points after level 60, choosing how the hideout looks.
+- Philosophy of the game, in the owner's words: be easy; no stupid restrictions like stat or level requirements; make the player feel powerful, but give him the option to have a challenge; take things from all games that everyone likes.
+- Legendary items (rarity 3) are in `legendaries.gd`: random stats like a rare item plus one power (`gives`, `skills`, `does`, `key`). 14 for everybody, 5 for each class. New ones only need an entry there. Drop chances: `legendary_...` in `tuning.gd`.
 - F1 opens the test page (`debug_window.gd`): test characters, levels, loot, jumping to bosses and events. It only works when started with play.bat, not in a release (`allowed()`). When something new can drop or appear, add a button for it there.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).

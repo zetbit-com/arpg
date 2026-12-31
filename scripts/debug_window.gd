@@ -87,6 +87,12 @@ func _build() -> void:
 	for id: String in Tuning.orbs:
 		_button(row, ORB_NAMES[id] + " orb", func() -> void: _drop([_thing("orb", id, 1)]))
 
+	row = _row(list)
+	var own: String = Save.info()["class"]
+	_button(row, "Random legendary", func() -> void: _drop([Gear.any_legendary(level)]))
+	_button(row, "All legendaries of the %s" % Tuning.classes[own].name, func() -> void: _drop(_legendaries(own, level)))
+	_button(row, "All legendaries for everybody", func() -> void: _drop(_legendaries("", level)))
+
 	_text(list, "Map" + ("      only the host can do this" if Net.is_client() else ""), 18, GOLD)
 	row = _row(list)
 	_button(row, "New map", _new_map)
@@ -220,6 +226,10 @@ func _refill() -> void:
 
 func _level_of_loot() -> int:
 	return _loot_level if _loot_level > 0 else Progress.level
+
+
+func _legendaries(id: String, level: int) -> Array:
+	return Gear.Legendaries.of_class(id).map(func(one: String) -> Dictionary: return Gear.make_legendary(one, level))
 
 
 func _rare(slot: String, level: int) -> Dictionary:

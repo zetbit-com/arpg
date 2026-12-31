@@ -549,6 +549,9 @@ func _die_here(push: Vector3) -> void:
 	if not orb.is_empty():
 		drops.append(orb)
 		Gems.message.emit("Legendary!   " + Gems.item_name(orb))
+	var legendary := Gear.roll_legendary(_drop_level(), _worth())
+	if not legendary.is_empty():
+		drops.append(legendary)
 	for i in drops.size():
 		var loot := Loot.new()
 		loot.item = drops[i]
