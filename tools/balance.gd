@@ -23,7 +23,7 @@ func _ready() -> void:
 		Gear.worn = {}
 		Gear._give_first_weapon()
 		Progress.level = 1
-		Gems.skill_slots[0] = {"id": "fireball", "level": 1, "supports": ["", "", ""]}
+		Gems.skill_slots[0] = {"id": "fireball", "level": 1, "supports": ["", "", ""], "tiers": [0, 0, 0]}
 		while true:
 			var level: int = Progress.level
 			if level in LEVELS:

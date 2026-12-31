@@ -5,6 +5,7 @@ extends CharacterBody3D
 const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
+const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
@@ -19,6 +20,7 @@ var _healing := 0.0           # health still to come from a potion
 var _mana_coming := 0.0
 
 var _aim := Vector3.FORWARD
+var _aim_spot := Vector3.ZERO  # the place on the ground under the mouse
 var _model: Node3D
 var _sword_pivot: Node3D
 var _sword_look: Node3D
@@ -77,6 +79,7 @@ func _physics_process(delta: float) -> void:
 	if is_dead():
 		return
 	_recover(delta)
+	Gems.mind_full = mana >= max_mana() * Tuning.support_zenith_mana
 	_attack_left -= delta
 	for slot in _held.size():
 		_click_left[slot] -= delta
@@ -338,13 +341,15 @@ func _recover(delta: float) -> void:
 
 
 func _cast(spell: String) -> void:
+	Gems.note_element(spell)
 	var stats := Gems.spell_stats(spell)
+	stats.spot = _reachable(_aim_spot)
 	_attack_left = stats.time
 	_wave_weapon()
 	_release(spell, stats)
-	if stats.echo:
+	if stats.echo > 0.0:
 		var repeat := stats.duplicate(true)
-		repeat.damage *= Tuning.support_echo_damage
+		repeat.damage *= stats.echo
 		var tween := create_tween()
 		tween.tween_interval(Tuning.support_echo_delay)
 		tween.tween_callback(func() -> void:
@@ -361,11 +366,19 @@ func _release(spell: String, stats: Dictionary) -> void:
 			Sound.play("fire_cast")
 			_throw_fireballs(stats)
 		"frost":
-			var ring := FrostRing.new()
-			ring.stats = stats
-			ring.mine = player == 0
-			ring.position = chest
-			get_parent().add_child(ring)
+			for place in _blast_places(stats, chest):
+				var ring := FrostRing.new()
+				ring.stats = stats
+				ring.mine = player == 0
+				ring.position = place
+				get_parent().add_child(ring)
+		"comet":
+			for place in _blast_places(stats, stats.spot):
+				var comet := Comet.new()
+				comet.stats = stats
+				comet.mine = player == 0
+				comet.position = place
+				get_parent().add_child(comet)
 		"lightning":
 			var bolt := Lightning.new()
 			bolt.stats = stats
@@ -373,6 +386,35 @@ func _release(spell: String, stats: Dictionary) -> void:
 			bolt.way = _aim
 			bolt.position = chest
 			get_parent().add_child(bolt)
+
+
+## Where the blasts of one cast go: one, or three with Side Blasts.
+func _blast_places(stats: Dictionary, middle: Vector3) -> Array[Vector3]:
+	var places: Array[Vector3] = [middle]
+	if stats.cascade:
+		var side: Vector3 = _aim.cross(Vector3.UP) * stats.blast * 1.4
+		for way: Vector3 in [side, -side]:
+			places.append(_before_wall(middle, way))
+	return places
+
+
+## The spot itself, or the last place before a wall or the end of the range.
+func _reachable(spot: Vector3) -> Vector3:
+	var step := (spot - global_position)
+	step.y = 0.0
+	step = step.limit_length(Tuning.comet_range)
+	var end := _before_wall(global_position, step)
+	return Vector3(end.x, 0.0, end.z)
+
+
+## The place a step away, or just in front of the wall that is in between.
+func _before_wall(from: Vector3, step: Vector3) -> Vector3:
+	var chest := Vector3(from.x, CHEST_HEIGHT, from.z)
+	var wall := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(chest, chest + step, 1))
+	if wall.is_empty():
+		return from + step
+	var there: Vector3 = wall.position - step.normalized() * 0.5
+	return Vector3(there.x, from.y, there.z)
 
 
 func _shoot_bolt() -> void:
@@ -501,6 +543,10 @@ func _update_aim() -> void:
 			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	if spot == null:
 		return
+	var ground: Variant = Plane(Vector3.UP, 0.0).intersects_ray(
+			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
+	if ground != null:
+		_aim_spot = ground
 	var direction: Vector3 = spot - global_position
 	direction.y = 0.0
 	if direction.length() > 0.2:

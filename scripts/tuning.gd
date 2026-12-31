@@ -9,7 +9,7 @@ var hero_mana_per_level := 1.5
 var hero_damage_per_level := 0.03    # all damage grows 3% with every hero level
 ## The class decides the first weapon.
 var classes := {
-	"mage": {"name": "Mage", "weapon": "staff", "about": "Starts with a staff. Uses all the spells: Fireball, Frost Ring, Leaping Lightning."},
+	"mage": {"name": "Mage", "weapon": "staff", "about": "Starts with a staff. Uses all the spells: Fireball, Chain Lightning, Comet, Frost Ring."},
 	"warrior": {"name": "Warrior", "weapon": "sword", "about": "Starts with a sword. Has only the sword swing for now, more skills come later."},
 }
 var start_weapon_damage := 10
@@ -52,7 +52,7 @@ var frost_slow_time := 2.5           # afterwards they are slow for this long
 var frost_slow := 0.5                # 0.5 = half speed
 var frost_knockback := 3.0
 
-# --- Leaping Lightning ---
+# --- Chain Lightning ---
 var lightning_mana := 14.0
 var lightning_damage := 1.5
 var lightning_time := 0.45
@@ -143,21 +143,45 @@ var gear_stats := {
 }
 
 # --- Supports ---
-var support_extra_projectiles := 2
-var support_multi_damage := 0.7      # each projectile deals this part of the damage
-var support_projectile_spread := 13.0  # degrees between projectiles
-var support_cast_speed := 1.4
-var support_more_damage := 1.35
-var support_blast_size := 1.5
-var support_pierce := 2
-var support_homing_turn := 200.0     # degrees per second
-var support_echo_delay := 0.3
-var support_echo_damage := 0.6      # damage of the repeat
-var support_extra_jumps := 3
-var support_mana_cost := {           # 1.2 = the spell costs 20% more mana
-	"multi": 1.2, "haste": 1.1, "damage": 1.2, "blast": 1.1, "pierce": 1.1, "homing": 1.1,
-	"echo": 1.3, "leap": 1.1,
+# Based on the popular supports of Path of Exile 2. Its support levels 1-5 fit our tiers like this:
+# 1 = T7, 2 = T6, 3 = T4, 4 = T3, 5 = T2. T1 is better than anything there and only drops at level 60.
+## from: the worst tier it exists in. mana: 1.2 = the spell costs 20% more. values: T7 to T1.
+var supports := {
+	"damage": {"from": 7, "mana": 1.1, "values": [14, 18, 22, 26, 30, 34, 40]},      # % more damage
+	"heavy": {"from": 6, "mana": 1.15, "values": [24, 28, 32, 35, 39, 43, 50]},      # % more damage, casts slower
+	"zenith": {"from": 7, "mana": 1.1, "values": [20, 24, 28, 32, 36, 40, 48]},      # % more damage with almost full mana
+	"storm": {"from": 6, "mana": 1.2, "values": [6, 7, 8, 9, 10, 12, 14]},           # % more damage for each element used
+	"haste": {"from": 7, "mana": 1.0, "values": [12, 15, 18, 21, 24, 27, 32]},       # % faster casting
+	"cheap": {"from": 7, "mana": 1.0, "values": [20, 24, 28, 32, 36, 40, 45]},       # % less mana
+	"blast": {"from": 7, "mana": 1.2, "values": [15, 19, 23, 27, 31, 35, 40]},       # % wider
+	"focus": {"from": 7, "mana": 1.0, "values": [22, 25, 28, 31, 35, 39, 45]},       # % more damage, but 30% smaller
+	"echo": {"from": 6, "mana": 1.4, "values": [40, 46, 52, 58, 64, 70, 80]},        # % damage of the repeat
+	"cascade": {"from": 7, "mana": 1.2, "values": [45, 42, 39, 35, 31, 27, 22]},     # % less damage, but 3 blasts
+	"multi": {"from": 7, "mana": 1.15, "values": [38, 35, 32, 29, 26, 23, 20]},      # % less damage, 2 extra projectiles
+	"pierce": {"from": 7, "mana": 1.1, "values": [1, 1, 2, 2, 3, 3, 4]},             # groups it flies through
+	"homing": {"from": 7, "mana": 1.1, "values": [110, 140, 170, 200, 230, 260, 300]},   # degrees per second
+	"burn": {"from": 7, "mana": 1.1, "values": [25, 30, 35, 41, 48, 56, 66]},        # % of the damage again in 3 seconds
+	"chain": {"from": 7, "mana": 1.1, "values": [1, 2, 2, 3, 3, 4, 5]},              # more monsters
 }
+var support_heavy_slower := 0.85     # casting speed with Heavy Casting
+var support_focus_size := 0.7        # size of the blast with Focused Blast
+var support_multi_slower := 0.87
+var support_extra_projectiles := 2
+var support_projectile_spread := 13.0  # degrees between projectiles
+var support_echo_delay := 0.3
+var support_storm_time := 8.0        # an element counts this long after it was used
+var support_zenith_mana := 0.9       # 0.9 = 90% of the mana
+
+# --- Comet ---
+var comet_mana := 30.0
+var comet_damage := 4.2              # 4.2 = 420% of the weapon damage
+var comet_size := 2.8
+var comet_time := 0.95               # slow to cast
+var comet_fall_time := 0.55
+var comet_range := 13.0
+var comet_freeze_time := 0.4
+var comet_slow_time := 1.5
+var comet_knockback := 5.0
 
 # --- Dodge roll (space) ---
 var roll_distance := 4.6

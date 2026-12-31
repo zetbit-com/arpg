@@ -23,7 +23,7 @@ First playable version only:
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time. Shown as a fill level, no number (owner found it distracting)
 - [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
 - [x] Gems: raw gems drop, F picks up, G gem menu, C equipment and bag. Fireball with 3 support sockets and 6 supports
-- [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
+- [x] Frost Ring (freeze, slow) and Chain Lightning; Echo and More Leaps supports; sounds
 - [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
@@ -35,6 +35,7 @@ First playable version only:
 - [x] Map shapes (winding, s_curve, zigzag, circle, spiral, horseshoe, rings), turned at random, never a dead end; 2-3 chests; five kinds of monsters (`monster_kinds` in `tuning.gd`)
 - [x] Magic groups and rare elites with random abilities, like Torchlight Infinite (`monster_ranks`)
 - [x] Minimap in the top right (`scripts/minimap.gd`), uncovers where the hero has been
+- [x] Comet; supports in tiers T7 to T1, 15 of them, most based on the popular ones of Path of Exile 2 (`supports` in `tuning.gd`)
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -69,7 +70,7 @@ better graphics and sound.
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
 - All tunable numbers are in `scripts/tuning.gd` (autoload `Tuning`).
 - Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
-- As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
+- As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Raw support gems drop with a tier; cutting a better tier of a support a spell already has upgrades it. Not built: attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
 - Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
 - Every level gives +8 health and +3% damage (owner asked that levels raise both), besides the skill point.
@@ -80,6 +81,7 @@ better graphics and sound.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
 - Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
+- Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
 - The camera looks ahead: towards attacking monsters, otherwise towards where the hero walks, so the hero stands on the opposite side of the screen (owner asked for this).

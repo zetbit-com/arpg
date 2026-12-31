@@ -115,5 +115,8 @@ func _draw_slot(slot: Button, index: int) -> void:
 		"lightning":
 			slot.draw_polyline(PackedVector2Array([middle + Vector2(8, -21), middle + Vector2(-8, 1),
 					middle + Vector2(6, -1), middle + Vector2(-7, 21)]), Color(0.75, 0.75, 1.0), 5.0, true)
+		"comet":
+			slot.draw_line(middle + Vector2(18, -20), middle + Vector2(-2, 4), Color(0.45, 0.7, 1.0, 0.6), 9.0, true)
+			slot.draw_circle(middle + Vector2(-5, 7), 12.0, Color(0.7, 0.9, 1.0))
 	slot.draw_string(ThemeDB.fallback_font, Vector2(0, SLOT_SIZE + 17), Skills.SLOT_NAMES[index],
 			HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, 15, Color(0.85, 0.85, 0.85))

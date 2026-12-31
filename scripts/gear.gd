@@ -23,7 +23,7 @@ const STAT_TEXT := {
 	"attack_speed": "%s%% faster basic attacks", "cast_speed": "%s%% faster casting",
 	"move_speed": "%s%% faster walking", "health_regen": "+%s health per second", "mana_regen": "+%s mana per second",
 	"health_percent": "%s%% more health", "armour": "+%s armour",
-	"fire": "%s%% more Fireball damage", "cold": "%s%% more Frost Ring damage", "shock": "%s%% more Lightning damage",
+	"fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "potion": "Potions give %s%% more",
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
@@ -217,12 +217,28 @@ func limits(id: String, tier: int) -> Array:
 	return Tuning.gear_stats[id].tiers[WORST_TIER - tier]
 
 
-## The chance of each tier in percent, best tier first. Better items levels make the best tier likelier.
-func tier_chances(item_level: int) -> Dictionary:
+## The best tier that can appear at a level. For an item this is its item tier.
+func best_tier(level: int) -> int:
 	var best := WORST_TIER
 	for tier: int in Tuning.tier_from_level:
-		if item_level >= Tuning.tier_from_level[tier]:
+		if level >= Tuning.tier_from_level[tier]:
 			best = mini(best, tier)
+	return best
+
+
+func roll_tier(level: int) -> int:
+	var roll := randf() * 100.0
+	var chances := tier_chances(level)
+	for tier: int in chances:
+		roll -= chances[tier]
+		if roll <= 0.0:
+			return tier
+	return WORST_TIER
+
+
+## The chance of each tier in percent, best tier first. Better items levels make the best tier likelier.
+func tier_chances(item_level: int) -> Dictionary:
+	var best := best_tier(item_level)
 	if best == WORST_TIER:
 		return {WORST_TIER: 100.0}
 	var start: int = Tuning.tier_from_level[best]
@@ -241,14 +257,7 @@ func tier_chances(item_level: int) -> Dictionary:
 
 
 func _roll_stat(id: String, item_level: int) -> Dictionary:
-	var roll := randf() * 100.0
-	var chances := tier_chances(item_level)
-	var picked := WORST_TIER
-	for tier: int in chances:
-		roll -= chances[tier]
-		if roll <= 0.0:
-			picked = tier
-			break
+	var picked := roll_tier(item_level)
 	var ends := limits(id, picked)
 	return {"id": id, "tier": picked, "value": randi_range(ends[0], ends[1])}
 
@@ -310,7 +319,8 @@ func _make_name(item: Dictionary) -> String:
 
 func describe(item: Dictionary) -> Array:
 	var lines := [[item.name, RARITY_COLORS[item.rarity]],
-			["%s %s, item level %d" % [RARITY_NAMES[item.rarity], type_name(item).to_lower(), item.level], Color(0.6, 0.6, 0.65)]]
+			["Item tier %d" % best_tier(item.level), Color(0.95, 0.8, 0.5)],
+			["%s %s" % [RARITY_NAMES[item.rarity], type_name(item).to_lower()], Color(0.6, 0.6, 0.65)]]
 	for stat: String in item.base:
 		lines.append(["Base:  " + STAT_TEXT[stat] % item.base[stat], Color(0.9, 0.9, 0.9)])
 	for kind: String in ["prefix", "suffix"]:

@@ -5,18 +5,19 @@ extends Node
 const SAVE_FILE := "ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
 ## The weapon each skill needs.
-const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff"}
-const NAMES := {"sword": "Sword swing", "bolt": "Magic Bolt", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Leaping Lightning"}
+const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff", "comet": "staff"}
+const NAMES := {"sword": "Sword swing", "bolt": "Magic Bolt", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Chain Lightning", "comet": "Comet"}
 
 const TAGS := {"sword": "Attack, Melee, Area", "bolt": "Attack, Projectile, Magic",
 		"fireball": "Spell, Projectile, Area, Fire", "frost": "Spell, Area, Cold, Freeze",
-		"lightning": "Spell, Lightning, Leaping"}
+		"lightning": "Spell, Lightning, Chaining", "comet": "Spell, Area, Cold"}
 const ABOUT := {
 	"sword": "A wide swing that hits everything in front of you. Free to use.",
 	"bolt": "A small magic bolt that hits one monster. Free to use.",
 	"fireball": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
 	"frost": "A ring of ice around you. It hurts and freezes monsters, then slows them.",
-	"lightning": "Strikes the monster you aim at, then leaps to others close to it.",
+	"lightning": "Strikes the monster you aim at, then chains to others close to it.",
+	"comet": "A huge ball of ice falls where you point. It takes a moment to land, freezes for a moment and slows.",
 }
 
 signal changed
@@ -140,9 +141,14 @@ func describe(skill: String) -> Array:
 			lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])
 		if skill == "frost":
 			lines.append(["Freezes for %.1f s, then slows for %.1f s" % [Tuning.frost_freeze_time, Tuning.frost_slow_time], white])
-		for id: String in gem.get("supports", []):
-			if id != "":
-				lines.append(["%s: %s" % [Gems.SUPPORTS[id].name, Gems.support_text(id)], Gems.SUPPORTS[id].color.lightened(0.35)])
+		if stats.cascade:
+			lines.append(["3 blasts next to each other", white])
+		if not gem.is_empty():
+			for i in Gems.SUPPORT_SOCKETS:
+				var id: String = gem.supports[i]
+				if id != "":
+					lines.append(["%s: %s" % [Gems.support_name(id, gem.tiers[i]), Gems.support_text(id, gem.tiers[i])],
+							Gems.SUPPORTS[id].color.lightened(0.35)])
 	else:
 		var hero := get_tree().current_scene.get("_hero") as Node3D
 		if hero and fits_weapon(skill):

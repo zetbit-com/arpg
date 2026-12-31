@@ -5,7 +5,8 @@ extends Node
 ##
 ## An item is a Dictionary: kind, id, level, count. An empty bag slot is {}.
 ## Kinds: raw_skill, raw_support, skill, support, and gear (see gear.gd).
-## A socketed skill is {id, level, supports: ["", "", ""]}, an empty slot is {}.
+## For supports and raw supports, level is the tier: 7 is the worst, 1 the best.
+## A socketed skill is {id, level, supports: ["", "", ""], tiers: [0, 0, 0]}, an empty slot is {}.
 
 signal changed
 signal message(text: String)
@@ -17,29 +18,41 @@ const SUPPORT_SOCKETS := 3
 const MAX_LEVEL := 20
 
 const SKILLS := {
-	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff",
-			"supports": ["multi", "haste", "damage", "blast", "pierce", "homing", "echo"]},
-	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff",
-			"supports": ["haste", "damage", "blast", "echo"]},
-	"lightning": {"name": "Leaping Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff",
-			"supports": ["haste", "damage", "echo", "leap"]},
+	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire",
+			"supports": ["multi", "damage", "heavy", "haste", "blast", "focus", "burn", "pierce", "homing", "echo", "storm", "zenith", "cheap"]},
+	"lightning": {"name": "Chain Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff", "element": "shock",
+			"supports": ["chain", "damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]},
+	"comet": {"name": "Comet", "color": Color(0.6, 0.88, 1.0), "weapon": "staff", "element": "cold",
+			"supports": ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
+	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff", "element": "cold",
+			"supports": ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
 }
 const SUPPORTS := {
-	"multi": {"name": "More Projectiles", "color": Color(0.35, 0.8, 0.35)},
-	"haste": {"name": "Faster Casting", "color": Color(0.35, 0.6, 1.0)},
 	"damage": {"name": "More Damage", "color": Color(0.95, 0.3, 0.3)},
+	"heavy": {"name": "Heavy Casting", "color": Color(0.8, 0.35, 0.2)},
+	"zenith": {"name": "Full Mind", "color": Color(0.4, 0.45, 1.0)},
+	"storm": {"name": "Rising Storm", "color": Color(0.55, 0.85, 0.95)},
+	"haste": {"name": "Faster Casting", "color": Color(0.35, 0.6, 1.0)},
+	"cheap": {"name": "Saving Mana", "color": Color(0.3, 0.75, 0.9)},
 	"blast": {"name": "Bigger Blast", "color": Color(1.0, 0.75, 0.2)},
+	"focus": {"name": "Focused Blast", "color": Color(1.0, 0.55, 0.25)},
+	"echo": {"name": "Echo", "color": Color(0.95, 0.55, 0.8)},
+	"cascade": {"name": "Side Blasts", "color": Color(0.85, 0.7, 0.45)},
+	"multi": {"name": "More Projectiles", "color": Color(0.35, 0.8, 0.35)},
 	"pierce": {"name": "Pierce", "color": Color(0.3, 0.85, 0.75)},
 	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
-	"echo": {"name": "Echo", "color": Color(0.95, 0.55, 0.8)},
-	"leap": {"name": "More Leaps", "color": Color(0.7, 0.8, 0.25)},
+	"burn": {"name": "Lasting Flames", "color": Color(1.0, 0.4, 0.1)},
+	"chain": {"name": "More Chains", "color": Color(0.7, 0.8, 0.25)},
 }
+const OLD_NAMES := {"leap": "chain"}
 
 var bag: Array = []
 var skill_slots: Array = []
 var shards := 0   # the crafting currency
 var title_shown := false
 var gem_dropped := false   # in this map
+var mind_full := false     # the hero has almost full mana, for the support Full Mind
+var _elements := {}        # element -> when it was last used, for Rising Storm
 var chosen := 0   # supports from the bag go into the spell in this slot
 
 
@@ -66,12 +79,32 @@ func load_character() -> void:
 				Gear.update_old(bag[i])
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
+		if not file.get_value("gems", "has_tiers", false):
+			_add_tiers()
 	_choose_any()
 	changed.emit()
 
 
+## Supports from before there were tiers get the tier that fits the level of the hero.
+func _add_tiers() -> void:
+	var tier: int = Gear.best_tier(Progress.level)
+	for item: Dictionary in bag:
+		if item.get("kind", "") in ["support", "raw_support"]:
+			item.level = tier
+			item.id = OLD_NAMES.get(item.id, item.id)
+	for skill: Dictionary in skill_slots:
+		if skill.is_empty():
+			continue
+		skill.tiers = [0, 0, 0]
+		for i in SUPPORT_SOCKETS:
+			skill.supports[i] = OLD_NAMES.get(skill.supports[i], skill.supports[i])
+			if skill.supports[i] != "":
+				skill.tiers[i] = tier
+
+
 func _save() -> void:
 	var file := ConfigFile.new()
+	file.set_value("gems", "has_tiers", true)
 	file.set_value("gems", "bag", bag)
 	file.set_value("gems", "craft_shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
@@ -86,17 +119,17 @@ func item_name(item: Dictionary) -> String:
 		"gear": return item.name
 		"shards": return "%d Shards" % item.count if item.count > 1 else "1 Shard"
 		"raw_skill": return "Raw Skill Gem (level %d)" % item.level
-		"raw_support": return "Raw Support Gem"
+		"raw_support": return "Raw Support Gem (T%d)" % item.level
 		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level]
-	return SUPPORTS[item.id].name
+	return support_name(item.id, item.level)
 
 
 func item_text(item: Dictionary) -> String:
 	match item.kind:
 		"raw_skill": return "Right click to cut it into a spell, or to raise the level of a spell you have."
-		"raw_support": return "Right click to cut it into a support of your choice."
+		"raw_support": return "Right click to cut it into a tier %d support of your choice. T1 is the best." % item.level
 		"skill": return "Right click to socket it."
-	return support_text(item.id) + " Right click to socket it."
+	return support_text(item.id, item.level) + " Right click to socket it."
 
 
 func item_color(item: Dictionary) -> Color:
@@ -109,19 +142,35 @@ func item_color(item: Dictionary) -> Color:
 	return SUPPORTS[item.id].color
 
 
-func support_text(id: String) -> String:
+func support_name(id: String, tier: int) -> String:
+	return "%s (T%d)" % [SUPPORTS[id].name, tier]
+
+
+func support_value(id: String, tier: int) -> float:
+	return Tuning.supports[id].values[7 - tier]
+
+
+func support_text(id: String, tier: int) -> String:
+	var value := roundi(support_value(id, tier))
 	var text := ""
 	match id:
-		"multi": text = "%d extra projectiles, each deals %d%% less damage." % [
-				Tuning.support_extra_projectiles, roundi((1.0 - Tuning.support_multi_damage) * 100)]
-		"haste": text = "Casts %d%% faster." % roundi((Tuning.support_cast_speed - 1.0) * 100)
-		"damage": text = "Deals %d%% more damage." % roundi((Tuning.support_more_damage - 1.0) * 100)
-		"blast": text = "The blast is %d%% wider." % roundi((Tuning.support_blast_size - 1.0) * 100)
-		"pierce": text = "Flies on through %d groups of monsters." % Tuning.support_pierce
-		"homing": text = "Curves towards monsters."
-		"echo": text = "Casts a second time by itself, with %d%% of the damage." % roundi(Tuning.support_echo_damage * 100)
-		"leap": text = "Leaps to %d more monsters." % Tuning.support_extra_jumps
-	var extra_cost := roundi((Tuning.support_mana_cost[id] - 1.0) * 100)
+		"damage": text = "Deals %d%% more damage." % value
+		"heavy": text = "Deals %d%% more damage, but casts %d%% slower." % [value, roundi((1.0 - Tuning.support_heavy_slower) * 100)]
+		"zenith": text = "Deals %d%% more damage while you have at least %d%% of your mana." % [value, roundi(Tuning.support_zenith_mana * 100)]
+		"storm": text = "Deals %d%% more damage for each element you used in the last %d seconds." % [value, Tuning.support_storm_time]
+		"haste": text = "Casts %d%% faster." % value
+		"cheap": text = "Costs %d%% less mana." % value
+		"blast": text = "The blast is %d%% wider." % value
+		"focus": text = "Deals %d%% more damage, but the blast is %d%% smaller." % [value, roundi((1.0 - Tuning.support_focus_size) * 100)]
+		"echo": text = "Casts a second time by itself, with %d%% of the damage." % value
+		"cascade": text = "Also hits on both sides. Each blast deals %d%% less damage." % value
+		"multi": text = "%d extra projectiles. Each deals %d%% less damage, and it casts %d%% slower." % [
+				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
+		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
+		"homing": text = "Curves towards monsters, up to %d degrees per second." % value
+		"burn": text = "Monsters burn for 3 seconds and take %d%% of the damage again." % value
+		"chain": text = "Chains to %d more monster%s." % [value, "" if value == 1 else "s"]
+	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
 
 
@@ -212,22 +261,44 @@ func cut_skill(bag_slot: int, id: String) -> void:
 		_save()
 
 
-## The new support goes straight into the spell it was cut for, or to the bag if that is full.
-func cut_support(bag_slot: int, id: String, spell: String) -> void:
+## What cutting this support for this spell would do:
+## "new", "upgrade", "have" (already as good) or "low" (does not exist in this tier).
+func cut_result(id: String, tier: int, spell: String) -> String:
+	if tier > Tuning.supports[id].from:
+		return "low"
 	var skill := socketed_skill(spell)
-	var free: int = skill.supports.find("")
-	var gem := {"kind": "support", "id": id, "level": 1}
-	if free < 0 and bag[bag_slot].count > 1 and not has_room(gem):
+	var place: int = skill.supports.find(id)
+	if place < 0:
+		return "new"
+	return "upgrade" if tier < skill.tiers[place] else "have"
+
+
+## The new support goes straight into the spell it was cut for, or to the bag if that is full.
+## A better tier takes the place of the same support, and the old one goes to the bag.
+func cut_support(bag_slot: int, id: String, spell: String) -> void:
+	var tier: int = bag[bag_slot].level
+	var skill := socketed_skill(spell)
+	var place: int = skill.supports.find(id)
+	var to_bag := {}
+	if place >= 0:
+		to_bag = {"kind": "support", "id": id, "level": skill.tiers[place]}
+	else:
+		place = skill.supports.find("")
+		if place < 0:
+			to_bag = {"kind": "support", "id": id, "level": tier}
+	if not to_bag.is_empty() and bag[bag_slot].count > 1 and not has_room(to_bag):
 		message.emit("Your bag is full")
 		return
 	Sound.play("cut")
 	_take_one(bag_slot)
-	if free >= 0:
-		skill.supports[free] = id
+	if place >= 0:
+		skill.supports[place] = id
+		skill.tiers[place] = tier
+	if to_bag.is_empty():
 		_save()
 	else:
-		add_item(gem)
-		message.emit("The new support is in your bag")
+		add_item(to_bag)
+		message.emit("%s is in your bag" % item_name(to_bag))
 
 
 # --- Sockets ---
@@ -253,7 +324,7 @@ func _socket_skill(bag_slot: int, item: Dictionary) -> void:
 	if free < 0:
 		message.emit("All skill slots are used")
 		return
-	skill_slots[free] = {"id": item.id, "level": item.level, "supports": ["", "", ""]}
+	skill_slots[free] = {"id": item.id, "level": item.level, "supports": ["", "", ""], "tiers": [0, 0, 0]}
 	chosen = free
 	Sound.play("socket")
 	_take_one(bag_slot)
@@ -283,11 +354,19 @@ func _socket_support(bag_slot: int, item: Dictionary) -> void:
 	elif not SKILLS[skill.id].supports.has(item.id):
 		message.emit("%s does not work with %s" % [SUPPORTS[item.id].name, SKILLS[skill.id].name])
 	elif skill.supports.has(item.id):
-		message.emit("%s already has that support" % SKILLS[skill.id].name)
+		# The same support: they change places.
+		var place: int = skill.supports.find(item.id)
+		var old := {"kind": "support", "id": item.id, "level": skill.tiers[place]}
+		skill.tiers[place] = item.level
+		_take_one(bag_slot)
+		Sound.play("socket")
+		add_item(old)
 	elif not skill.supports.has(""):
 		message.emit("All 3 sockets are used. Click a support to take it out")
 	else:
-		skill.supports[skill.supports.find("")] = item.id
+		var free: int = skill.supports.find("")
+		skill.supports[free] = item.id
+		skill.tiers[free] = item.level
 		_take_one(bag_slot)
 		Sound.play("socket")
 		_save()
@@ -295,12 +374,13 @@ func _socket_support(bag_slot: int, item: Dictionary) -> void:
 
 func unsocket_support(skill_slot: int, socket: int) -> void:
 	var skill: Dictionary = skill_slots[skill_slot]
-	var gem := {"kind": "support", "id": skill.supports[socket], "level": 1}
+	var gem := {"kind": "support", "id": skill.supports[socket], "level": skill.tiers[socket]}
 	if not has_room(gem):
 		message.emit("Your bag is full")
 		return
 	Sound.play("socket")
 	skill.supports[socket] = ""
+	skill.tiers[socket] = 0
 	add_item(gem)
 
 
@@ -308,9 +388,9 @@ func unsocket_support(skill_slot: int, socket: int) -> void:
 func unsocket_skill(skill_slot: int) -> void:
 	var skill: Dictionary = skill_slots[skill_slot]
 	var gems := [{"kind": "skill", "id": skill.id, "level": skill.level}]
-	for id: String in skill.supports:
-		if id != "":
-			gems.append({"kind": "support", "id": id, "level": 1})
+	for i in SUPPORT_SOCKETS:
+		if skill.supports[i] != "":
+			gems.append({"kind": "support", "id": skill.supports[i], "level": skill.tiers[i]})
 	if bag.count({}) < gems.size():
 		message.emit("Your bag is full")
 		return
@@ -323,10 +403,24 @@ func unsocket_skill(skill_slot: int) -> void:
 
 # --- What a spell does with its level and supports ---
 
+## The hero used a spell of this element (for Rising Storm).
+func note_element(spell: String) -> void:
+	_elements[SKILLS[spell].element] = Time.get_ticks_msec()
+
+
+func _elements_used(own: String) -> int:
+	var count := 1
+	for element: String in _elements:
+		if element != own and Time.get_ticks_msec() - _elements[element] < Tuning.support_storm_time * 1000:
+			count += 1
+	return count
+
+
 func spell_stats(spell: String) -> Dictionary:
 	var stats := {
 		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
-		"blast": Tuning.fireball_blast, "jumps": 0, "echo": false, "projectiles": 1, "pierce": 0, "homing": false,
+		"blast": Tuning.fireball_blast, "jumps": 0, "echo": 0.0, "projectiles": 1, "pierce": 0, "homing": 0.0,
+		"burn": 0.0, "cascade": false,
 		"color": Color(1.0, 0.5, 0.12), "catch": Tuning.fireball_catch, "knockback": Tuning.fireball_knockback,
 		"chased": [],   # shared by all balls of one cast
 	}
@@ -341,41 +435,63 @@ func spell_stats(spell: String) -> Dictionary:
 			stats.mana = Tuning.lightning_mana
 			stats.time = Tuning.lightning_time
 			stats.jumps = Tuning.lightning_jumps
+		"comet":
+			stats.damage = Tuning.comet_damage
+			stats.mana = Tuning.comet_mana
+			stats.time = Tuning.comet_time
+			stats.blast = Tuning.comet_size
 	stats.percent = stats.damage
 	stats.damage *= Gear.weapon_damage()
 	var gem := socketed_skill(spell)
 	if gem.is_empty():
 		return stats
-	var element: String = {"fireball": "fire", "frost": "cold", "lightning": "shock"}[spell]
+	var element: String = SKILLS[spell].element
 	stats.damage *= 1.0 + (Gear.total("spell") + Gear.total(element)) / 100.0
 	stats.mana *= 1.0 + Tuning.mana_per_gem_level * (gem.level - 1)
 	stats.time /= 1.0 + Gear.total("cast_speed") / 100.0
-	stats.percent *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
-	stats.damage *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
-	for id: String in gem.supports:
+	var more: float = 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
+	for i in SUPPORT_SOCKETS:
+		var id: String = gem.supports[i]
 		if id == "":
 			continue
-		stats.mana *= Tuning.support_mana_cost[id]
+		stats.mana *= Tuning.supports[id].mana
+		var value := support_value(id, gem.tiers[i])
+		var part := value / 100.0
 		match id:
+			"damage": more *= 1.0 + part
+			"heavy":
+				more *= 1.0 + part
+				stats.time /= Tuning.support_heavy_slower
+			"zenith":
+				if mind_full:
+					more *= 1.0 + part
+			"storm": more *= 1.0 + part * _elements_used(element)
+			"haste": stats.time /= 1.0 + part
+			"cheap": stats.mana *= 1.0 - part
+			"blast": stats.blast *= 1.0 + part
+			"focus":
+				more *= 1.0 + part
+				stats.blast *= Tuning.support_focus_size
+			"echo": stats.echo = part
+			"cascade":
+				stats.cascade = true
+				more *= 1.0 - part
 			"multi":
 				stats.projectiles += Tuning.support_extra_projectiles
-				stats.damage *= Tuning.support_multi_damage
-				stats.percent *= Tuning.support_multi_damage
-			"haste": stats.time /= Tuning.support_cast_speed
-			"damage":
-				stats.damage *= Tuning.support_more_damage
-				stats.percent *= Tuning.support_more_damage
-			"blast": stats.blast *= Tuning.support_blast_size
-			"pierce": stats.pierce += Tuning.support_pierce
-			"homing": stats.homing = true
-			"echo": stats.echo = true
-			"leap": stats.jumps += Tuning.support_extra_jumps
+				more *= 1.0 - part
+				stats.time /= Tuning.support_multi_slower
+			"pierce": stats.pierce += int(value)
+			"homing": stats.homing = value
+			"burn": stats.burn = part
+			"chain": stats.jumps += int(value)
+	stats.percent *= more
+	stats.damage *= more
 	return stats
 
 
 ## The free basic attack of a staff: one small bolt.
 func bolt_stats(damage: float, time: float) -> Dictionary:
-	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": false,
+	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0,
 			"color": Color(0.75, 0.5, 1.0), "catch": 0.85, "knockback": Tuning.bolt_knockback, "chased": []}
 
 
@@ -389,11 +505,16 @@ func roll_drop(monster_level: int, luck := 1.0) -> Dictionary:
 	var roll := randf()
 	if roll < Tuning.drop_support_gem * luck:
 		gem_dropped = true
-		return {"kind": "raw_support", "id": "", "level": 1}
+		return _raw_support(monster_level)
 	if roll < (Tuning.drop_support_gem + Tuning.drop_skill_gem) * luck:
 		gem_dropped = true
 		return _raw_skill(monster_level)
 	return {}
+
+
+## The tier follows the level of the monster, with the same chances as for gear.
+func _raw_support(monster_level: int) -> Dictionary:
+	return {"kind": "raw_support", "id": "", "level": Gear.roll_tier(monster_level)}
 
 
 func _raw_skill(monster_level: int) -> Dictionary:
@@ -412,7 +533,7 @@ func boss_drops(boss_level: int) -> Array:
 		if _has_no_spell() or randf() < 0.5:
 			drops.append(_raw_skill(boss_level))
 		else:
-			drops.append({"kind": "raw_support", "id": "", "level": 1})
+			drops.append(_raw_support(boss_level))
 	gem_dropped = true
 	return drops
 
@@ -427,7 +548,7 @@ func chest_drops(level: int, golden: bool) -> Array:
 		drops.append(_shards(1))
 	if randf() < Tuning.chest_gem_chance:
 		gem_dropped = true
-		drops.append(_raw_skill(level) if randf() < 0.35 else {"kind": "raw_support", "id": "", "level": 1})
+		drops.append(_raw_skill(level) if randf() < 0.35 else _raw_support(level))
 	return drops
 
 

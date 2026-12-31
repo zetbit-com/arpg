@@ -1,6 +1,8 @@
 extends Node3D
 ## Flies straight, explodes on the first monster or wall, and burns everything close by.
 
+const Burning := preload("res://scripts/burning.gd")
+
 var way := Vector3.FORWARD
 var mine := true              # false: thrown by another player, it only looks real
 var stats := {}               # damage, blast size, supports: see gems.gd
@@ -23,7 +25,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if stats.homing:
+	if stats.homing > 0.0:
 		_steer(delta)
 	var step: Vector3 = way * Tuning.fireball_speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1)
@@ -57,7 +59,7 @@ func _steer(delta: float) -> void:
 		return
 	var gap := _target.global_position - global_position
 	gap.y = 0.0
-	var most := deg_to_rad(Tuning.support_homing_turn) * delta
+	var most := deg_to_rad(stats.homing) * delta
 	way = way.rotated(Vector3.UP, clampf(way.signed_angle_to(gap, Vector3.UP), -most, most))
 
 
@@ -99,6 +101,11 @@ func _explode() -> void:
 		if not mine:
 			continue
 		enemy.take_hit(stats.damage, push * stats.knockback)
+		if stats.burn > 0.0 and enemy.is_in_group("enemies"):
+			var fire := Burning.new()
+			fire.enemy = enemy
+			fire.damage = stats.damage * stats.burn
+			get_parent().add_child(fire)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()

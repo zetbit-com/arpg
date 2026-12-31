@@ -185,7 +185,7 @@ func _fill_crafting(list: VBoxContainer) -> void:
 	head.add_child(words)
 	var lines := Gear.describe(_craft_item)
 	words.add_child(_text(lines[0][0], 22, lines[0][1]))
-	for i in range(1, 2 + _craft_item.base.size()):
+	for i in range(1, 3 + _craft_item.base.size()):
 		words.add_child(_text(lines[i][0], 16, lines[i][1]))
 
 	for kind: String in ["prefix", "suffix"]:
@@ -231,7 +231,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 	var parts: Array[String] = []
 	for tier: int in tiers:
 		parts.append("T%d  %s%%" % [tier, String.num(tiers[tier], 0 if tiers[tier] >= 1.0 else 1)])
-	side.add_child(_text("Tier chances at item level %d" % _craft_item.level, 16, GREY))
+	side.add_child(_text("Tier chances for item tier %d" % best, 16, GREY))
 	var tier_text := _text("     ".join(parts), 16)
 	tier_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(tier_text)
@@ -356,8 +356,8 @@ func _fill_skills(list: VBoxContainer) -> void:
 			if id != "":
 				button.gui_input.connect(_on_right_click.bind(Gems.unsocket_support.bind(i, socket)))
 				button.mouse_entered.connect(func() -> void: tooltip.show_for(button, [
-						[Gems.SUPPORTS[id].name, Gems.SUPPORTS[id].color.lightened(0.35)],
-						[Gems.support_text(id), Color.WHITE], ["Right click takes it out.", GREY]], _left))
+						[Gems.support_name(id, skill.tiers[socket]), Gems.SUPPORTS[id].color.lightened(0.35)],
+						[Gems.support_text(id, skill.tiers[socket]), Color.WHITE], ["Right click takes it out.", GREY]], _left))
 				button.mouse_exited.connect(tooltip.hide_for)
 			row.add_child(button)
 	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
@@ -384,7 +384,7 @@ func _fill_cutting() -> void:
 		_left = _panel(Vector2(60, 60), "Which spell is this support for?")
 		_list_spells_to_support(_left.get_child(0))
 	else:
-		_left = _panel(Vector2(60, 60), "Supports for " + Gems.SKILLS[_cut_for].name)
+		_left = _panel(Vector2(30, 40), "Supports for " + Gems.SKILLS[_cut_for].name)
 		_list_supports(_left.get_child(0))
 
 
@@ -420,11 +420,27 @@ func _list_spells_to_support(list: VBoxContainer) -> void:
 
 
 func _list_supports(list: VBoxContainer) -> void:
+	var tier: int = Gems.bag[_cutting].level
 	var skill := Gems.socketed_skill(_cut_for)
+	list.add_child(_text("This gem makes a tier %d support." % tier, 17, GREY))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 8)
+	list.add_child(grid)
 	for id: String in Gems.SKILLS[_cut_for].supports:
-		var has: bool = skill.supports.has(id)
-		_add_choice(list, Gems.SUPPORTS[id].name + ("   (already in this spell)" if has else "") + "\n" + Gems.support_text(id),
-				Gems.SUPPORTS[id].color, has, _cut.bind(Gems.cut_support.bind(_cutting, id, _cut_for)))
+		var note := ""
+		var result := Gems.cut_result(id, tier, _cut_for)
+		match result:
+			"upgrade": note = "   upgrade from T%d" % skill.tiers[skill.supports.find(id)]
+			"have": note = "   you have T%d" % skill.tiers[skill.supports.find(id)]
+			"low": note = "   exists from T%d" % Tuning.supports[id].from
+		var button := _make_choice(Gems.SUPPORTS[id].name + note + "\n" + Gems.support_text(id, mini(tier, Tuning.supports[id].from)),
+				Gems.SUPPORTS[id].color, result in ["have", "low"], _cut.bind(Gems.cut_support.bind(_cutting, id, _cut_for)))
+		button.custom_minimum_size = Vector2(415, 84)
+		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		button.add_theme_font_size_override("font_size", 16)
+		grid.add_child(button)
 	_add_choice(list, "Back", Color.WHITE, false, func() -> void:
 		_cut_for = ""
 		_rebuild.call_deferred())
@@ -436,6 +452,10 @@ func _cut(action: Callable) -> void:
 
 
 func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, action: Callable) -> void:
+	list.add_child(_make_choice(text, color, off, action))
+
+
+func _make_choice(text: String, color: Color, off: bool, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.disabled = off
@@ -445,7 +465,7 @@ func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, act
 	button.add_theme_font_size_override("font_size", 18)
 	button.add_theme_color_override("font_color", color.lightened(0.35))
 	button.pressed.connect(action)
-	list.add_child(button)
+	return button
 
 
 # --- Right side: the bag ---
@@ -503,7 +523,9 @@ func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
 	var a := Gear.describe(item)
 	var b := Gear.describe(worn)
 	_add_line(table, "", a[0][0], a[0][1], 0, b[0][0] + " (equipped)", b[0][1])
-	_add_line(table, "", a[1][0], a[1][1], 0, b[1][0], b[1][1])
+	# A smaller tier number is better.
+	_add_line(table, "", a[1][0], a[1][1], signi(Gear.best_tier(worn.level) - Gear.best_tier(item.level)), b[1][0], b[1][1])
+	_add_line(table, "", a[2][0], a[2][1], 0, b[2][0], b[2][1])
 	var plain := Color(0.92, 0.92, 0.92)
 	# What every item of this type has. It is not a prefix or suffix, and crafting cannot change it.
 	table = _add_group(groups, Color(0.4, 0.38, 0.34))

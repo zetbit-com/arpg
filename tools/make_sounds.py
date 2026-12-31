@@ -54,3 +54,4 @@ save("level_up", mix(*[(i * .09, np.sin(2 * np.pi * f * t(.7)) * decay(.7, 5) * 
 save("bolt", mix((0, sweep(900, 380, .13) * decay(.13, 22)), (0, norm(band(noise(.1), 1500, 6000)) * decay(.1, 40) * .3)), .32)
 save("roar", band(np.sign(sweep(95, 48, .9)) * .6 + noise(.9) * .5, 40, 650) * bump(.9, .25), .7)
 save("chest", mix((0, norm(band(noise(.25), 200, 1400)) * bump(.25, .6) * .7), (.18, sweep(130, 70, .2) * decay(.2, 18)), *[(.22 + i * .05, np.sin(2 * np.pi * f * t(.4)) * decay(.4, 9) * .3) for i, f in enumerate([784, 988, 1175, 1568])]), .5)
+save("comet", mix((0, sweep(1100, 260, .55) * bump(.55, .8) * .5), (0, norm(band(noise(.55), 600, 4000)) * bump(.55, .85) * .5)), .38)
