@@ -7,6 +7,8 @@ var volume := 0.8
 var full_screen := true
 var shake := true
 var damage_numbers := true
+var health_above := false   # bars above the hero
+var mana_above := false
 
 
 func _ready() -> void:
@@ -16,6 +18,8 @@ func _ready() -> void:
 		full_screen = file.get_value("options", "full_screen", full_screen)
 		shake = file.get_value("options", "shake", shake)
 		damage_numbers = file.get_value("options", "damage_numbers", damage_numbers)
+		health_above = file.get_value("options", "health_above", health_above)
+		mana_above = file.get_value("options", "mana_above", mana_above)
 	if not full_screen:
 		_apply_screen()
 
@@ -26,6 +30,8 @@ func save() -> void:
 	file.set_value("options", "full_screen", full_screen)
 	file.set_value("options", "shake", shake)
 	file.set_value("options", "damage_numbers", damage_numbers)
+	file.set_value("options", "health_above", health_above)
+	file.set_value("options", "mana_above", mana_above)
 	file.save(SAVE_PATH)
 
 

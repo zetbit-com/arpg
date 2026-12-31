@@ -9,6 +9,7 @@ var _ready_to_use := false   # not while the hero already stands in it
 
 
 func _ready() -> void:
+	add_to_group("portal")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var color := Color(0.35, 0.9, 0.75)
 	var mesh := TorusMesh.new()

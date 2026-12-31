@@ -34,6 +34,7 @@ First playable version only:
 - [x] Fewer monsters at low levels, more later (`pack_*` tables in `tuning.gd`)
 - [x] Map shapes (winding, s_curve, zigzag, circle, spiral, horseshoe, rings), turned at random, never a dead end; 2-3 chests; five kinds of monsters (`monster_kinds` in `tuning.gd`)
 - [x] Magic groups and rare elites with random abilities, like Torchlight Infinite (`monster_ranks`)
+- [x] Minimap in the top right (`scripts/minimap.gd`), uncovers where the hero has been
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -70,6 +71,7 @@ better graphics and sound.
 - Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
+- Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
 - The camera looks ahead: towards attacking monsters, otherwise towards where the hero walks, so the hero stands on the opposite side of the screen (owner asked for this).
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.

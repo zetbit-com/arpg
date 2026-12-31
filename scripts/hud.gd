@@ -1,14 +1,19 @@
 extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
+const Tooltip := preload("res://scripts/tooltip.gd")
+const Minimap := preload("res://scripts/minimap.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Windows := preload("res://scripts/windows.gd")
 const AbilityBar := preload("res://scripts/ability_bar.gd")
 
 var hero: Node3D
+var map: Node3D
 var _health_bar: ProgressBar
 var _mana_bar: ProgressBar
 var _xp_bar: ProgressBar
+var _hero_health: ProgressBar   # the small bars above the hero
+var _hero_mana: ProgressBar
 var _boss_bar: ProgressBar
 var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
@@ -23,22 +28,31 @@ func _ready() -> void:
 	var blue := Color(0.16, 0.34, 0.85)
 	_health_bar = _bar(red, Control.PRESET_BOTTOM_LEFT, Rect2(40, -76, 360, 36))
 	_mana_bar = _bar(blue, Control.PRESET_BOTTOM_RIGHT, Rect2(-400, -76, 360, 36))
-	_xp_bar = _bar(Color(0.85, 0.65, 0.2), Control.PRESET_BOTTOM_LEFT, Rect2(40, -98, 360, 14))
-	_xp_bar.get_child(0).offset_top = -28
-	_xp_bar.get_child(0).offset_bottom = -20
-	_xp_bar.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_xp_bar = _bar(Color(0.85, 0.65, 0.2), Control.PRESET_CENTER_BOTTOM, Rect2(-230, -28, 460, 18))
+	_xp_bar.get_child(0).add_theme_font_size_override("font_size", 14)
+	_hero_health = _small_bar(red)
+	_hero_mana = _small_bar(blue)
 	_boss_bar = _bar(Color(0.55, 0.12, 0.45), Control.PRESET_CENTER_TOP, Rect2(-350, 92, 700, 34))
 	_boss_bar.visible = false
 	_health_potion = _potion(red, "1", -74)
 	_mana_potion = _potion(blue, "2", 10)
 
+	var minimap := Minimap.new()
+	minimap.hero = hero
+	minimap.map = map
+	add_child(minimap)
+
 	var ability_bar := AbilityBar.new()
 	ability_bar.hero = hero
+	var tooltip := Tooltip.new()
+	ability_bar.tooltip = tooltip
 	add_child(ability_bar)
 
 	var windows := Windows.new()
 	windows.hero = hero
+	windows.tooltip = tooltip
 	add_child(windows)
+	add_child(tooltip)
 
 	var hint := _label("F  pick up, open      G  gems      C  equipment      Esc  menu", 17)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -76,6 +90,7 @@ func _process(_delta: float) -> void:
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)
 	_death_screen.visible = hero.is_dead()
+	_place_small_bars()
 	var boss := get_tree().get_first_node_in_group("boss")
 	_boss_bar.visible = boss != null and boss.is_awake()
 	if _boss_bar.visible:
@@ -89,6 +104,33 @@ func _unhandled_input(event: InputEvent) -> void:
 		Settings.set_full_screen(not Settings.full_screen)
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
+
+
+func _small_bar(color: Color) -> ProgressBar:
+	var bar := _bar(color, Control.PRESET_TOP_LEFT, Rect2(0, 0, 92, 10))
+	bar.get_child(0).visible = false
+	bar.visible = false
+	for look: String in ["background", "fill"]:
+		(bar.get_theme_stylebox(look) as StyleBoxFlat).set_corner_radius_all(2)
+	return bar
+
+
+## The bars above the hero, switched on in the options.
+func _place_small_bars() -> void:
+	_hero_health.visible = Settings.health_above and not hero.is_dead()
+	_hero_mana.visible = Settings.mana_above and not hero.is_dead()
+	if not _hero_health.visible and not _hero_mana.visible:
+		return
+	var head: Vector3 = hero.get_global_transform_interpolated().origin + Vector3.UP * 2.25
+	var spot := get_viewport().get_camera_3d().unproject_position(head) - Vector2(46, 10)
+	if _hero_mana.visible:
+		_hero_mana.position = spot
+		_hero_mana.max_value = hero.max_mana()
+		_hero_mana.value = hero.mana
+		spot.y -= 13
+	_hero_health.position = spot
+	_hero_health.max_value = hero.max_health()
+	_hero_health.value = hero.health
 
 
 func _show_message(text: String) -> void:
@@ -131,7 +173,7 @@ func _bar(color: Color, corner: Control.LayoutPreset, area: Rect2) -> ProgressBa
 
 
 func _potion(color: Color, key: String, left: float) -> ProgressBar:
-	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -110, 64, 70))
+	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -130, 64, 70))
 	bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
 	var key_label := _label(key, 18)
 	key_label.offset_top = 74

@@ -246,6 +246,19 @@ func _is_open(cell: Vector2i) -> bool:
 	return true
 
 
+## For the minimap.
+func area() -> Rect2i:
+	return _ways.region
+
+
+func cell_of(spot: Vector3) -> Vector2i:
+	return _cell_of(spot)
+
+
+func is_floor(cell: Vector2i) -> bool:
+	return _floor.has(cell) and not _rocks.has(cell)
+
+
 func is_free(spot: Vector3) -> bool:
 	return _is_open(_cell_of(spot))
 

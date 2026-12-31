@@ -1,10 +1,13 @@
 extends Control
 ## The menus. G: skill gems and bag. C: equipment and bag. The game is paused while they are open.
 
-const CELL := 52.0
+const CELL := 48.0
+const COLUMNS := 10
+const BAG_WIDTH := COLUMNS * (CELL + 6) - 6
 const GREY := Color(0.62, 0.62, 0.67)
 
 var hero: Node3D
+var tooltip: Control
 var _page := ""               # "gems", "gear" or "" when closed
 var _cutting := -1            # bag slot of the raw gem being cut, -1 = none
 var _cut_for := ""            # the spell a new support is for
@@ -62,6 +65,7 @@ func _rebuild() -> void:
 	_left = null
 	_right = null
 	_info = null
+	tooltip.hide_for()
 	if _page == "":
 		return
 	if _selected_item().is_empty():
@@ -77,7 +81,7 @@ func _rebuild() -> void:
 	else:
 		_left = _panel(Vector2(60, 60), "Equipment")
 		_fill_gear(_left.get_child(0))
-	_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 60), "Bag")
+	_right = _panel(Vector2(size.x - BAG_WIDTH - 40 - 36, 60), "Bag")
 	var shards := _text("%d shard%s" % [Gems.shards, "" if Gems.shards == 1 else "s"], 20, Color(1.0, 0.6, 0.4))
 	shards.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_right.get_child(0).get_child(0).add_child(shards)
@@ -327,7 +331,12 @@ func _fill_skills(list: VBoxContainer) -> void:
 			row.add_child(_text("Empty skill slot", 18, Color(0.5, 0.5, 0.55)))
 			continue
 		var gem := _gem_button(Gems.SKILLS[skill.id].color, 72)
-		gem.pressed.connect(Gems.unsocket_skill.bind(i))
+		gem.pressed.connect(Gems.choose.bind(i))
+		gem.gui_input.connect(_on_right_click.bind(Gems.unsocket_skill.bind(i)))
+		gem.mouse_entered.connect(func() -> void: tooltip.show_for(gem, Skills.describe(skill.id), _left))
+		gem.mouse_exited.connect(tooltip.hide_for)
+		if i == Gems.chosen:
+			_gold_border(gem)
 		row.add_child(gem)
 		var middle := VBoxContainer.new()
 		middle.custom_minimum_size.x = 480
@@ -340,17 +349,17 @@ func _fill_skills(list: VBoxContainer) -> void:
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
 			var button := _square(56) if id == "" else _gem_button(Gems.SUPPORTS[id].color, 56)
+			button.pressed.connect(Gems.choose.bind(i))
+			if i == Gems.chosen:
+				_gold_border(button)
 			if id != "":
-				button.pressed.connect(Gems.unsocket_support.bind(i, socket))
-				button.mouse_entered.connect(func() -> void: _show_info([[
+				button.gui_input.connect(_on_right_click.bind(Gems.unsocket_support.bind(i, socket)))
+				button.mouse_entered.connect(func() -> void: tooltip.show_for(button, [
 						[Gems.SUPPORTS[id].name, Gems.SUPPORTS[id].color.lightened(0.35)],
-						[Gems.support_text(id), Color.WHITE], ["Click to take it out.", GREY]]]))
-			else:
-				button.pressed.connect(Gems.choose.bind(i))
-				if i == Gems.chosen:
-					_gold_border(button)
+						[Gems.support_text(id), Color.WHITE], ["Right click takes it out.", GREY]], _left))
+				button.mouse_exited.connect(tooltip.hide_for)
 			row.add_child(button)
-	list.add_child(_text("Right click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports from the bag go into the spell with the gold sockets. Click an empty socket to choose another spell.", 16, GREY))
+	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
 
 
 func _stats_text(id: String) -> String:
@@ -442,12 +451,12 @@ func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, act
 
 func _fill_bag(list: VBoxContainer) -> void:
 	var grid := GridContainer.new()
-	grid.columns = 8
+	grid.columns = COLUMNS
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	list.add_child(grid)
 	_info = HBoxContainer.new()
-	_info.custom_minimum_size = Vector2(8 * (CELL + 6) - 6, 225)
+	_info.custom_minimum_size = Vector2(BAG_WIDTH, 225)
 	_info.add_theme_constant_override("separation", 14)
 	list.add_child(_info)
 	_describe_selected()
@@ -473,19 +482,90 @@ func _describe(item: Dictionary) -> void:
 	if item.kind != "gear":
 		_show_info([[[Gems.item_name(item), Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), Color.WHITE]]])
 		return
-	var columns := [Gear.describe(item)]
-	if Gear.worn.has(item.id) and not is_same(Gear.worn[item.id], item):
-		columns.append([["You are wearing:", GREY]] + Gear.describe(Gear.worn[item.id]))
-	_show_info(columns)
+	var worn: Dictionary = Gear.worn.get(item.id, {})
+	if worn.is_empty() or is_same(worn, item):
+		_show_info([Gear.describe(item)])
+	else:
+		_show_comparison(item, worn)
+
+
+## Two items side by side. The same stat is always on the same line, with an arrow.
+func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
+	if _info == null:
+		return
+	_clear_info()
+	var table := GridContainer.new()
+	table.columns = 3
+	table.add_theme_constant_override("h_separation", 6)
+	table.add_theme_constant_override("v_separation", 0)
+	_info.add_child(table)
+	var a := Gear.describe(item)
+	var b := Gear.describe(worn)
+	_add_line(table, "", GREY, 0, "You are wearing", GREY)
+	_add_line(table, a[0][0], a[0][1], 0, b[0][0], b[0][1])
+	_add_line(table, a[1][0], a[1][1], 0, b[1][0], b[1][1])
+	var plain := Color(0.92, 0.92, 0.92)
+	for stat: String in _union(item.base.keys(), worn.base.keys()):
+		var mine: Variant = item.base.get(stat)
+		var other: Variant = worn.base.get(stat)
+		_add_line(table, "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
+				"" if other == null else Gear.STAT_TEXT[stat] % other, plain)
+	for kind: String in ["prefix", "suffix"]:
+		var mine := _rolls_of(item, kind)
+		var other := _rolls_of(worn, kind)
+		for id: String in _union(mine.keys(), other.keys()):
+			var left: Variant = mine[id].value if mine.has(id) else null
+			var right: Variant = other[id].value if other.has(id) else null
+			_add_line(table, Gear.short_line(mine[id]) if mine.has(id) else "", Gear.KIND_COLORS[kind], _arrow(left, right),
+					Gear.short_line(other[id]) if other.has(id) else "", Gear.KIND_COLORS[kind])
+
+
+## Stats both items have come first, then those of only one of them.
+func _union(a: Array, b: Array) -> Array:
+	var both := a.filter(func(id: String) -> bool: return b.has(id))
+	return both + a.filter(func(id: String) -> bool: return not b.has(id)) + b.filter(func(id: String) -> bool: return not a.has(id))
+
+
+func _rolls_of(item: Dictionary, kind: String) -> Dictionary:
+	var rolls := {}
+	for roll: Dictionary in item.stats:
+		if Tuning.gear_stats[roll.id].kind == kind:
+			rolls[roll.id] = roll
+	return rolls
+
+
+## 1 = better than what is worn, -1 = worse, 0 = the same or nothing to compare.
+func _arrow(mine: Variant, other: Variant) -> int:
+	return 0 if mine == null or other == null else signi(int(mine) - int(other))
+
+
+func _add_line(table: GridContainer, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+	var sign := Control.new()
+	sign.custom_minimum_size = Vector2(16, 21)
+	if arrow != 0:
+		sign.draw.connect(func() -> void:
+			var up := PackedVector2Array([Vector2(2, 15), Vector2(8, 5), Vector2(14, 15)])
+			var down := PackedVector2Array([Vector2(2, 6), Vector2(14, 6), Vector2(8, 16)])
+			sign.draw_colored_polygon(up if arrow > 0 else down, Color(0.35, 0.95, 0.4) if arrow > 0 else Color(1.0, 0.35, 0.3)))
+	table.add_child(sign)
+	for side: Array in [[left, left_color], [right, right_color]]:
+		var label := _text(side[0], 15, side[1])
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 28) / 2.0, 21)
+		label.clip_text = true
+		table.add_child(label)
+
+
+func _clear_info() -> void:
+	for old in _info.get_children():
+		_info.remove_child(old)
+		old.queue_free()
 
 
 ## Each column is a list of [line, color].
 func _show_info(columns: Array) -> void:
 	if _info == null:
 		return
-	for old in _info.get_children():
-		_info.remove_child(old)
-		old.queue_free()
+	_clear_info()
 	for lines: Array in columns:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override("separation", 0)
@@ -493,7 +573,7 @@ func _show_info(columns: Array) -> void:
 		for line: Array in lines:
 			var label := _text(line[0], 16, line[1])
 			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			label.custom_minimum_size.x = (8 * (CELL + 6) - 6 - 14 * (columns.size() - 1)) / columns.size()
+			label.custom_minimum_size.x = (BAG_WIDTH - 14 * (columns.size() - 1)) / columns.size()
 			column.add_child(label)
 
 

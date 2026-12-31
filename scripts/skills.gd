@@ -8,6 +8,17 @@ const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
 const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff"}
 const NAMES := {"sword": "Sword swing", "bolt": "Magic Bolt", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Leaping Lightning"}
 
+const TAGS := {"sword": "Attack, Melee, Area", "bolt": "Attack, Projectile, Magic",
+		"fireball": "Spell, Projectile, Area, Fire", "frost": "Spell, Area, Cold, Freeze",
+		"lightning": "Spell, Lightning, Leaping"}
+const ABOUT := {
+	"sword": "A wide swing that hits everything in front of you. Free to use.",
+	"bolt": "A small magic bolt that hits one monster. Free to use.",
+	"fireball": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
+	"frost": "A ring of ice around you. It hurts and freezes monsters, then slows them.",
+	"lightning": "Strikes the monster you aim at, then leaps to others close to it.",
+}
+
 signal changed
 
 var slots: Array[String] = ["bolt", "", "", "", ""]
@@ -98,3 +109,37 @@ func is_down(slot: int) -> bool:
 		2: return Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 		3: return Input.is_physical_key_pressed(KEY_Q)
 	return Input.is_physical_key_pressed(KEY_E)
+
+
+## Everything about a skill for its tooltip, as [line, color].
+func describe(skill: String) -> Array:
+	var white := Color(0.92, 0.92, 0.92)
+	var grey := Color(0.62, 0.62, 0.67)
+	var gem := Gems.socketed_skill(skill)
+	var color: Color = Gems.SKILLS[skill].color if Gems.SKILLS.has(skill) else Color(0.85, 0.7, 1.0)
+	var title: String = NAMES[skill]
+	if not gem.is_empty():
+		title += "  (level %d)" % gem.level
+	var lines := [[title, color.lightened(0.3)], [TAGS[skill], Color(0.75, 0.65, 0.45)], [ABOUT[skill], white]]
+	if Gems.SKILLS.has(skill):
+		var stats := Gems.spell_stats(skill)
+		var damage := "Damage: %d" % roundi(stats.damage)
+		if stats.projectiles > 1:
+			damage += " x %d projectiles" % stats.projectiles
+		lines.append([damage + "   (%d%% of weapon damage)" % roundi(stats.percent * 100), white])
+		lines.append(["Mana: %d       Casts per second: %.1f" % [ceili(stats.mana), 1.0 / stats.time], white])
+		if skill != "lightning":
+			lines.append(["Radius: %.1f metres" % stats.blast, white])
+		else:
+			lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])
+		if skill == "frost":
+			lines.append(["Freezes for %.1f s, then slows for %.1f s" % [Tuning.frost_freeze_time, Tuning.frost_slow_time], white])
+		for id: String in gem.get("supports", []):
+			if id != "":
+				lines.append(["%s: %s" % [Gems.SUPPORTS[id].name, Gems.support_text(id)], Gems.SUPPORTS[id].color.lightened(0.35)])
+	else:
+		var hero := get_tree().current_scene.get("_hero") as Node3D
+		if hero and fits_weapon(skill):
+			lines.append(["Damage: %d       Per second: %.1f" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()], white])
+	lines.append(["Needs a " + WEAPONS[skill], grey if fits_weapon(skill) else Color(1.0, 0.45, 0.4)])
+	return lines

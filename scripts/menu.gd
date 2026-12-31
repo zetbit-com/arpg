@@ -26,7 +26,7 @@ func _ready() -> void:
 	column.add_child(_title)
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_list.custom_minimum_size.x = 380
+	_list.custom_minimum_size.x = 420
 	_list.add_theme_constant_override("separation", 12)
 	column.add_child(_list)
 	visible = false
@@ -101,6 +101,12 @@ func _show_options() -> void:
 		Settings.save())
 	_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
 		Settings.damage_numbers = on
+		Settings.save())
+	_switch("Health bar above the character", Settings.health_above, func(on: bool) -> void:
+		Settings.health_above = on
+		Settings.save())
+	_switch("Mana bar above the character", Settings.mana_above, func(on: bool) -> void:
+		Settings.mana_above = on
 		Settings.save())
 	_button("Start fresh from level 1", _ask_start_over)
 	_button("Back", _show_main)

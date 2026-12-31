@@ -321,6 +321,11 @@ func stat_line(roll: Dictionary) -> String:
 	return "T%d  %s  (%d-%d)" % [roll.tier, STAT_TEXT[Tuning.gear_stats[roll.id].stat] % roll.value, ends[0], ends[1]]
 
 
+## Without the range, for comparing two items.
+func short_line(roll: Dictionary) -> String:
+	return "T%d  %s" % [roll.tier, STAT_TEXT[Tuning.gear_stats[roll.id].stat] % roll.value]
+
+
 func stat_name(id: String) -> String:
 	var text: String = STAT_TEXT[Tuning.gear_stats[id].stat]
 	return text.replace("+%s ", "").replace("%s%% more", "more").replace("%s%% ", "").replace(" %s%%", "").capitalize()

@@ -5,6 +5,7 @@ const SLOT_SIZE := 64.0
 const GAP := 10.0
 
 var hero: Node3D
+var tooltip: Control
 var _slots: Array[Button] = []
 var _menu: PanelContainer
 
@@ -19,6 +20,8 @@ func _ready() -> void:
 		slot.size = Vector2(SLOT_SIZE, SLOT_SIZE)
 		slot.pressed.connect(_open_menu.bind(i))
 		slot.draw.connect(_draw_slot.bind(slot, i))
+		slot.mouse_entered.connect(_show_tooltip.bind(slot, i))
+		slot.mouse_exited.connect(tooltip.hide_for)
 		add_child(slot)
 		_slots.append(slot)
 	Skills.changed.connect(_redraw)
@@ -37,7 +40,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		_close_menu()
 
 
+func _show_tooltip(slot: Button, index: int) -> void:
+	if Skills.slots[index] != "" and _menu == null:
+		tooltip.show_for(slot, Skills.describe(Skills.slots[index]))
+
+
 func _open_menu(slot: int) -> void:
+	tooltip.hide_for()
 	_close_menu()
 	_menu = PanelContainer.new()
 	var list := VBoxContainer.new()

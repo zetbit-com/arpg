@@ -29,6 +29,7 @@ func _ready() -> void:
 
 	var hud := Hud.new()
 	hud.hero = _hero
+	hud.map = _map
 	add_child(hud)
 
 	var boss := Boss.new()

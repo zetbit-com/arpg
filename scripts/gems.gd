@@ -353,8 +353,11 @@ func spell_stats(spell: String) -> Dictionary:
 			"multi":
 				stats.projectiles += Tuning.support_extra_projectiles
 				stats.damage *= Tuning.support_multi_damage
+				stats.percent *= Tuning.support_multi_damage
 			"haste": stats.time /= Tuning.support_cast_speed
-			"damage": stats.damage *= Tuning.support_more_damage
+			"damage":
+				stats.damage *= Tuning.support_more_damage
+				stats.percent *= Tuning.support_more_damage
 			"blast": stats.blast *= Tuning.support_blast_size
 			"pierce": stats.pierce += Tuning.support_pierce
 			"homing": stats.homing = true
