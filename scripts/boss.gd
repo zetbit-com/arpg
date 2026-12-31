@@ -243,5 +243,5 @@ func _die_here(push: Vector3) -> void:
 	super(push)
 	remove_from_group("boss")
 	Sound.play("boss_down")
-	Gems.message.emit("%s is defeated.   Two portals are open" % title)
+	Gems.message.emit("%s is defeated" % title)
 	defeated.emit()

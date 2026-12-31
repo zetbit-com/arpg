@@ -1,11 +1,16 @@
 extends Node3D
 ## The end of the map. Press F close to it to travel to a new map.
-## There are two: the normal one, and the red one with numbers to click: stronger monsters, better rewards.
+## While levelling there are two after the boss: the normal one, and the red one with numbers to click: stronger monsters, better rewards.
+## In the endgame: home (T, and after the boss), and in the hideout the map that was opened, and the way back into a map that was left.
 ## With friends, everybody has to press F and stay close.
 
 const Effects := preload("res://scripts/effects.gd")
 
 var hero: Node3D
+## kind -> [what a waiting hero has in wants_to_leave, color]
+const KINDS := {"next": [1, Color(0.35, 0.9, 0.75)], "harder": [2, Color(1.0, 0.32, 0.16)], "home": [3, Color(0.35, 0.62, 1.0)],
+		"map": [4, Color(0.72, 0.42, 1.0)], "back": [5, Color(0.45, 0.85, 0.45)]}
+var kind := "next"
 var challenge := false   # the red one
 var color := Color(0.35, 0.9, 0.75)
 var _numbers: Control
@@ -20,8 +25,8 @@ var _label := Label3D.new()
 func _ready() -> void:
 	add_to_group("portal")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if challenge:
-		color = Color(1.0, 0.32, 0.16)
+	challenge = kind == "harder"
+	color = KINDS[kind][1]
 	var mesh := TorusMesh.new()
 	mesh.inner_radius = 1.05
 	mesh.outer_radius = 1.35
@@ -50,8 +55,8 @@ void fragment() {
 """
 	var paint := ShaderMaterial.new()
 	paint.shader = shader
-	paint.set_shader_parameter("deep", Vector3(0.30, 0.03, 0.04) if challenge else Vector3(0.05, 0.30, 0.34))
-	paint.set_shader_parameter("bright", Vector3(1.5, 0.38, 0.12) if challenge else Vector3(0.35, 1.25, 1.0))
+	paint.set_shader_parameter("deep", Vector3(0.30, 0.03, 0.04) if challenge else _vector(color.darkened(0.7)))
+	paint.set_shader_parameter("bright", Vector3(1.5, 0.38, 0.12) if challenge else _vector(color * 1.35))
 	paint.set_shader_parameter("middle", Vector3(2.0, 1.5, 0.9) if challenge else Vector3(1.6, 1.9, 1.7))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * 2.5
@@ -98,7 +103,7 @@ func _process(delta: float) -> void:
 			mine.wants_to_leave = 0   # walking away cancels it
 	var ready_heroes := all.filter(func(one: Node3D) -> bool: return one.wants_to_leave == _number() and _is_close(one)).size()
 	_label.modulate = Color(color.lightened(0.6), 1.0 if close else 0.55)
-	var goal := "Next zone"
+	var goal := _goal()
 	if challenge:
 		goal = "Harder zone  +%d" % Net.next_challenge
 		_show_numbers(ready_heroes > 0)
@@ -112,8 +117,14 @@ func _process(delta: float) -> void:
 		return
 	_used = true
 	Sound.play("cut")
-	Gems.message.emit("A new map")
-	Net.next_map(Net.next_challenge if challenge else 0)
+	if kind in ["next", "harder"]:
+		Gems.message.emit("A new map")
+	match kind:
+		"next": Net.next_map()
+		"harder": Net.next_map(Net.next_challenge)
+		"home": Net.go_home()
+		"map": Net.enter_opened()
+		"back": Net.enter_left()
 
 
 func _is_close(one: Node3D) -> bool:
@@ -135,7 +146,19 @@ func use(loot_left: bool) -> void:
 
 ## What a hero who waits here has in wants_to_leave.
 func _number() -> int:
-	return 2 if challenge else 1
+	return KINDS[kind][0]
+
+
+func _goal() -> String:
+	match kind:
+		"home": return "Hideout"
+		"map": return "Depth %d" % Net.opened.get("depth", 1)
+		"back": return "Back to depth %d" % Net.left_map.get("depth", 1) if Net.left_map.get("depth", 0) > 0 else "Back to the map"
+	return "Hideout" if Progress.level >= Tuning.max_level and not Net.is_client() else "Next zone"
+
+
+func _vector(from: Color) -> Vector3:
+	return Vector3(from.r, from.g, from.b)
 
 
 ## Five buttons above the red portal, and what the chosen one does.

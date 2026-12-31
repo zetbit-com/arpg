@@ -10,6 +10,7 @@ extends Node
 
 signal changed
 signal message(text: String)
+signal open_window(page: String)     # something in the world wants a window, like the map device
 
 const SAVE_FILE := "gems.cfg"
 const GEAR_SLOTS := 40      # the first slots of the bag are for gear
@@ -410,7 +411,7 @@ func _grow(skill: Dictionary, goal: int) -> void:
 ## About one orb in 5 maps. worth: how much experience the monster gives, so elites and bosses drop it more often.
 func roll_orb(monster_level: int, worth: float) -> Dictionary:
 	var map := Tuning.at_level(Tuning.kills_for_level, monster_level) * Tuning.map_worth
-	if randf() >= Tuning.orb_per_map * worth / map:
+	if randf() >= Tuning.orb_per_map * Net.mod("orbs") * worth / map:
 		return {}
 	var best := "minor"
 	for id: String in Tuning.orbs:
@@ -773,10 +774,11 @@ func roll_drop(monster_level: int, luck := 1.0) -> Dictionary:
 		gem_dropped = true
 		return {"kind": "raw_skill", "id": "", "level": 1}
 	var roll := randf()
-	if roll < Tuning.drop_support_gem * luck:
+	var supports: float = Tuning.drop_support_gem * Net.mod("supports")
+	if roll < supports * luck:
 		gem_dropped = true
 		return _raw_support(monster_level)
-	if roll < (Tuning.drop_support_gem + Tuning.drop_skill_gem) * luck:
+	if roll < (supports + Tuning.drop_skill_gem) * luck:
 		gem_dropped = true
 		return _raw_skill(monster_level)
 	return {}

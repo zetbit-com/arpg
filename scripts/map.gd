@@ -126,6 +126,13 @@ var _rocks := {}
 
 
 func _ready() -> void:
+	if Net.at_home():
+		_plan_home()
+		_prepare_ways()
+		_draw_guide()
+		_build_floor()
+		_build_walls()
+		return
 	_pick_events()
 	_plan_path()
 	_plan_events()
@@ -190,6 +197,15 @@ func next_step(from: Vector3, goal: Vector3) -> Vector3:
 
 
 # --- Planning ---
+
+## The hideout: one round place.
+func _plan_home() -> void:
+	for i in 10:
+		path.append(Vector3(0, 0, -i * CELL))
+	_carve_circle(Vector3(0, 0, -6), 16.0)
+	_carve_circle(Vector3(-7, 0, -8), 10.0)
+	_carve_circle(Vector3(7, 0, -8), 10.0)
+
 
 ## Every shape leads from the start to the boss without dead ends.
 func _plan_path() -> void:
@@ -277,7 +293,8 @@ func _event_length(kind: String) -> float:
 
 ## A random number of events. The same kind can come again, but not twice in a row, and only one Last Journey.
 func _pick_events() -> void:
-	for i in randi_range(Tuning.events[0], Tuning.events[1]):
+	var count := randi_range(Tuning.events[0], Tuning.events[1])
+	for i in maxi(count, int(Net.more("events"))):
 		var kinds := ["rift", "circle", "journey"].filter(func(kind: String) -> bool:
 			return _event_kinds.is_empty() or (_event_kinds.back() != kind and not (kind == "journey" and _event_kinds.has(kind))))
 		_event_kinds.append(kinds.pick_random())
@@ -363,7 +380,7 @@ func _place_packs() -> void:
 	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Net.map_level))
 	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Net.map_level))
 	# A longer map has about the same number of groups: the events bring their own monsters.
-	var spacing: float = Tuning.at_level(Tuning.pack_spacing, Net.map_level) * _grown
+	var spacing: float = Tuning.at_level(Tuning.pack_spacing, Net.map_level) * _grown / Net.mod("packs")
 	for line: PackedVector3Array in [path] + branches:
 		var i := int(Tuning.first_pack_distance / CELL) if line == path else 6
 		while i < line.size() - 4:
@@ -373,7 +390,7 @@ func _place_packs() -> void:
 
 
 func _place_chests() -> void:
-	var count := randi_range(Tuning.chests[0], Tuning.chests[1])
+	var count := randi_range(Tuning.chests[0], Tuning.chests[1]) + int(Net.more("chests"))
 	for try in 200:
 		if chests.size() >= count:
 			return

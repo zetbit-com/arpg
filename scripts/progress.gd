@@ -8,6 +8,8 @@ const SAVE_FILE := "progress.cfg"
 
 var level := 1
 var xp := 0.0            # counted in kills
+var depth := 1           # the deepest endgame map that is open
+var offers := 0          # counts opened maps, so the map device shows new ones after each
 
 
 func _ready() -> void:
@@ -17,16 +19,22 @@ func _ready() -> void:
 func load_character() -> void:
 	level = 1
 	xp = 0.0
+	depth = 1
+	offers = randi()
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		level = file.get_value("hero", "level", 1)
 		xp = file.get_value("hero", "xp", 0.0)
+		depth = file.get_value("hero", "depth", 1)
+		offers = file.get_value("hero", "offers", offers)
 
 
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("hero", "level", level)
 	file.set_value("hero", "xp", xp)
+	file.set_value("hero", "depth", depth)
+	file.set_value("hero", "offers", offers)
 	file.save(Save.path(SAVE_FILE))
 	Save.note_level(level)
 
@@ -49,8 +57,22 @@ func gain_kill(worth := 1.0) -> void:
 	changed.emit()
 
 
+## The boss of an endgame map is dead.
+func finished_depth(done: int) -> void:
+	if level >= Tuning.max_level and done >= depth:
+		depth = done + 1
+		_save()
+		Gems.message.emit("Depth %d is open!" % depth)
+
+
+func next_offers() -> void:
+	offers += 1
+	_save()
+
+
 func start_over() -> void:
 	level = 1
 	xp = 0.0
+	depth = 1
 	_save()
 	changed.emit()

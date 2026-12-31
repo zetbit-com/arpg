@@ -10,6 +10,7 @@ var golden := false
 var event_name := ""      # the reward of an event has one more shard
 var _lid: MeshInstance3D
 var _opened := false
+var number := -1          # its place in the map, so it stays open when the group comes back into the map
 
 
 func _ready() -> void:
@@ -47,6 +48,8 @@ func open() -> void:
 	if _opened:
 		return
 	_opened = true
+	if number >= 0:
+		Net.opened_chests[number] = true
 	remove_from_group("chests")
 	$Label.visible = false
 	Sound.play("chest")
@@ -61,6 +64,8 @@ func open() -> void:
 	tween.chain().tween_callback(queue_free)
 	var drops := Gems.chest_drops(Progress.level + Net.challenge, golden)
 	if event_name != "":
+		for i in Net.more("event_items"):
+			drops.append(Gear.make(Gear.SLOTS.pick_random(), 2, Progress.level + Net.challenge))
 		drops.append({"kind": "shards", "id": "", "level": 1, "count": 1})
 	for i in drops.size():
 		var loot := Loot.new()

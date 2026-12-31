@@ -21,6 +21,12 @@ var code := ""
 var events := {}              # number -> event of this map
 var map_seed := 0
 var map_level := 1
+## Where the group is: place "map" or "hideout", and for endgame maps the depth and the curses.
+var trip := {"place": "map", "depth": 0, "mods": []}
+var opened := {}               # the map that waits behind the portal of the map device: seed, depth, mods
+var left_map := {}             # a map the group left with T: like opened, and what is already gone in it
+var opened_chests := {}        # numbers of the chests I have opened in this map
+var _built := 0                # monsters with a smaller number were there from the start
 var challenge := 0             # how many levels the monsters are above the hero, from the red portal
 var next_challenge := 1        # the number chosen at the red portal
 var world: Node3D
@@ -43,6 +49,8 @@ func _ready() -> void:
 	randomize()
 	map_seed = randi()
 	map_level = Progress.level
+	if Progress.level >= Tuning.max_level:
+		trip.place = "hideout"
 	multiplayer.peer_connected.connect(_on_joined)
 	multiplayer.peer_disconnected.connect(_on_left)
 	multiplayer.server_disconnected.connect(func() -> void:
@@ -149,7 +157,7 @@ func _process(_delta: float) -> void:
 
 func _on_joined(id: int) -> void:
 	if hosting:
-		_load_map.rpc_id(id, map_seed, map_level, challenge)
+		_load_map.rpc_id(id, map_seed, map_level, challenge, trip)
 		Gems.message.emit("A player is joining")
 
 
@@ -164,25 +172,163 @@ func _on_left(id: int) -> void:
 
 # --- Maps ---
 
-## A new map for everybody. Only the host decides that.
+## A new map for everybody. Only the host decides that. Heroes with the highest level come to the hideout instead.
 func next_map(extra := 0) -> void:
 	if is_client():
 		return
-	map_seed = randi()
+	if Progress.level >= Tuning.max_level:
+		left_map = {}
+		_travel({"place": "hideout", "depth": 0, "mods": []}, randi(), 0)
+	else:
+		_travel({"place": "map", "depth": 0, "mods": []}, randi(), extra)
+
+
+func at_home() -> bool:
+	return trip.place == "hideout"
+
+
+func _travel(new_trip: Dictionary, new_seed: int, extra: int) -> void:
+	if not at_home():
+		opened_chests = {}
+	trip = new_trip
+	map_seed = new_seed
 	challenge = extra
 	map_level = Progress.level + challenge
 	if online:
-		_load_map.rpc(map_seed, map_level, challenge)
+		_load_map.rpc(map_seed, map_level, challenge, trip)
 	_reload()
 
 
+## Home with the portal of T or of a boss. While the boss lives the map can be entered again.
+func go_home() -> void:
+	if is_client():
+		return
+	left_map = {}
+	if not at_home() and not get_tree().get_nodes_in_group("boss").is_empty():
+		var gone := []
+		for id in _built:
+			if not monsters.has(id) or not is_instance_valid(monsters[id]) or not monsters[id].is_in_group("enemies"):
+				gone.append(id)
+		var done := []
+		for id: int in events:
+			if not is_instance_valid(events[id]) or events[id].state == "done":
+				done.append(id)
+		left_map = {"seed": map_seed, "depth": trip.depth, "mods": trip.mods, "challenge": challenge, "gone": gone, "done": done, "chests": opened_chests}
+	_travel({"place": "hideout", "depth": 0, "mods": []}, randi(), 0)
+
+
+func enter_left() -> void:
+	if is_client() or left_map.is_empty():
+		return
+	opened_chests = left_map.chests
+	_travel({"place": "map", "depth": left_map.depth, "mods": left_map.mods, "again": true}, left_map.seed, left_map.challenge)
+
+
+## One of the three maps the device shows for a depth: seed and curses. They change after a map was opened.
+func offer(depth: int, place: int) -> Dictionary:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([Progress.offers, depth, place])
+	var count := 1
+	for from: int in Tuning.curses_from:
+		if depth >= from:
+			count = Tuning.curses_from[from]
+	var ids: Array = Tuning.map_curses.keys()
+	var mods := []
+	for i in count:
+		# The three maps never have the same first curse.
+		var pick: int = (hash([Progress.offers, depth]) + place * 3 + dice.randi() % 3) % ids.size() if i == 0 else dice.randi() % ids.size()
+		while mods.has(ids[absi(pick) % ids.size()]):
+			pick += 1
+		mods.append(ids[absi(pick) % ids.size()])
+	return {"seed": dice.randi(), "mods": mods}
+
+
+## The host chose a map at the device: a portal opens next to it.
+func open_map(depth: int, chosen: Dictionary) -> void:
+	if is_client() or not at_home():
+		return
+	Progress.next_offers()
+	_map_opened(map_seed, {"seed": chosen.seed, "depth": depth, "mods": chosen.mods})
+	_tell(&"_map_opened", [map_seed, opened])
+
+
 @rpc("authority", "call_remote", "reliable")
-func _load_map(new_seed: int, new_level: int, new_challenge: int) -> void:
+func _map_opened(his_seed: int, what: Dictionary) -> void:
+	if his_seed != map_seed or world == null:
+		return
+	opened = what
+	Sound.play("spirit")
+	world.open_gate("map", Vector3(4.5, 0, -8.5))
+
+
+func enter_opened() -> void:
+	if not is_client() and not opened.is_empty():
+		left_map = {}
+		_travel({"place": "map", "depth": opened.depth, "mods": opened.mods}, opened.seed, opened.depth)
+
+
+## The curses of this map: mod multiplies, more adds up.
+func mod(stat: String) -> float:
+	var all := 1.0
+	for id: String in trip.mods:
+		all *= Tuning.map_curses[id].gives.get(stat, 1.0)
+	return all
+
+
+func more(stat: String) -> int:
+	var sum := 0
+	for id: String in trip.mods:
+		sum += int(Tuning.map_curses[id].gives.get(stat, 0))
+	return sum
+
+
+## T: a portal home at this spot. The host decides if there is a hideout.
+func call_home(spot: Vector3) -> void:
+	if is_client():
+		_call_home.rpc_id(1, map_seed, spot)
+	elif Progress.level < Tuning.max_level:
+		Gems.message.emit("The hideout opens at level %d" % Tuning.max_level)
+	elif at_home():
+		Gems.message.emit("You are at home")
+	else:
+		_home_gate(map_seed, spot)
+		_tell(&"_home_gate", [map_seed, spot])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _call_home(his_seed: int, spot: Vector3) -> void:
+	if not hosting or his_seed != map_seed or world == null:
+		return
+	if Progress.level < Tuning.max_level or at_home():
+		_say.rpc_id(multiplayer.get_remote_sender_id(), "You are at home" if at_home() else "The host has no hideout yet")
+		return
+	_home_gate(map_seed, spot)
+	_tell(&"_home_gate", [map_seed, spot])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _say(text: String) -> void:
+	Gems.message.emit(text)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _home_gate(his_seed: int, spot: Vector3) -> void:
+	if his_seed == map_seed and world:
+		Sound.play("blink")
+		world.open_gate("home", spot)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _load_map(new_seed: int, new_level: int, new_challenge: int, new_trip: Dictionary) -> void:
 	online = true   # this can arrive before join() has noticed the connection
 	hosting = false
+	if not new_trip.has("again") and new_trip.place == "map":
+		opened_chests = {}
 	map_seed = new_seed
 	map_level = new_level
 	challenge = new_challenge
+	trip = new_trip
+	left_map = {}
 	_reload()
 
 
@@ -210,8 +356,34 @@ func enter_world(new_world: Node3D) -> void:
 func finish_world(hero: Node3D) -> void:
 	local_hero = hero
 	randomize()
+	_built = _next_id
+	if not at_home():
+		opened = {}
+	if trip.has("again"):
+		_take_away_what_is_gone()
 	if is_client():
 		_world_loaded.rpc_id(1, map_seed)
+
+
+## The group comes back into a map: dead monsters stay dead, finished events and open chests are gone.
+func _take_away_what_is_gone() -> void:
+	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
+		if opened_chests.has(chest.number):
+			chest.remove_from_group("chests")
+			chest.queue_free()
+	if is_client():
+		return   # the news of the host tells the rest
+	for id: int in left_map.get("gone", []):
+		if monsters.has(id):
+			monsters[id].remove_from_group("enemies")
+			monsters[id].remove_from_group("boss")
+			monsters[id].queue_free()
+	for id: int in left_map.get("done", []):
+		if events.has(id):
+			events[id].state = "done"
+			events[id].remove_from_group("events")
+			events[id].queue_free()
+	left_map = {}
 
 
 ## A player has built the map and now needs to know what is still alive in it.
@@ -226,11 +398,25 @@ func _world_loaded(his_seed: int) -> void:
 			alive.append([id, monster.kind, monster.rank, monster.abilities, monster.global_position, monster.size, monster.net_news(), monster.event])
 	var id := multiplayer.get_remote_sender_id()
 	_ready_players[id] = true
-	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null, _all_event_news())
+	_snapshot.rpc_id(id, alive, not at_home() and get_tree().get_nodes_in_group("boss").is_empty(), _all_event_news())
 	_challenge_news.rpc_id(id, map_seed, next_challenge)
+	for portal: Node3D in get_tree().get_nodes_in_group("portal"):
+		if portal.kind == "map":
+			_map_opened.rpc_id(id, map_seed, opened)
+		elif portal.kind == "back":
+			_back_gate.rpc_id(id, map_seed, {"depth": left_map.depth})
+		elif portal.kind == "home":
+			_home_gate.rpc_id(id, map_seed, portal.global_position)
 	for number: int in _shared:
 		if is_instance_valid(_shared[number]):
 			_show_drop.rpc_id(id, map_seed, number, _shared[number].item, _shared[number].global_position, 0)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _back_gate(his_seed: int, what: Dictionary) -> void:
+	if his_seed == map_seed and world:
+		left_map = what
+		world.open_gate("back", Vector3(-4.5, 0, -8.5))
 
 
 @rpc("authority", "call_remote", "reliable")

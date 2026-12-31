@@ -249,7 +249,7 @@ func tier_chances(item_level: int) -> Dictionary:
 	var progress := clampf(float(item_level - start) / maxi(end - start, 1), 0.0, 1.0)
 	var chance := lerpf(Tuning.best_tier_chance[0], Tuning.best_tier_chance[1], progress)
 	if best == 1:
-		chance = Tuning.tier_one_chance + Tuning.challenge_tier_one * maxi(item_level - start, 0)
+		chance = minf(Tuning.tier_one_chance + Tuning.challenge_tier_one * maxi(item_level - start, 0), Tuning.tier_one_most)
 	var chances := {best: chance}
 	var left := 100.0 - chance
 	for tier in range(best + 1, WORST_TIER + 1):

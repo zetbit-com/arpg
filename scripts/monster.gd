@@ -206,7 +206,8 @@ func wake() -> void:
 	if _level - Net.challenge < Tuning.max_level:
 		_max_health *= Tuning.easy_health
 	_max_health *= 1.0 + Tuning.health_per_extra_player * (Net.player_count() - 1)
-	_max_health *= _health_factor()
+	_max_health *= _health_factor() * Net.mod("health")
+	speed *= Net.mod("speed")
 	_health = _max_health
 	Net.monster_event(self, "woke", net_news())
 	for friend in pack:
@@ -492,7 +493,7 @@ func _strike() -> void:
 
 ## What one hit of a monster of this level does.
 func _hit_damage() -> float:
-	var damage := Tuning.monster_at_level(Tuning.monster_damage, _level)
+	var damage := Tuning.monster_at_level(Tuning.monster_damage, _level) * Net.mod("damage")
 	return damage * Tuning.easy_damage if _level - Net.challenge < Tuning.max_level else damage
 
 
@@ -512,8 +513,9 @@ func _drop_level() -> int:
 
 
 func _drops() -> Array:
-	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0) * (Tuning.event_luck if event >= 0 else 1.0)
-	return [Gems.roll_drop(_drop_level(), luck), Gear.roll_drop(_drop_level(), luck), Gems.roll_shards(luck)].filter(
+	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0) * (Tuning.event_luck if event >= 0 else 1.0) \
+			* (1.0 + Tuning.depth_luck * Net.trip.depth)
+	return [Gems.roll_drop(_drop_level(), luck * Net.mod("gems")), Gear.roll_drop(_drop_level(), luck * Net.mod("gear")), Gems.roll_shards(luck * Net.mod("shards"))].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
 
 
@@ -522,6 +524,8 @@ func _die(push: Vector3) -> void:
 	_remove_circle()
 	if abilities.has("Volatile"):
 		Net.add_circle(global_position, Tuning.volatile_size, 0.9, _strike_damage())
+	elif Net.more("volatile") > 0:
+		Net.add_circle(global_position, Tuning.volatile_size * 0.75, 0.9, _strike_damage() * 0.6)
 	if abilities.has("Splitting"):
 		for side: float in [-0.7, 0.7]:
 			Net.spawn_monster.call_deferred("brute", global_position + Vector3(side, 0, 0), 0.7)

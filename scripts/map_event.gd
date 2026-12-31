@@ -143,7 +143,7 @@ func monsters_left() -> int:
 
 
 func _how_many() -> int:
-	return roundi(Tuning.at_level(Tuning.event_monsters, Net.map_level) * (1.0 + 0.3 * (Net.player_count() - 1)))
+	return roundi(Tuning.at_level(Tuning.event_monsters, Net.map_level) * Net.mod("event_monsters") * (1.0 + 0.3 * (Net.player_count() - 1)))
 
 
 func _spawn(at: Vector3, rank := "normal") -> void:

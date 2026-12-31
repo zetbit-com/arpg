@@ -79,7 +79,7 @@ func _ready() -> void:
 	add_child(minimap)
 
 	var title := MapTitle.new()
-	title.map_name = Themes.ALL[map.theme].name
+	title.map_name = Themes.ALL[map.theme].name if not Net.at_home() else "Your Hideout"
 	add_child(title)
 
 	var ability_bar := AbilityBar.new()
@@ -94,7 +94,7 @@ func _ready() -> void:
 	add_child(windows)
 	add_child(tooltip)
 
-	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      Esc  menu", 17)
+	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree" + ("      T  hideout" if Progress.level >= Tuning.max_level else "") + "      Esc  menu", 17)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_hint.offset_top = 14
 	_hint.offset_bottom = 40

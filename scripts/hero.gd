@@ -94,6 +94,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_1: _drink_health()
 			KEY_2: _drink_mana()
 			KEY_F: _pick_up()
+			KEY_T:
+				if not is_dead():
+					Net.call_home(_before_wall(global_position, _aim * 2.4))
 
 
 func _physics_process(delta: float) -> void:
@@ -331,6 +334,8 @@ func _on_level_up() -> void:
 	Sound.play("level_up")
 	Gems.message.emit("Level %d!   +%d health   +%d%% damage   +1 skill point" % [Progress.level,
 			Tuning.hero_health_per_level, roundi(Tuning.hero_damage_per_level * 100)])
+	if Progress.level == Tuning.max_level:
+		Gems.message.emit("Level %d!   You have a hideout now. Press T to go there" % Progress.level)
 	var world := get_parent()
 	Effects.wave(world, global_position, 4.0, Color(1.6, 1.2, 0.45, 0.95), 0.5)
 	Effects.wave(world, global_position, 2.4, Color(1.6, 1.4, 0.7, 0.95), 0.7)
@@ -371,6 +376,9 @@ func _pick_up() -> void:
 			took = true
 	for event: Node3D in get_tree().get_nodes_in_group("events"):
 		if event.spot().distance_to(global_position) <= Tuning.event_range and event.use():
+			took = true
+	for device: Node3D in get_tree().get_nodes_in_group("devices"):
+		if not took and device.global_position.distance_to(global_position) <= Tuning.event_range and device.use():
 			took = true
 	if took:
 		_took_at = Time.get_ticks_msec()

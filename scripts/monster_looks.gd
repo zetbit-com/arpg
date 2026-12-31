@@ -23,6 +23,7 @@ static func build(kind: String, skin: StandardMaterial3D, size: float) -> Node3D
 		"bomber": _bomb(body, skin, walk)
 		"caster": _wizard(body, skin, walk)
 		"boss": _boss(body, skin, walk)
+		"dummy": _dummy(body, skin)
 		_: _brute(body, skin, walk)
 	return root
 
@@ -50,6 +51,21 @@ static func _eyes(body: Node3D, spot: Vector3, big: float, color := Color(1.0, 0
 static func _horns(body: Node3D, spot: Vector3, long: float, thick: float, lean: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		Shapes.part(body, "cone", Vector3(spot.x * side, spot.y, spot.z), Vector3(thick, long, thick), Shapes.paint(WHITE), Vector3(0, 0, -lean * side))
+
+
+## A straw doll on a pole with a target on its belly.
+static func _dummy(body: Node3D, straw: Material) -> void:
+	var wood := Shapes.paint(Color(0.45, 0.30, 0.19))
+	Shapes.part(body, "stick", Vector3(0, 0.45, 0), Vector3(0.07, 0.5, 0.07), wood)
+	Shapes.part(body, "stick", Vector3(0, 0.05, 0), Vector3(0.45, 0.05, 0.45), wood)
+	Shapes.part(body, "stick", Vector3(0, 1.25, 0), Vector3(0.06, 0.75, 0.06), wood, Vector3(0, 0, 90))
+	Shapes.part(body, "ball", Vector3(0, 1.05, 0), Vector3(0.40, 0.45, 0.34), straw)
+	Shapes.part(body, "ball", Vector3(0, 1.72, 0), Vector3(0.27, 0.28, 0.27), straw)
+	for side: float in [-1.0, 1.0]:
+		Shapes.part(body, "ball", Vector3(0.72 * side, 1.25, 0), Vector3(0.14, 0.12, 0.12), straw)
+		Shapes.part(body, "ball", Vector3(0.1 * side, 1.76, -0.24), Vector3(0.045, 0.045, 0.03), Shapes.paint(Color(0.12, 0.1, 0.1), true))
+	for ring: Array in [[0.26, Color(0.92, 0.9, 0.85)], [0.18, Color(0.82, 0.2, 0.18)], [0.09, Color(0.95, 0.9, 0.85)]]:
+		Shapes.part(body, "ball", Vector3(0, 1.05, -0.33 - (0.26 - ring[0]) * 0.25), Vector3(ring[0], ring[0], 0.05), Shapes.paint(ring[1], true))
 
 
 ## A stocky imp with horns and big fists.

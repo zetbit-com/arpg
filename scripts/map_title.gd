@@ -12,7 +12,8 @@ var _started := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_small = _text(map_name + ("   +%d" % Net.challenge if Net.challenge > 0 else ""), 18, Color(0.96, 0.88, 0.68))
+	var mark := "   Depth %d" % Net.trip.depth if Net.trip.depth > 0 else ("   +%d" % Net.challenge if Net.challenge > 0 else "")
+	_small = _text(map_name + mark, 18, Color(0.96, 0.88, 0.68))
 	_small.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_small.offset_left = -300
 	_small.offset_right = -24
@@ -27,6 +28,16 @@ func _ready() -> void:
 	_clock.offset_top = 278   # the minimap ends at 274
 	_clock.offset_bottom = 304
 	add_child(_clock)
+	# The curses of an endgame map, below the clock.
+	for i: int in Net.trip.mods.size():
+		var curse := _text(Tuning.map_curses[Net.trip.mods[i]].bad, 15, Color(1.0, 0.62, 0.50))
+		curse.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		curse.offset_left = -360
+		curse.offset_right = -24
+		curse.offset_top = 306 + i * 21
+		curse.offset_bottom = 328 + i * 21
+		curse.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		add_child(curse)
 
 
 ## Waits until no menu is open, so it is not missed behind the start menu.
@@ -52,7 +63,12 @@ func _show_big() -> void:
 	title.size = Vector2(1200, 90)
 	title.pivot_offset = title.size / 2.0
 	_big.add_child(title)
-	var level := _text("Monster level %d" % Net.map_level + ("   (+%d)" % Net.challenge if Net.challenge > 0 else ""), 22,
+	var about := "Monster level %d" % Net.map_level + ("   (+%d)" % Net.challenge if Net.challenge > 0 else "")
+	if Net.at_home():
+		about = "The map device is waiting"
+	elif Net.trip.depth > 0:
+		about = "Depth %d      Monster level %d" % [Net.trip.depth, Net.map_level]
+	var level := _text(about, 22,
 			Color(1.0, 0.6, 0.4) if Net.challenge > 0 else Color(0.85, 0.85, 0.9))
 	level.position = Vector2(-600, 62)
 	level.size = Vector2(1200, 30)

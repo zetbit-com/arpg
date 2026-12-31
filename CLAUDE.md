@@ -119,6 +119,11 @@ better graphics and sound.
 - Bosses (`BOSSES` in `boss.gd`): six names, each with a color and an attack of his own (spiral, trail, cage, charge, meteors, thorns), besides strike, circles and orbs. Health is set so that a fight takes about 10-20 seconds.
 - `tools/bot.gd` plays whole maps with all classes and prints how long it takes, how long the boss lives and how much damage the hero takes. Use it after balance changes (see its first lines). Normal monsters stay easy, the owner is fine with that.
 - Bars and flasks are painted by `hud_bar.gd`. Below `danger_health` the edges of the screen turn red.
+- Endgame, the Infinite Path (owner asked for hideout, map device and T): from level 60 the game starts in the hideout (`hideout.gd`, `map_device.gd`, `training_dummy.gd`), below 60 in levelling maps as before.
+  `Net.trip` says where the group is (place, depth, curses). The map device (`map_window.gd`) offers 3 maps for each depth (`Net.offer`); depth N = monster level 60+N; each has curses with something bad and something good (`map_curses`, `curses_from` in `tuning.gd`, read with `Net.mod` and `Net.more`).
+  The boss of the deepest map opens the next depth (`Progress.depth`, saved per character). Only the host opens maps. T opens a portal home anywhere; until another map is opened or the game is closed, the group can go back into the map (`Net.left_map` remembers what is dead, done and opened).
+  In test scripts at level 60 `Net.next_map()` goes to the hideout; use `Net._travel` for a map (see `tools/bot.gd`, `DEPTH`).
+  Ideas for later: legendary gear, special rewards for each event, points after level 60, choosing how the hideout looks.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
   Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.

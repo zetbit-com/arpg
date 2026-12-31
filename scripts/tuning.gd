@@ -309,6 +309,25 @@ var challenge_xp := 0.15             # +15% experience for each step
 var challenge_tier_one := 3.0        # item level above 60: +3% chance of tier 1 for each level
 var portal_side := 4.5               # how far the two portals are from the middle
 
+# --- Endgame: the Infinite Path ---
+# From the highest level heroes live in the hideout and open maps with the map device.
+# Depth 1 has monsters one level above 60, depth 2 two levels, and so on without an end.
+var depth_luck := 0.04               # 4% more loot with each depth
+var tier_one_most := 40.0            # the chance of tier 1 never gets higher than this
+var curses_from := {1: 1, 5: 2, 15: 3}   # depth -> how many curses a map has
+## Each curse has something bad and something good. gives: numbers that multiply (see Net.mod) or are added (Net.more).
+var map_curses := {
+	"storm": {"name": "Storm Wind", "bad": "Monsters are 25% faster", "good": "Twice as many Jeweler's Orbs", "gives": {"speed": 1.25, "orbs": 2.0}},
+	"iron": {"name": "Iron Hides", "bad": "Monsters have 50% more health", "good": "60% more gear", "gives": {"health": 1.5, "gear": 1.6}},
+	"blood": {"name": "Blood Moon", "bad": "Monsters hit 40% harder", "good": "Twice as many shards", "gives": {"damage": 1.4, "shards": 2.0}},
+	"swarm": {"name": "Swarm", "bad": "50% more groups of monsters", "good": "50% more gems, and more monsters to loot", "gives": {"packs": 1.5, "gems": 1.5}},
+	"champions": {"name": "Champions", "bad": "4 more elite monsters", "good": "Elites have much better loot than others", "gives": {"elites": 4}},
+	"crowded": {"name": "Crowded Path", "bad": "4 events, with 30% more monsters in them", "good": "Each event chest has one more rare item", "gives": {"events": 4, "event_monsters": 1.3, "event_items": 1}},
+	"twins": {"name": "Two Kings", "bad": "Two bosses at the same time", "good": "Both drop their loot", "gives": {"bosses": 1}},
+	"volatile": {"name": "Volatile Blood", "bad": "Every monster explodes a moment after it dies", "good": "Twice as many support gems", "gives": {"volatile": 1, "supports": 2.0}},
+	"chests": {"name": "Guarded Treasure", "bad": "Monsters have 25% more health and hit 20% harder", "good": "3 more chests, and all are golden", "gives": {"health": 1.25, "damage": 1.2, "chests": 3}},
+}
+
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.

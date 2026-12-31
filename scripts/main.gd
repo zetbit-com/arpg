@@ -9,6 +9,7 @@ const Hero := preload("res://scripts/hero.gd")
 const Boss := preload("res://scripts/boss.gd")
 const Monster := preload("res://scripts/monster.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Hideout := preload("res://scripts/hideout.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
 const EVENTS := {"rift": preload("res://scripts/event_rift.gd"), "circle": preload("res://scripts/event_circle.gd"),
@@ -37,17 +38,29 @@ func _ready() -> void:
 	hud.map = _map
 	add_child(hud)
 
-	var boss := Boss.new()
-	boss.hero = _hero
-	boss.map = _map
-	boss.position = _map.end_point()
-	boss.defeated.connect(open_portal)
-	add_child(boss)
+	if Net.at_home():
+		var home := Hideout.new()
+		home.hero = _hero
+		home.map = _map
+		add_child(home)
+		if not Net.left_map.is_empty():
+			open_gate("back", Vector3(-4.5, 0, -8.5))
+		Net.finish_world(_hero)
+		return
+
+	for i in 1 + int(Net.more("bosses")):
+		var boss := Boss.new()
+		boss.hero = _hero
+		boss.map = _map
+		boss.position = _map.end_point() + Vector3(5.0 * i, 0, 0)
+		boss.defeated.connect(_boss_down)
+		add_child(boss)
 
 	for spot: Vector3 in _map.chests:
 		var chest := Chest.new()
 		chest.hero = _hero
-		chest.golden = randf() < Tuning.chest_golden_chance
+		chest.golden = randf() < Tuning.chest_golden_chance or Net.more("chests") > 0
+		chest.number = _map.chests.find(spot)
 		chest.position = spot
 		add_child(chest)
 
@@ -61,10 +74,10 @@ func _ready() -> void:
 
 	# Some groups are magic, and some have a rare monster in them.
 	var ranks: Array[String] = []
+	for i in roundi(Tuning.at_level(Tuning.rare_monsters, Net.map_level)) + int(Net.more("elites")):
+		ranks.append("rare")
 	for i in roundi(Tuning.at_level(Tuning.magic_groups, Net.map_level)):
 		ranks.append("magic")
-	for i in roundi(Tuning.at_level(Tuning.rare_monsters, Net.map_level)):
-		ranks.append("rare")
 	while ranks.size() < _map.packs.size():
 		ranks.append("normal")
 	ranks = ranks.slice(0, _map.packs.size())
@@ -109,17 +122,45 @@ func get_map() -> Node3D:
 	return _map
 
 
+## With two bosses both must be dead.
+func _boss_down() -> void:
+	if not get_tree().get_nodes_in_group("boss").is_empty():
+		return
+	Gems.message.emit("The way is open")
+	if Net.trip.depth > 0:
+		Progress.finished_depth(Net.trip.depth)
+	open_portal()
+
+
 func open_portal() -> void:
-	for challenge: bool in [false, true]:
-		var portal := Portal.new()
-		portal.hero = _hero
-		portal.challenge = challenge
-		portal.position = _map.end_point() + Vector3.RIGHT * Tuning.portal_side * (1.0 if challenge else -1.0)
-		add_child(portal)
+	if Net.trip.depth > 0:
+		open_gate("home", _map.end_point())
+		return
+	open_gate("next", _map.end_point() + Vector3.LEFT * Tuning.portal_side)
+	open_gate("harder", _map.end_point() + Vector3.RIGHT * Tuning.portal_side)
+
+
+## A portal of this kind, see KINDS in portal.gd. There is only one of each.
+func open_gate(kind: String, spot: Vector3) -> void:
+	for old: Node3D in get_tree().get_nodes_in_group("portal"):
+		if old.kind == kind:
+			old.remove_from_group("portal")
+			old.queue_free()
+	var portal := Portal.new()
+	portal.hero = _hero
+	portal.kind = kind
+	portal.position = Vector3(spot.x, 0, spot.z)
+	add_child(portal)
 
 
 func _build_light() -> void:
 	var look: Dictionary = Themes.ALL[Themes.current()]
+	if Net.at_home():   # evening, so the fire and the map device shine
+		look = look.duplicate()
+		look.sun = Color(0.62, 0.66, 1.0)
+		look.sun_power = 0.42
+		look.shade = Color(0.50, 0.55, 0.95)
+		look.shade_power = 0.42
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.light_color = look.sun

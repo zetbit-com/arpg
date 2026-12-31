@@ -31,8 +31,17 @@ func equip(cls: String, level: int) -> void:
 		var way: Array = Passives.way_to(("" if cls == "mage" else cls + "_") + goal)
 		for id in way: if Passives.points_left() > 0: Passives.taken[id] = true
 	Passives._add_up(); Gems.changed.emit()
+## DEPTH="5" plays endgame maps, with level 60.
+func start() -> void:
+	var depth := int(OS.get_environment("DEPTH")) if OS.has_environment("DEPTH") else 0
+	if Progress.level < Tuning.max_level:
+		Net.next_map()
+	else:
+		Net._travel({"place": "map", "depth": depth, "mods": Net.offer(depth, randi() % 3).mods if depth > 0 else []}, randi(), depth)
+
+
 func play(cls: String, level: int, limit := 200.0) -> String:
-	Save.create("B", cls); Progress.level = level; Progress.xp = 0; equip(cls, level); Progress.level = level; Net.next_map(); await wait(0.3); Net.menu_open = ""; get_tree().paused = false
+	Save.create("B", cls); Progress.level = level; Progress.xp = 0; equip(cls, level); Progress.level = level; start(); await wait(0.3); Net.menu_open = ""; get_tree().paused = false
 	hero = Net.local_hero; map = get_tree().current_scene.get_map(); hero.health = hero.max_health(); hero.mana = hero.max_mana(); deaths = 0; hurt = 0.0; last_health = hero.health
 	Tuning.kills_for_level = [1e9, 1e9, 1e9, 1e9, 1e9, 1e9, 1e9]
 	var t := 0.0; var at := 0; var boss_t := 0.0; var dt := 1.0 / 30.0; var kills0 := Progress.xp; var stuck := 0.0; var lowest := 1.0
@@ -75,7 +84,7 @@ func play(cls: String, level: int, limit := 200.0) -> String:
 		if hero._dash.is_empty() and not hero.is_rolling():
 			hero.velocity = wish * hero.walk_speed() * (Tuning.attack_move_factor if hero._attack_left > 0 else 1.0); hero.move_and_slide()
 		if get_tree().get_nodes_in_group("portal").size() > 0: break
-	return "%s %2d: %3.0f s, boss %3.0f s, deaths %d, damage taken %.1f bars, lowest %.0f%%%s" % [cls, level, t, boss_t, deaths, hurt / hero.max_health(), lowest * 100, "" if get_tree().get_nodes_in_group("portal").size() else "  NOT FINISHED at %d/%d" % [at, map.path.size()]]
+	return "%s %2d %s: %3.0f s, boss %3.0f s, deaths %d, damage taken %.1f bars, lowest %.0f%%%s" % [cls, level, Net.trip.mods, t, boss_t, deaths, hurt / hero.max_health(), lowest * 100, "" if get_tree().get_nodes_in_group("portal").size() else "  NOT FINISHED at %d/%d" % [at, map.path.size()]]
 var wish := Vector3.ZERO
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; Tuning.sound_volume = 0; Engine.time_scale = 4.0; Engine.physics_ticks_per_second = 240; Engine.max_physics_steps_per_frame = 30; await wait(0.6)

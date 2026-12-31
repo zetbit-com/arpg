@@ -63,4 +63,10 @@ const ALL := {
 static func current() -> String:
 	if forced != "":
 		return forced
-	return ALL.keys()[absi(hash(Net.map_seed)) % ALL.size()]
+	if Net.at_home():
+		return "meadow"
+	return of_seed(Net.map_seed)
+
+
+static func of_seed(map_seed: int) -> String:
+	return ALL.keys()[absi(hash(map_seed)) % ALL.size()]

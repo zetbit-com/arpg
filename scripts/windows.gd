@@ -1,6 +1,7 @@
 extends Control
 ## The menus. G: skill gems and bag. C: equipment and bag. P: skill tree. The game is paused while they are open.
 
+const MapWindow := preload("res://scripts/map_window.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
 const CELL := 48.0
@@ -33,6 +34,7 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	Gems.changed.connect(_refresh_later)
+	Gems.open_window.connect(_open)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -66,7 +68,7 @@ func _open(page: String) -> void:
 
 
 func _refresh_later() -> void:
-	if _page != "" and _page != "tree":
+	if _page not in ["", "tree", "maps"]:
 		_rebuild.call_deferred()
 
 
@@ -83,6 +85,11 @@ func _rebuild() -> void:
 		_tree.queue_free()
 		_tree = null
 	if _page == "":
+		return
+	if _page == "maps":
+		_tree = MapWindow.new()
+		_tree.close = func() -> void: _open("")
+		add_child(_tree)
 		return
 	if _page == "tree":
 		_tree = TreeView.new()

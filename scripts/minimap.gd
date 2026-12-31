@@ -69,6 +69,8 @@ func _draw() -> void:
 	for event: Node3D in get_tree().get_nodes_in_group("events"):
 		_dot(event.spot(), shift, event.color.lightened(0.2), 6.5, event.state == "waiting")
 		_dot(event.spot(), shift, Color(0.05, 0.03, 0.06), 3.0, event.state == "waiting")
+	for device: Node3D in get_tree().get_nodes_in_group("devices"):
+		_dot(device.global_position, shift, Color(0.8, 0.6, 1.0), 6.0, false)
 	for portal: Node3D in get_tree().get_nodes_in_group("portal"):
 		_dot(portal.global_position, shift, portal.color, 6.0, false)
 	for friend in Net.heroes():
