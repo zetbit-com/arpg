@@ -14,6 +14,7 @@ const WHITE := Color(0.93, 0.92, 0.88)
 const DARK := Color(0.14, 0.11, 0.15)
 
 
+## The free hand, the one that casts, is saved in "hand_arm", and the walker in "walk".
 static func build(hero_class: String, cloth: StandardMaterial3D) -> Node3D:
 	var root := Node3D.new()
 	var body := Node3D.new()
@@ -24,10 +25,9 @@ static func build(hero_class: String, cloth: StandardMaterial3D) -> Node3D:
 	var boots := Shapes.paint(LEATHER)
 	for side: float in [-1.0, 1.0]:
 		MonsterLooks._limb(body, walk, Vector3(0.16 * side, 0.5, 0), 0.4, 0.11, cloth, 0.0 if side > 0 else PI, boots, 1.3)
-	if hero_class == "warrior":
-		_warrior(body, cloth, walk)
-	else:
-		_mage(body, cloth, walk)
+	var arm := _warrior(body, cloth, walk) if hero_class == "warrior" else _mage(body, cloth, walk)
+	root.set_meta("hand_arm", arm)
+	root.set_meta("walk", walk)
 	return root
 
 
@@ -39,7 +39,7 @@ static func _face(body: Node3D) -> void:
 
 
 ## A robe, a white beard and a pointed hat with a bent tip.
-static func _mage(body: Node3D, cloth: Material, walk: Node) -> void:
+static func _mage(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	var gold := Shapes.paint(GOLD)
 	Shapes.part(body, "cone", Vector3(0, 0.82, 0), Vector3(0.44, 0.62, 0.38), cloth)
 	Shapes.part(body, "ball", Vector3(0, 1.02, 0), Vector3(0.33, 0.28, 0.27), cloth)
@@ -52,11 +52,11 @@ static func _mage(body: Node3D, cloth: Material, walk: Node) -> void:
 	Shapes.part(body, "stick", Vector3(0, 1.63, 0.03), Vector3(0.275, 0.045, 0.27), gold, Vector3(-8, 0, 0))
 	Shapes.part(body, "cone", Vector3(0, 1.87, 0.06), Vector3(0.265, 0.28, 0.26), cloth, Vector3(8, 0, 0))
 	Shapes.part(body, "cone", Vector3(0.06, 2.1, 0.17), Vector3(0.11, 0.17, 0.11), cloth, Vector3(48, 0, -18))
-	MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.11, cloth, 0.0, Shapes.paint(SKIN), 0.95)
+	return MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.11, cloth, 0.0, Shapes.paint(SKIN), 1.05)
 
 
 ## Iron plates, a helmet with a plume and a round shield.
-static func _warrior(body: Node3D, cloth: Material, walk: Node) -> void:
+static func _warrior(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	var iron := Shapes.paint(IRON)
 	Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.39, 0.37, 0.3), iron)
 	Shapes.part(body, "cone", Vector3(0, 0.66, 0), Vector3(0.38, 0.3, 0.32), cloth)
@@ -72,6 +72,7 @@ static func _warrior(body: Node3D, cloth: Material, walk: Node) -> void:
 	var arm := MonsterLooks._limb(body, walk, Vector3(-0.4, 1.12, 0), 0.44, 0.11, iron, 0.0, null, 1.1, 0.4)
 	Shapes.part(arm, "stick", Vector3(-0.14, -0.38, -0.1), Vector3(0.33, 0.04, 0.33), cloth, Vector3(0, 0, 90))
 	Shapes.part(arm, "ball", Vector3(-0.19, -0.38, -0.1), Vector3(0.07, 0.11, 0.11), Shapes.paint(GOLD))
+	return arm
 
 
 ## The arm that holds the weapon. It turns together with the weapon.
@@ -81,6 +82,17 @@ static func weapon_arm(pivot: Node3D, hero_class: String, cloth: Material) -> No
 	var warrior := hero_class == "warrior"
 	Shapes.part(arm, "ball", Vector3(0.1, 0.05, -0.32), Vector3(0.11, 0.11, 0.27), Shapes.paint(IRON) if warrior else cloth)
 	Shapes.part(arm, "ball", Vector3(0, 0, -0.56), Vector3.ONE * 0.115, Shapes.paint(IRON.darkened(0.2)) if warrior else Shapes.paint(SKIN))
+	return arm
+
+
+## The arm that holds the staff upright next to the body.
+static func staff_arm(rig: Node3D, hero_class: String, cloth: Material) -> Node3D:
+	var arm := Node3D.new()
+	rig.add_child(arm)
+	var warrior := hero_class == "warrior"
+	var sleeve := Shapes.part(arm, "ball", Vector3(0.41, 1.05, -0.14), Vector3(0.11, 0.11, 0.24), Shapes.paint(IRON) if warrior else cloth)
+	sleeve.rotation = Vector3(-0.35, -0.55, 0)
+	Shapes.part(arm, "ball", Vector3(0.52, 0.97, -0.32), Vector3(0.12, 0.13, 0.12), Shapes.paint(IRON.darkened(0.2)) if warrior else Shapes.paint(SKIN))
 	return arm
 
 

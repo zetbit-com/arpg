@@ -26,7 +26,10 @@ var _aim := Vector3.FORWARD
 var _aim_spot := Vector3.ZERO  # the place on the ground under the mouse
 var _model: Node3D
 var _looks: Node3D            # the body, see hero_looks.gd
-var _arm: Node3D
+var _arms: Array[Node3D] = []   # they hold the sword and the staff
+var _staff_rig: Node3D
+var _hand_tween: Tween
+var _hand_glow: MeshInstance3D
 var _class := ""
 var _sword_pivot: Node3D
 var _sword_look: Node3D
@@ -161,8 +164,7 @@ func apply_state(state: Array) -> void:
 	_net = state
 	health = state[2]
 	_wear_class(state[7])
-	_staff_look.visible = state[4] == "staff"
-	_sword_look.visible = state[4] != "staff"
+	_hold(state[4])
 	if old_level != state[5]:
 		$Name.text = "%s, level %d" % [state[6], state[5]]
 	if was_dead != is_dead():
@@ -221,10 +223,9 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 		"sword": _start_attack()
 		"bolt":
 			Sound.play("bolt")
-			_wave_weapon()
+			_raise_hand("bolt", stats.color, stats.time)
 			_throw_fireballs(stats)
 		_:
-			_wave_weapon()
 			_release(action, stats)
 
 
@@ -360,7 +361,6 @@ func _cast(spell: String) -> void:
 	var stats := Gems.spell_stats(spell)
 	stats.spot = _reachable(_aim_spot)
 	_attack_left = stats.time
-	_wave_weapon()
 	_release(spell, stats)
 	if stats.echo > 0.0:
 		var repeat := stats.duplicate(true)
@@ -375,7 +375,7 @@ func _cast(spell: String) -> void:
 func _release(spell: String, stats: Dictionary) -> void:
 	if player == 0:
 		Net.hero_does(spell, stats, _aim)
-	_staff_flash(Gems.SKILLS[spell].color)
+	_raise_hand(spell, Gems.SKILLS[spell].color, stats.time)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
 	match spell:
 		"fireball":
@@ -400,14 +400,41 @@ func _release(spell: String, stats: Dictionary) -> void:
 			bolt.stats = stats
 			bolt.mine = player == 0
 			bolt.way = _aim
-			bolt.position = chest
+			bolt.position = _hand_spot()
 			get_parent().add_child(bolt)
 
 
-func _staff_flash(color: Color) -> void:
-	var tip: Vector3 = _sword_pivot.global_transform * Vector3(0, 0, -1.93)
-	Effects.burst(get_parent(), tip, color.lightened(0.5), Color(color, 0.0), 8, 2.6, 0.13, 0.35, 0.0)
-	Effects.flash(get_parent(), tip, color, 4.0, 2.5)
+## Stretches the free hand out, or up to the sky for a comet, with magic glowing in it.
+func _raise_hand(spell: String, color: Color, time: float) -> void:
+	var arm: Node3D = _looks.get_meta("hand_arm")
+	var walk: Node = _looks.get_meta("walk")
+	walk.busy = arm
+	var goal := Vector3(1.4, -0.45, 0)
+	if spell == "comet":
+		goal = Vector3(2.5, -0.2, 0)
+	elif spell == "frost":
+		goal = Vector3(1.75, 0.35, 0)
+	_hand_glow.material_override = Shapes.paint(Color(color.lightened(0.35) * 1.5, 1.0), true)
+	_hand_glow.visible = true
+	_hand_glow.scale = Vector3.ONE * 0.15
+	if _hand_tween:
+		_hand_tween.kill()
+	_hand_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_hand_tween.tween_property(arm, "rotation", goal, 0.05)
+	_hand_tween.parallel().tween_property(_hand_glow, "scale", Vector3.ONE * 0.06, maxf(time, 0.3))
+	_hand_tween.tween_callback(_hand_glow.hide)
+	_hand_tween.tween_property(arm, "rotation", Vector3.ZERO, 0.18)
+	_hand_tween.tween_callback(func() -> void: walk.busy = null)
+	Effects.burst(get_parent(), _hand_spot(), color.lightened(0.5), Color(color, 0.0), 8, 2.6, 0.12, 0.35, 0.0)
+	Effects.flash(get_parent(), _hand_spot(), color, 4.0, 2.5)
+
+
+## Where the stretched hand is. Close to a wall spells start from the body, so they do not start behind it.
+func _hand_spot() -> Vector3:
+	var chest := global_position + Vector3.UP * CHEST_HEIGHT
+	var hand := global_position + _aim * 0.6 + _aim.cross(Vector3.UP) * -0.08 + Vector3.UP * 1.05
+	var query := PhysicsRayQueryParameters3D.create(chest, hand + _aim * 0.15, 1)
+	return hand if get_world_3d().direct_space_state.intersect_ray(query).is_empty() else chest
 
 
 ## Footprints in snow and sand.
@@ -453,20 +480,10 @@ func _before_wall(from: Vector3, step: Vector3) -> Vector3:
 func _shoot_bolt() -> void:
 	_attack_left = basic_time()
 	Sound.play("bolt")
-	_wave_weapon()
 	var stats := Gems.bolt_stats(basic_damage(), basic_time())
 	Net.hero_does("bolt", stats, _aim)
+	_raise_hand("bolt", stats.color, stats.time)
 	_throw_fireballs(stats)
-
-
-## A short push forward with the staff.
-func _wave_weapon() -> void:
-	if _swing_tween:
-		_swing_tween.kill()
-	_sword_pivot.rotation.y = 0.0
-	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	_swing_tween.tween_interval(0.12)
-	_swing_tween.tween_property(_sword_pivot, "rotation:y", -0.7, 0.18)
 
 
 func _throw_fireballs(stats: Dictionary) -> void:
@@ -476,7 +493,7 @@ func _throw_fireballs(stats: Dictionary) -> void:
 		ball.stats = stats
 		ball.mine = player == 0
 		ball.way = _aim.rotated(Vector3.UP, deg_to_rad(turn))
-		ball.position = global_position + Vector3.UP * CHEST_HEIGHT
+		ball.position = _hand_spot()
 		get_parent().add_child(ball)
 
 
@@ -667,8 +684,13 @@ func _build_body() -> void:
 	_sword_look = Node3D.new()
 	_sword_pivot.add_child(_sword_look)
 	HeroLooks.sword(_sword_look)
+	# The staff stands upright next to him, spells come from the other hand.
+	_staff_rig = Node3D.new()
+	_model.add_child(_staff_rig)
 	_staff_look = Node3D.new()
-	_sword_pivot.add_child(_staff_look)
+	_staff_look.position = Vector3(0.52, 0.02, -0.32)
+	_staff_look.rotation = Vector3(PI / 2.0 - 0.05, 0, -0.05)
+	_staff_rig.add_child(_staff_look)
 	HeroLooks.staff(_staff_look)
 	_wear_class(Save.info()["class"])
 	_show_weapon()
@@ -690,8 +712,12 @@ func _build_body() -> void:
 
 
 func _show_weapon() -> void:
-	_staff_look.visible = Gear.weapon_type() == "staff"
-	_sword_look.visible = not _staff_look.visible
+	_hold(Gear.weapon_type())
+
+
+func _hold(weapon: String) -> void:
+	_staff_rig.visible = weapon == "staff"
+	_sword_pivot.visible = weapon != "staff"
 
 
 ## The body of a class. A copy of another player learns his class from the news.
@@ -699,12 +725,18 @@ func _wear_class(hero_class: String) -> void:
 	if hero_class == _class:
 		return
 	_class = hero_class
-	for old: Node3D in [_looks, _arm]:
-		if old:
-			old.queue_free()
+	if _hand_tween:
+		_hand_tween.kill()
+	if _looks:
+		_looks.queue_free()
+	for old in _arms:
+		old.queue_free()
 	_looks = HeroLooks.build(hero_class, _body_material)
 	_model.add_child(_looks)
-	_arm = HeroLooks.weapon_arm(_sword_pivot, hero_class, _body_material)
+	_arms = [HeroLooks.weapon_arm(_sword_pivot, hero_class, _body_material), HeroLooks.staff_arm(_staff_rig, hero_class, _body_material)]
+	_hand_glow = Shapes.part(_looks.get_meta("hand_arm"), "ball", Vector3(0, -0.6, 0), Vector3.ONE * 0.13, null)
+	_hand_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hand_glow.visible = false
 
 
 ## A flat crescent that matches the real reach and width of the swing.

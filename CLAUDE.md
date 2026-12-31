@@ -95,6 +95,7 @@ better graphics and sound.
 - `grass.gd`: tufts with one time stamp each for burning or frost. `Effects.scorch` and `Effects.frost` are what fire and cold do to the ground on each map. Only looks, no damage. Grass lies flat in danger circles so they stay visible.
 - `map.gd` draws a small guide picture (trail, walls, land) that the ground and water shaders use. `ambience.gd`: petals, snow, dust and dark screen corners. Glow only on colors brighter than 1.
 - Forward+ can be tested in the cloud session with the lavapipe driver (mesa-vulkan-drivers, unpacked without root, `VK_ICD_FILENAMES`); it looks darker than opengl3.
+- With a staff: it stands upright in the right hand, and spells start from the stretched left hand (`_raise_hand`, `_hand_spot` in `hero.gd`; owner asked for this).
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

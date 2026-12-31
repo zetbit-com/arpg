@@ -3,6 +3,7 @@ extends Node3D
 
 var body: Node3D
 var limbs: Array = []       # [pivot, phase, how far it swings]
+var busy: Node3D            # this limb does something else now, for example it casts
 var floats := false         # hovers instead of walking
 var _last := Vector3.INF
 var _step := randf() * TAU
@@ -21,6 +22,8 @@ func _physics_process(delta: float) -> void:
 	_power = clampf(_power + moved * 3.0 - delta * 4.0, 0.0, 1.0)
 	_step += moved * 4.0 / global_basis.get_scale().y
 	for limb: Array in limbs:
+		if limb[0] == busy:
+			continue
 		limb[0].rotation.x = sin(_step + limb[1]) * 0.75 * limb[2] * _power
 	body.position.y = absf(sin(_step)) * 0.09 * _power
 	body.rotation.z = sin(_step) * 0.06 * _power
