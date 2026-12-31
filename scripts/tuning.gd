@@ -229,6 +229,14 @@ var health_per_extra_player := 0.6   # monsters have 60% more health for every e
 var easy_health := 0.8
 var easy_damage := 0.75
 
+# --- The red portal ---
+# After the boss you can choose +1 to +5: monsters of the next map are that many levels above the hero.
+# Their loot has that level too, so better tiers come earlier.
+var challenge_most := 5
+var challenge_xp := 0.15             # +15% experience for each step
+var challenge_tier_one := 3.0        # item level above 60: +3% chance of tier 1 for each level
+var portal_side := 4.5               # how far the two portals are from the middle
+
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
@@ -369,6 +377,12 @@ var pack_biggest := [2, 4, 5, 6, 6, 7, 8]
 
 
 ## Reads a table with values at level 1, 10, 20 ... 60.
+## Like at_level, but it keeps growing the same way above the highest level.
+func monster_at_level(table: Array, level: int) -> float:
+	var last: float = table[table.size() - 1]
+	return at_level(table, level) * pow(last / float(table[table.size() - 2]), maxi(level - max_level, 0) / 10.0)
+
+
 func at_level(table: Array, level: int) -> float:
 	var spot := level / 10.0 if level >= 10 else (level - 1) / 9.0
 	var i := mini(int(spot), table.size() - 2)

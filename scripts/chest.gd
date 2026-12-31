@@ -59,7 +59,7 @@ func open() -> void:
 	tween.chain().tween_property(self, "scale", Vector3.ONE * 0.01, 0.25) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(queue_free)
-	var drops := Gems.chest_drops(Progress.level, golden)
+	var drops := Gems.chest_drops(Progress.level + Net.challenge, golden)
 	if event_name != "":
 		drops.append({"kind": "shards", "id": "", "level": 1, "count": 1})
 	for i in drops.size():

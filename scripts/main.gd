@@ -110,10 +110,12 @@ func get_map() -> Node3D:
 
 
 func open_portal() -> void:
-	var portal := Portal.new()
-	portal.hero = _hero
-	portal.position = _map.end_point()
-	add_child(portal)
+	for challenge: bool in [false, true]:
+		var portal := Portal.new()
+		portal.hero = _hero
+		portal.challenge = challenge
+		portal.position = _map.end_point() + Vector3.RIGHT * Tuning.portal_side * (1.0 if challenge else -1.0)
+		add_child(portal)
 
 
 func _build_light() -> void:

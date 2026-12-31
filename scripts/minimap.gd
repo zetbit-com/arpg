@@ -69,7 +69,7 @@ func _draw() -> void:
 		_dot(event.spot(), shift, event.color.lightened(0.2), 6.5, event.state == "waiting")
 		_dot(event.spot(), shift, Color(0.05, 0.03, 0.06), 3.0, event.state == "waiting")
 	for portal: Node3D in get_tree().get_nodes_in_group("portal"):
-		_dot(portal.global_position, shift, Color(0.35, 0.95, 0.75), 6.0, false)
+		_dot(portal.global_position, shift, portal.color, 6.0, false)
 	for friend in Net.heroes():
 		if friend != hero:
 			_dot(friend.global_position, shift, Color(0.45, 1.0, 0.45), 4.5, false)

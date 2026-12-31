@@ -55,7 +55,7 @@ var _last_print := Vector3.INF
 var _left_foot := false
 var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
-var wants_to_leave := false   # pressed F at the portal
+var wants_to_leave := 0      # pressed F at a portal: 1 = the normal one, 2 = the red one
 var _took_at := -10000        # when F last picked something up
 
 

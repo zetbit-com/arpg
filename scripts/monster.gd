@@ -198,12 +198,12 @@ func wake() -> void:
 	if _awake:
 		return
 	_awake = true
-	_level = Progress.level
-	_max_health = Tuning.at_level(Tuning.monster_health, _level)
+	_level = Progress.level + Net.challenge
+	_max_health = Tuning.monster_at_level(Tuning.monster_health, _level)
 	_max_health *= Tuning.monster_kinds[kind].health * Tuning.monster_ranks[rank].health
 	if abilities.has("Sturdy"):
 		_max_health *= Tuning.sturdy_health
-	if _level < Tuning.max_level:
+	if _level - Net.challenge < Tuning.max_level:
 		_max_health *= Tuning.easy_health
 	_max_health *= 1.0 + Tuning.health_per_extra_player * (Net.player_count() - 1)
 	_max_health *= _health_factor()
@@ -460,8 +460,8 @@ func _strike() -> void:
 
 ## What one hit of a monster of this level does.
 func _hit_damage() -> float:
-	var damage := Tuning.at_level(Tuning.monster_damage, _level)
-	return damage * Tuning.easy_damage if _level < Tuning.max_level else damage
+	var damage := Tuning.monster_at_level(Tuning.monster_damage, _level)
+	return damage * Tuning.easy_damage if _level - Net.challenge < Tuning.max_level else damage
 
 
 func _strike_damage() -> float:
@@ -476,7 +476,7 @@ func _worth() -> float:
 
 ## A player never gets items above his own level from the monsters of a stronger friend.
 func _drop_level() -> int:
-	return mini(_level, Progress.level)
+	return mini(_level, Progress.level + Net.challenge)
 
 
 func _drops() -> Array:
@@ -507,7 +507,7 @@ func _die_here(push: Vector3) -> void:
 	ailments.show_flags(0, 0.0)
 	Sound.play("kill")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
-	Net.local_hero.on_kill(_worth())
+	Net.local_hero.on_kill(_worth() * (1.0 + Tuning.challenge_xp * Net.challenge))
 	var drops := _drops()
 	for i in drops.size():
 		var loot := Loot.new()

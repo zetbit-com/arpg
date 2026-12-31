@@ -20,6 +20,8 @@ var code := ""
 var events := {}              # number -> event of this map
 var map_seed := 0
 var map_level := 1
+var challenge := 0             # how many levels the monsters are above the hero, from the red portal
+var next_challenge := 1        # the number chosen at the red portal
 var world: Node3D
 var local_hero: Node3D
 var others := {}               # player number -> the copy of his hero
@@ -144,7 +146,7 @@ func _process(_delta: float) -> void:
 
 func _on_joined(id: int) -> void:
 	if hosting:
-		_load_map.rpc_id(id, map_seed, map_level)
+		_load_map.rpc_id(id, map_seed, map_level, challenge)
 		Gems.message.emit("A player is joining")
 
 
@@ -160,22 +162,24 @@ func _on_left(id: int) -> void:
 # --- Maps ---
 
 ## A new map for everybody. Only the host decides that.
-func next_map() -> void:
+func next_map(extra := 0) -> void:
 	if is_client():
 		return
 	map_seed = randi()
-	map_level = Progress.level
+	challenge = extra
+	map_level = Progress.level + challenge
 	if online:
-		_load_map.rpc(map_seed, map_level)
+		_load_map.rpc(map_seed, map_level, challenge)
 	_reload()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _load_map(new_seed: int, new_level: int) -> void:
+func _load_map(new_seed: int, new_level: int, new_challenge: int) -> void:
 	online = true   # this can arrive before join() has noticed the connection
 	hosting = false
 	map_seed = new_seed
 	map_level = new_level
+	challenge = new_challenge
 	_reload()
 
 
@@ -194,6 +198,7 @@ func enter_world(new_world: Node3D) -> void:
 	others.clear()
 	_circles.clear()
 	events.clear()
+	next_challenge = 1
 	_next_id = 0
 	seed(map_seed)
 
@@ -218,6 +223,7 @@ func _world_loaded(his_seed: int) -> void:
 	var id := multiplayer.get_remote_sender_id()
 	_ready_players[id] = true
 	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null, _all_event_news())
+	_challenge_news.rpc_id(id, map_seed, next_challenge)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -238,6 +244,27 @@ func _snapshot(alive: Array, portal_open: bool, event_states: Dictionary) -> voi
 			monsters[id].queue_free()
 	if portal_open:
 		world.open_portal()
+
+
+## Somebody clicked a number at the red portal. The host tells everybody.
+func choose_challenge(number: int) -> void:
+	if is_client():
+		_choose_challenge.rpc_id(1, map_seed, number)
+	elif not heroes().any(func(one: Node3D) -> bool: return one.wants_to_leave == 2):   # not after someone agreed
+		next_challenge = clampi(number, 1, Tuning.challenge_most)
+		_tell(&"_challenge_news", [map_seed, next_challenge])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _choose_challenge(his_seed: int, number: int) -> void:
+	if hosting and his_seed == map_seed:
+		choose_challenge(number)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _challenge_news(his_seed: int, number: int) -> void:
+	if his_seed == map_seed:
+		next_challenge = number
 
 
 ## Sends something to every player who has loaded the map.

@@ -12,7 +12,7 @@ var _started := false
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_small = _text(map_name, 18, Color(0.96, 0.88, 0.68))
+	_small = _text(map_name + ("   +%d" % Net.challenge if Net.challenge > 0 else ""), 18, Color(0.96, 0.88, 0.68))
 	_small.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_small.offset_left = -300
 	_small.offset_right = -24
@@ -52,7 +52,8 @@ func _show_big() -> void:
 	title.size = Vector2(1200, 90)
 	title.pivot_offset = title.size / 2.0
 	_big.add_child(title)
-	var level := _text("Monster level %d" % Net.map_level, 22, Color(0.85, 0.85, 0.9))
+	var level := _text("Monster level %d" % Net.map_level + ("   (+%d)" % Net.challenge if Net.challenge > 0 else ""), 22,
+			Color(1.0, 0.6, 0.4) if Net.challenge > 0 else Color(0.85, 0.85, 0.9))
 	level.position = Vector2(-600, 62)
 	level.size = Vector2(1200, 30)
 	_big.add_child(level)

@@ -29,6 +29,7 @@ First playable version only:
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
 - [x] Events: the Rift, the Blood Circle, the Last Journey
+- [x] A red portal to harder maps, +1 to +5
 - [x] Skill tree with the Mage zone and the shared middle
 - [x] Levels 1-60, one skill point each, monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
@@ -103,6 +104,7 @@ better graphics and sound.
 - Friends clone or download the repo once and start `Start Game.bat`. `launcher.ps1` gets the newest release into `game/` (not in git), checks its SHA-256, and keeps the old version if anything fails. `play.bat` is only for the owner (needs Godot).
 - Shaders: random numbers only from the whole-number `dice()`. The usual `fract(sin(...))` broke the ground pattern into squares on the graphics card of the owner, and the test driver did not show it.
 - Portal: nobody leaves by accident. F close to it (after loot and chests) means ready; everybody has to press F and stay close (`wants_to_leave`, sent with `net_state`). Walking away cancels.
+- Two portals after the boss (owner asked for this): the normal one, and a red one with the numbers 1 to 5 (`challenge_*` in `tuning.gd`). The number is `Net.challenge` in the next map: monsters are that many levels above the hero, loot and chests too (so better tiers earlier; above level 60 a higher chance of tier 1), +15% experience for each step. It counts for one map and does not add up. `wants_to_leave` is 1 at the normal and 2 at the red portal.
 - Bag: slots 0-39 are for gear, 40-59 for gems (own blue rows). "Recycle ..." marks gear by quality or one by one, a second button confirms; gems and worn items are never part of it (owner asked for this).
 - Item details float next to the bag (`_show_hover`, `_show_pin` in `windows.gd`), they are not part of the bag window: hover shows them, left click keeps them open with buttons, Craft shows the crafting menu inside (owner asked for this).
 - The built game also updates itself (`updater.gd`, started by the menu): asks GitHub at the start, downloads, checks the SHA-256, and a PowerShell script swaps the files after the game has closed. "dev" never updates. An update that failed once is not tried again by itself.
