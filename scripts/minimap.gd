@@ -65,6 +65,9 @@ func _draw() -> void:
 			continue
 		var big: float = 6.0 if enemy.is_in_group("boss") else (4.0 if enemy.rank == "rare" else 2.5)
 		_dot(enemy.global_position, shift, Color(1.0, 0.3, 0.25), big, false)
+	for event: Node3D in get_tree().get_nodes_in_group("events"):
+		_dot(event.spot(), shift, event.color.lightened(0.2), 6.5, event.state == "waiting")
+		_dot(event.spot(), shift, Color(0.05, 0.03, 0.06), 3.0, event.state == "waiting")
 	for portal: Node3D in get_tree().get_nodes_in_group("portal"):
 		_dot(portal.global_position, shift, Color(0.35, 0.95, 0.75), 6.0, false)
 	for friend in Net.heroes():

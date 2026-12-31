@@ -28,6 +28,7 @@ First playable version only:
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
+- [x] Events: the Rift, the Blood Circle, the Last Journey
 - [x] Skill tree with the Mage zone and the shared middle
 - [x] Levels 1-60, one skill point each, monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
@@ -110,6 +111,12 @@ better graphics and sound.
   Round tree: a middle for everybody and six class zones: Mage (staff), Summoner (sceptre), Assassin (dagger), Warrior (sword), Hunter (crossbow), Ranger (bow). Only the Mage zone works, the others are locked copies until their class exists: add a zone to `ZONES` with the id of the class.
   Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
   Until the sword has a zone, `sword_bonus_per_level` keeps it from falling behind.
+- Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), 1 or 2 different ones in each map, planned in `map.gd`:
+  The Rift (owner: like Abyss): a crack opens when a hero comes close, monsters climb out; it can be walked over.
+  Blood Circle (like Ritual): F at the altar, a ring closes, three waves; nobody inside can leave.
+  Last Journey (like Afterlife in Torchlight Infinite): F at the bearer of a coffin, he walks towards the boss for 30 seconds, only while a hero is in his light.
+  Each ends with a chest (golden, one more shard). Normal items for now; the owner plans that every event later gives something special for progression.
+  Their monsters have `event` = number of the event, give less experience and loot. The host runs events, the others follow `news()`.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

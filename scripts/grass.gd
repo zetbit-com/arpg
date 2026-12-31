@@ -222,6 +222,16 @@ func burn(spot: Vector3, radius: float, spreads := 2) -> void:
 					burn(spot + way * radius * 0.95, radius * 0.6, spreads - 1))
 
 
+## Black and short at once, without a fire.
+func wither(spot: Vector3, radius: float) -> void:
+	for found: Array in _near(spot, radius):
+		var tuft: Array = found[0]
+		var key := [tuft[0], tuft[1]]
+		if not _burnt.has(key):
+			_burnt[key] = true
+			tuft[0].set_instance_custom_data(tuft[1], Color(maxf(_clock - 2.0 + randf(), 0.01), 0, 0, 0))
+
+
 ## Covers the grass with frost for some seconds.
 func freeze(spot: Vector3, radius: float) -> void:
 	for found: Array in _near(spot, radius):

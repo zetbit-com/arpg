@@ -337,6 +337,23 @@ var camera_fight_range := 13.0       # monsters this close count more than where
 var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
 # --- Map ---
+# --- Events in the maps (map_event.gd) ---
+var events := [1, 2]                 # how many different ones in a map
+var event_monsters := [11.0, 15.0, 19.0, 23.0, 27.0, 31.0, 36.0]   # in one event, at level 1, 10 ... 60. More with friends
+var event_elite_level := 10          # from this level the last monsters have an elite with them
+var event_worth := 0.4               # experience compared to a normal monster
+var event_luck := 0.5                # loot of the monsters, the chest is the reward
+var event_range := 4.0               # how close F works
+var rift_length := 22.0
+var rift_time := 9.0                 # seconds until it is fully open
+var rift_wake := 6.0                 # opens when a hero is this close
+var circle_radius := 8.5
+var circle_wave_time := 9.0          # the next wave comes after this time, or when the last one is dead
+var journey_time := 30.0
+var journey_speed := 2.5
+var journey_light := 7.0             # he walks while a hero is this close
+var journey_wave_time := 3.4
+
 var chests := [2, 3]                 # how many in a map
 var chest_golden_chance := 0.12      # a golden chest has a rare item
 var chest_gear_chance := 0.5

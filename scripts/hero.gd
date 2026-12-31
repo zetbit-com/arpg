@@ -345,6 +345,9 @@ func _pick_up() -> void:
 		if chest.global_position.distance_to(global_position) <= Tuning.chest_range:
 			chest.open()
 			took = true
+	for event: Node3D in get_tree().get_nodes_in_group("events"):
+		if event.spot().distance_to(global_position) <= Tuning.event_range and event.use():
+			took = true
 	if took:
 		_took_at = Time.get_ticks_msec()
 	elif Time.get_ticks_msec() - _took_at > Tuning.portal_pause * 1000:

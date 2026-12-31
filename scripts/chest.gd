@@ -7,6 +7,7 @@ const Loot := preload("res://scripts/loot.gd")
 
 var hero: Node3D
 var golden := false
+var event_name := ""      # the reward of an event has one more shard
 var _lid: MeshInstance3D
 var _opened := false
 
@@ -29,6 +30,8 @@ func _ready() -> void:
 	add_child(light)
 	var label := Label3D.new()
 	label.text = "[F]  Golden Chest" if golden else "[F]  Chest"
+	if event_name != "":
+		label.text = "[F]  Chest of the " + event_name.trim_prefix("The ")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 48
@@ -57,6 +60,8 @@ func open() -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	tween.chain().tween_callback(queue_free)
 	var drops := Gems.chest_drops(Progress.level, golden)
+	if event_name != "":
+		drops.append({"kind": "shards", "id": "", "level": 1, "count": 1})
 	for i in drops.size():
 		var loot := Loot.new()
 		loot.item = drops[i]

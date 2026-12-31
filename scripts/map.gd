@@ -112,6 +112,7 @@ var path := PackedVector3Array()      # middle of the path, one point every 2 me
 var packs: Array[PackedVector3Array] = []   # where each group of monsters stands
 var branches: Array = []              # other ways that leave the path and join it again
 var chests: Array[Vector3] = []
+var events: Array = []                # [kind, place on the path]
 var shape := ""
 static var forced_shape := ""         # only for testing
 var _ways := AStarGrid2D.new()
@@ -124,6 +125,7 @@ var _rocks := {}
 
 func _ready() -> void:
 	_plan_path()
+	_plan_events()
 	_carve()
 	_place_rocks()
 	_place_packs()
@@ -261,6 +263,32 @@ func _even_steps(points: PackedVector3Array, turned: Basis, start: Vector3) -> P
 	return even
 
 
+## One or two different events. The Last Journey needs a long way, so it always comes first.
+func _plan_events() -> void:
+	var kinds := ["rift", "circle", "journey"]
+	kinds.shuffle()
+	kinds = kinds.slice(0, randi_range(Tuning.events[0], Tuning.events[1]))
+	if kinds.has("journey"):
+		kinds.erase("journey")
+		kinds.push_front("journey")
+	var last := path.size() - 1 - int(26.0 / CELL)      # the end belongs to the boss
+	var at := int(randf_range(24.0, 40.0) / CELL)
+	for kind: String in kinds:
+		var long: float = {"rift": Tuning.rift_length, "circle": Tuning.circle_radius, "journey": Tuning.journey_time * Tuning.journey_speed}[kind]
+		if kind == "circle":
+			at += int(Tuning.circle_radius / CELL)
+		if at + int(long / CELL) > last:
+			break
+		events.append([kind, at])
+		at += int((long + randf_range(20.0, 40.0)) / CELL)
+
+
+## Is this place needed by an event?
+func _in_event(spot: Vector3) -> bool:
+	return events.any(func(event: Array) -> bool:
+		return event[0] == "circle" and path[event[1]].distance_to(spot) < Tuning.circle_radius + 1.0)
+
+
 func _carve() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = randi()
@@ -270,6 +298,9 @@ func _carve() -> void:
 			var width: float = Tuning.map_width / 2.0 * (1.0 + noise.get_noise_1d(i * 5.0) * 0.7)
 			_carve_circle(line[i], maxf(width, 4.5))
 	_carve_circle(path[0], 9.0)
+	for event: Array in events:
+		if event[0] == "circle":   # room for the whole ring
+			_carve_circle(path[event[1]], Tuning.circle_radius + 1.5)
 	_carve_circle(end_point(), 13.0)   # room for the boss
 
 
@@ -302,7 +333,7 @@ func _place_rocks() -> void:
 				continue
 			var cell := _cell_of(line[i] + _side_of(line, i) * randf_range(4.0, 6.0))
 			var spot := _spot_of(cell)
-			if _floor.has(cell) and _distance_to_path(spot) > 3.0 and spot.distance_to(end_point()) > 14.0:
+			if _floor.has(cell) and _distance_to_path(spot) > 3.0 and spot.distance_to(end_point()) > 14.0 and not _in_event(spot):
 				_rocks[cell] = true
 
 
@@ -312,7 +343,7 @@ func _place_packs() -> void:
 	for line: PackedVector3Array in [path] + branches:
 		var i := int(Tuning.first_pack_distance / CELL) if line == path else 6
 		while i < line.size() - 4:
-			if line[i].distance_to(end_point()) > 22.0:   # the last part belongs to the boss
+			if line[i].distance_to(end_point()) > 22.0 and not _in_event(line[i]):   # the last part belongs to the boss
 				_add_pack(line[i], randi_range(smallest, biggest))
 			i += int(Tuning.at_level(Tuning.pack_spacing, Net.map_level) * randf_range(0.75, 1.25) / CELL)
 
@@ -325,7 +356,7 @@ func _place_chests() -> void:
 		var line: PackedVector3Array = ([path] + branches).pick_random()
 		var i := randi_range(10, line.size() - 6)
 		var spot := _spot_of(_cell_of(line[i] + _side_of(line, i) * randf_range(3.0, 6.0)))
-		if not is_free(spot) or spot.distance_to(end_point()) < 16.0 or spot.length() < 20.0:
+		if not is_free(spot) or spot.distance_to(end_point()) < 16.0 or spot.length() < 20.0 or _in_event(spot):
 			continue
 		if chests.any(func(other: Vector3) -> bool: return other.distance_to(spot) < 25.0):
 			continue

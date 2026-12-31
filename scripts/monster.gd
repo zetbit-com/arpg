@@ -16,6 +16,7 @@ var map: Node3D
 var pack: Array[Node3D] = []       # the group it stands with, they wake up together
 const ABILITIES := ["Swift", "Sturdy", "Savage", "Volatile", "Splitting", "Regenerating"]
 
+var event := -1                    # the number of the event it belongs to, -1 = none
 var rank := "normal"               # normal, magic or rare, see monster_ranks in tuning.gd
 var abilities: Array = []
 var kind := "brute"                # see monster_kinds in tuning.gd
@@ -96,7 +97,11 @@ func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0
 	_side = 1.0 if randf() < 0.5 else -1.0
+	if event >= 0 and Net.events.has(event) and is_instance_valid(Net.events[event]):
+		body_color = body_color.lerp(Net.events[event].color, 0.6)
 	_build_body()
+	if event >= 0:
+		_climb_out()
 	ailments.monster = self
 	add_child(ailments)
 	_add_rank_look()
@@ -466,7 +471,7 @@ func _strike_damage() -> float:
 
 ## How many kills it counts for.
 func _worth() -> float:
-	return Tuning.monster_ranks[rank].worth
+	return Tuning.monster_ranks[rank].worth * (Tuning.event_worth if event >= 0 else 1.0)
 
 
 ## A player never gets items above his own level from the monsters of a stronger friend.
@@ -475,7 +480,7 @@ func _drop_level() -> int:
 
 
 func _drops() -> Array:
-	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0)
+	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0) * (Tuning.event_luck if event >= 0 else 1.0)
 	return [Gems.roll_drop(_drop_level(), luck), Gear.roll_drop(_drop_level(), luck), Gems.roll_shards(luck)].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
 
@@ -553,6 +558,16 @@ func _path_clear(step: Vector3, offset := Vector3.ZERO) -> bool:
 	var from := global_position + Vector3.UP * 0.9 + offset
 	var query := PhysicsRayQueryParameters3D.create(from, from + step, 1)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Monsters of an event come out of the ground.
+func _climb_out() -> void:
+	_rest_left = 0.7
+	_model.position.y = -1.9 * size
+	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_property(_model, "position:y", 0.0, 0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Effects.burst.call_deferred(get_parent(), position + Vector3.UP * 0.2, body_color.lightened(0.35), Color(body_color, 0.0), 12, 5.0, 0.2, 0.55)
+	Effects.dust.call_deferred(get_parent(), position, 5, 2.4)
 
 
 func _build_body() -> void:

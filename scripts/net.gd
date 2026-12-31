@@ -17,6 +17,7 @@ const Orb := preload("res://scripts/enemy_orb.gd")
 var online := false
 var hosting := false
 var code := ""
+var events := {}              # number -> event of this map
 var map_seed := 0
 var map_level := 1
 var world: Node3D
@@ -192,6 +193,7 @@ func enter_world(new_world: Node3D) -> void:
 	monsters.clear()
 	others.clear()
 	_circles.clear()
+	events.clear()
 	_next_id = 0
 	seed(map_seed)
 
@@ -212,19 +214,22 @@ func _world_loaded(his_seed: int) -> void:
 	for id: int in monsters:
 		var monster: Node3D = monsters[id]
 		if is_instance_valid(monster) and monster.is_in_group("enemies"):
-			alive.append([id, monster.kind, monster.rank, monster.abilities, monster.global_position, monster.size, monster.net_news()])
+			alive.append([id, monster.kind, monster.rank, monster.abilities, monster.global_position, monster.size, monster.net_news(), monster.event])
 	var id := multiplayer.get_remote_sender_id()
 	_ready_players[id] = true
-	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null)
+	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null, _all_event_news())
 
 
 @rpc("authority", "call_remote", "reliable")
-func _snapshot(alive: Array, portal_open: bool) -> void:
+func _snapshot(alive: Array, portal_open: bool, event_states: Dictionary) -> void:
+	for id: int in event_states:
+		if events.has(id) and is_instance_valid(events[id]):
+			events[id].apply_news(event_states[id], true)
 	var known := {}
 	for entry: Array in alive:
 		known[entry[0]] = true
 		if not monsters.has(entry[0]):
-			_spawn(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5])
+			_spawn(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5], entry[7])
 		monsters[entry[0]].apply_news(entry[4], entry[6])
 	for id: int in monsters.keys():
 		if not known.has(id):
@@ -329,21 +334,24 @@ func register(monster: Node3D) -> void:
 
 
 ## A new monster during the game: helpers of a boss, or the halves of a splitting one.
-func spawn_monster(kind: String, spot: Vector3, size := 0.0) -> void:
-	var monster := _make_monster(-1, kind, "normal", [], spot, size)
-	_tell(&"_spawn", [monster.net_id, kind, "normal", [], spot, size])
+func spawn_monster(kind: String, spot: Vector3, size := 0.0, rank := "normal", abilities := [], event := -1) -> void:
+	if world == null:
+		return
+	var monster := _make_monster(-1, kind, rank, abilities, spot, size, event)
+	_tell(&"_spawn", [monster.net_id, kind, rank, abilities, spot, size, event])
 	monster.wake()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _spawn(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float) -> void:
+func _spawn(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float, event: int) -> void:
 	if world:
-		_make_monster(id, kind, rank, abilities, spot, size)
+		_make_monster(id, kind, rank, abilities, spot, size, event)
 
 
-func _make_monster(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float) -> Node3D:
+func _make_monster(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float, event := -1) -> Node3D:
 	var monster: Node3D = load("res://scripts/monster.gd").new()
 	monster.net_id = id
+	monster.event = event
 	monster.set_kind(kind)
 	monster.set_rank(rank, abilities)
 	if size > 0.0:
@@ -403,6 +411,39 @@ func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, po
 func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float, boost: float) -> void:
 	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
 		monsters[id].take_hit(damage, push, true, element, power, boost)
+
+
+# --- Events: the Rift, the Blood Circle, the Last Journey ---
+
+func event_news(event: Node3D) -> void:
+	_tell(&"_event_news", [map_seed, event.id, event.news()])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _event_news(his_seed: int, id: int, news: Array) -> void:
+	if his_seed == map_seed and events.has(id) and is_instance_valid(events[id]):
+		events[id].apply_news(news)
+
+
+func _all_event_news() -> Dictionary:
+	var all := {}
+	for id: int in events:
+		all[id] = events[id].news() if is_instance_valid(events[id]) else ["done"]
+	return all
+
+
+## Somebody pressed F at an event. Only the host starts it.
+func use_event(id: int) -> void:
+	if is_client():
+		_use_event.rpc_id(1, map_seed, id)
+	elif events.has(id) and is_instance_valid(events[id]):
+		events[id].start()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _use_event(his_seed: int, id: int) -> void:
+	if hosting and his_seed == map_seed:
+		use_event(id)
 
 
 # --- Danger circles and orbs: every player checks only his own hero ---

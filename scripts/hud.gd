@@ -16,6 +16,7 @@ var _mana_bar: ProgressBar
 var _xp_bar: ProgressBar
 var _points: Label
 var _hint: Label
+var _event_text: Label     # what a running event asks for
 var _hero_health: ProgressBar   # the small bars above the hero
 var _hero_mana: ProgressBar
 var _boss_bar: ProgressBar
@@ -77,6 +78,11 @@ func _ready() -> void:
 	_points.offset_bottom = -152
 	_points.add_theme_color_override("font_color", Color(0.65, 1.0, 0.65))
 	add_child(_points)
+	_event_text = _label("", 26)
+	_event_text.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_event_text.offset_top = 134
+	_event_text.offset_bottom = 170
+	add_child(_event_text)
 	_message = _label("", 24)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_message.offset_top = 46
@@ -108,6 +114,12 @@ func _process(_delta: float) -> void:
 	_fill_potion(_mana_potion, hero.mana_potions)
 	_death_screen.visible = hero.is_dead()
 	_hint.visible = Net.menu_open == ""
+	_event_text.visible = false
+	for event: Node3D in get_tree().get_nodes_in_group("events"):
+		if event.state == "running" and Net.menu_open == "":
+			_event_text.visible = true
+			_event_text.text = event.status()
+			_event_text.add_theme_color_override("font_color", event.color.lightened(0.62))
 	var left := Passives.points_left()
 	_points.visible = left > 0 and Net.menu_open == ""
 	_points.text = "%d skill point%s   [P]" % [left, "" if left == 1 else "s"]

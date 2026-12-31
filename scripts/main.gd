@@ -11,6 +11,9 @@ const Monster := preload("res://scripts/monster.gd")
 const Hud := preload("res://scripts/hud.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
+const EVENTS := {"rift": preload("res://scripts/event_rift.gd"), "circle": preload("res://scripts/event_circle.gd"),
+		"journey": preload("res://scripts/event_journey.gd")}
+
 var _hero: Node3D
 var _map: Node3D
 
@@ -47,6 +50,14 @@ func _ready() -> void:
 		chest.golden = randf() < Tuning.chest_golden_chance
 		chest.position = spot
 		add_child(chest)
+
+	for i in _map.events.size():
+		var event: Node3D = EVENTS[_map.events[i][0]].new()
+		event.id = i
+		event.map = _map
+		event.index = _map.events[i][1]
+		event.position = _map.path[event.index]
+		add_child(event)
 
 	# Some groups are magic, and some have a rare monster in them.
 	var ranks: Array[String] = []
