@@ -12,7 +12,9 @@ signal changed
 signal message(text: String)
 
 const SAVE_FILE := "gems.cfg"
-const BAG_SIZE := 40
+const GEAR_SLOTS := 40      # the first slots of the bag are for gear
+const GEM_SLOTS := 20       # the rest is for gems
+const BAG_SIZE := GEAR_SLOTS + GEM_SLOTS
 const SKILL_SLOTS := 5
 const SUPPORT_SOCKETS := 3
 const MAX_LEVEL := 20
@@ -73,10 +75,20 @@ func load_character() -> void:
 		shards = file.get_value("gems", "craft_shards", ceili(file.get_value("gems", "shards", 0) / 6.0))
 		var old_bag: Array = file.get_value("gems", "bag", [])
 		var old_slots: Array = file.get_value("gems", "skill_slots", [])
+		var moved: Array = []
 		for i in mini(old_bag.size(), BAG_SIZE):
-			bag[i] = old_bag[i]
-			if bag[i].get("kind", "") == "gear":
-				Gear.update_old(bag[i])
+			var item: Dictionary = old_bag[i]
+			if item.is_empty():
+				continue
+			if item.kind == "gear":
+				Gear.update_old(item)
+			if (item.kind == "gear") == (i < GEAR_SLOTS):
+				bag[i] = item
+			else:
+				moved.append(item)   # from before gems had their own place
+		for item: Dictionary in moved:
+			var spot := _free_slot(item.kind)
+			bag[spot if spot >= 0 else bag.find({})] = item
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
 		if not file.get_value("gems", "has_tiers", false):
@@ -176,6 +188,16 @@ func support_text(id: String, tier: int) -> String:
 
 # --- Bag ---
 
+## An empty slot in the part of the bag where such an item belongs, -1 = full.
+func _free_slot(kind: String) -> int:
+	var spot := bag.find({}, 0 if kind == "gear" else GEAR_SLOTS)
+	return -1 if kind == "gear" and spot >= GEAR_SLOTS else spot
+
+
+func gear_fits() -> bool:
+	return _free_slot("gear") >= 0
+
+
 func find_same(item: Dictionary) -> int:
 	if item.kind == "gear":
 		return -1
@@ -187,7 +209,7 @@ func find_same(item: Dictionary) -> int:
 
 
 func has_room(item: Dictionary) -> bool:
-	return item.kind == "shards" or find_same(item) >= 0 or bag.has({})
+	return item.kind == "shards" or find_same(item) >= 0 or _free_slot(item.kind) >= 0
 
 
 ## Same gems share one slot. Returns false when the bag is full.
@@ -200,7 +222,7 @@ func add_item(item: Dictionary) -> bool:
 	if spot >= 0:
 		bag[spot].count += 1
 	else:
-		spot = bag.find({})
+		spot = _free_slot(item.kind)
 		if spot < 0:
 			return false
 		bag[spot] = item.duplicate(true)
@@ -227,6 +249,24 @@ func break_gear(slot: int) -> void:
 	shards += gain
 	message.emit("+1 shard" if gain == 1 else "Destroyed")
 	bag[slot] = {}
+	Sound.play("cut")
+	_save()
+
+
+## Destroys all these pieces of gear at once.
+func recycle_gear(slots: Array) -> void:
+	var gain := 0
+	var count := 0
+	for slot: int in slots:
+		if bag[slot].get("kind", "") != "gear":
+			continue
+		gain += Tuning.break_shards[bag[slot].rarity]
+		count += 1
+		bag[slot] = {}
+	if count == 0:
+		return
+	shards += gain
+	message.emit("Recycled %d item%s" % [count, "" if count == 1 else "s"] + ("   +%d shard%s" % [gain, "" if gain == 1 else "s"] if gain > 0 else ""))
 	Sound.play("cut")
 	_save()
 
@@ -419,7 +459,7 @@ func unsocket_skill(skill_slot: int) -> void:
 	for i in SUPPORT_SOCKETS:
 		if skill.supports[i] != "":
 			gems.append({"kind": "support", "id": skill.supports[i], "level": skill.tiers[i]})
-	if bag.count({}) < gems.size():
+	if bag.slice(GEAR_SLOTS).count({}) < gems.size():
 		message.emit("Your bag is full")
 		return
 	Sound.play("socket")

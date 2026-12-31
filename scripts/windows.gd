@@ -17,6 +17,8 @@ var _selected: Variant = null  # a bag slot (number), a worn slot (text), or nul
 var _craft_kind := "prefix"
 var _craft_place := 0
 var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
+var _recycling := false       # choosing what to recycle
+var _marked := {}             # bag slots chosen for it
 var _left: PanelContainer
 var _right: PanelContainer
 var _info: HBoxContainer
@@ -48,6 +50,8 @@ func _open(page: String) -> void:
 	_craft_item = {}
 	_craft_result = {}
 	_page = page
+	_recycling = false
+	_marked = {}
 	_cutting = -1
 	_cut_for = ""
 	Net.menu_open = "window" if page != "" else ""
@@ -72,6 +76,9 @@ func _rebuild() -> void:
 		return
 	if _selected_item().is_empty():
 		_selected = null
+	for slot: int in _marked.keys():
+		if Gems.bag[slot].get("kind", "") != "gear":
+			_marked.erase(slot)
 	if _cutting >= 0 and not Gems.bag[_cutting].is_empty():
 		_fill_cutting()
 	elif not _craft_item.is_empty():
@@ -83,7 +90,7 @@ func _rebuild() -> void:
 	else:
 		_left = _panel(Vector2(60, 60), "Equipment")
 		_fill_gear(_left.get_child(0))
-	_right = _panel(Vector2(size.x - BAG_WIDTH - 40 - 36, 60), "Bag")
+	_right = _panel(Vector2(size.x - BAG_WIDTH - 40 - 36, 40), "Bag")
 	var shards := _text("%d shard%s" % [Gems.shards, "" if Gems.shards == 1 else "s"], 20, Color(1.0, 0.6, 0.4))
 	shards.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_right.get_child(0).get_child(0).add_child(shards)
@@ -556,11 +563,13 @@ func _make_choice(text: String, color: Color, off: bool, action: Callable) -> Bu
 # --- Right side: the bag ---
 
 func _fill_bag(list: VBoxContainer) -> void:
-	var grid := GridContainer.new()
-	grid.columns = COLUMNS
-	grid.add_theme_constant_override("h_separation", 6)
-	grid.add_theme_constant_override("v_separation", 6)
-	list.add_child(grid)
+	var grid := _bag_grid(list)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 6)
+	list.add_child(tools)
+	_fill_recycling(tools)
+	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
+	var gems := _bag_grid(list)
 	_info = HBoxContainer.new()
 	_info.custom_minimum_size = Vector2(BAG_WIDTH, 225)
 	_info.add_theme_constant_override("separation", 14)
@@ -569,19 +578,128 @@ func _fill_bag(list: VBoxContainer) -> void:
 	_add_actions(list)
 	for i in Gems.bag.size():
 		var item: Dictionary = Gems.bag[i]
+		var place := grid if i < Gems.GEAR_SLOTS else gems
 		if item.is_empty():
-			grid.add_child(_square(CELL))
+			var empty := _square(CELL)
+			if i >= Gems.GEAR_SLOTS:
+				_gem_slot_look(empty)
+			place.add_child(empty)
 			continue
 		var button := _item_button(item, CELL)
+		if i >= Gems.GEAR_SLOTS:
+			_gem_slot_look(button)
 		if item.count > 1:
 			button.text = str(item.count)
-		button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
 		button.mouse_entered.connect(_describe.bind(item))
 		button.mouse_exited.connect(_describe_selected)
-		button.pressed.connect(_select.bind(i))
-		if _selected is int and _selected == i:
-			_gold_border(button)
-		grid.add_child(button)
+		if _recycling:
+			if item.kind == "gear":
+				button.pressed.connect(_mark.bind(i))
+				button.gui_input.connect(_on_right_click.bind(_mark.bind(i)))
+				if _marked.has(i):
+					button.draw.connect(_draw_mark.bind(button))
+			else:
+				button.modulate.a = 0.4
+		else:
+			button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
+			button.pressed.connect(_select.bind(i))
+			if _selected is int and _selected == i:
+				_gold_border(button)
+		place.add_child(button)
+
+
+func _bag_grid(list: VBoxContainer) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.columns = COLUMNS
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	list.add_child(grid)
+	return grid
+
+
+## Blue slots, so the place for gems stands out.
+func _gem_slot_look(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = button.get_theme_stylebox(state)
+		box.bg_color = Color(0.12, 0.17, 0.25) if state == "normal" else Color(0.18, 0.25, 0.36)
+		box.border_color = Color(0.30, 0.44, 0.60)
+
+
+# --- Recycling many items at once ---
+
+func _fill_recycling(row: HBoxContainer) -> void:
+	if not _recycling:
+		_action(row, "Recycle ...", func() -> void:
+			_recycling = true
+			_marked = {}
+			_selected = null
+			_craft_item = {}
+			_craft_result = {}
+			_rebuild())
+		return
+	_quality_button(row, "All", [0, 1, 2], Color(1.0, 0.75, 0.45))
+	_quality_button(row, "White", [0], Gear.RARITY_COLORS[0])
+	_quality_button(row, "Blue", [1], Gear.RARITY_COLORS[1])
+	_quality_button(row, "Yellow", [2], Gear.RARITY_COLORS[2])
+	var gain := 0
+	for slot: int in _marked:
+		gain += Tuning.break_shards[Gems.bag[slot].rarity]
+	var text := "Recycle %d" % _marked.size()
+	if gain > 0:
+		text += "  (+%d shard%s)" % [gain, "" if gain == 1 else "s"]
+	_action(row, text, func() -> void:
+		var slots := _marked.keys()
+		_recycling = false
+		_marked = {}
+		Gems.recycle_gear(slots)
+		_rebuild())
+	var confirm: Button = row.get_child(row.get_child_count() - 1)
+	confirm.disabled = _marked.is_empty()
+	confirm.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
+	_action(row, "Cancel", func() -> void:
+		_recycling = false
+		_marked = {}
+		_rebuild())
+
+
+## Marks all gear of a quality. Pressed again, it takes the marks away.
+func _quality_button(row: HBoxContainer, text: String, qualities: Array, color: Color) -> void:
+	var slots: Array[int] = []
+	for i in Gems.bag.size():
+		if Gems.bag[i].get("kind", "") == "gear" and Gems.bag[i].rarity in qualities:
+			slots.append(i)
+	var all_marked := not slots.is_empty() and slots.all(func(slot: int) -> bool: return _marked.has(slot))
+	_action(row, text, func() -> void:
+		for slot in slots:
+			if all_marked:
+				_marked.erase(slot)
+			else:
+				_marked[slot] = true
+		_rebuild())
+	var button: Button = row.get_child(row.get_child_count() - 1)
+	button.add_theme_color_override("font_color", color)
+	button.disabled = slots.is_empty()
+	if all_marked:
+		_gold_border(button)
+
+
+func _mark(slot: int) -> void:
+	if _marked.has(slot):
+		_marked.erase(slot)
+	else:
+		_marked[slot] = true
+	_rebuild.call_deferred()
+
+
+## A red frame with a cross in the corner.
+func _draw_mark(button: Button) -> void:
+	var red := Color(1.0, 0.3, 0.22)
+	button.draw_rect(Rect2(Vector2.ZERO, button.size), Color(red, 0.22))
+	button.draw_rect(Rect2(Vector2.ONE, button.size - Vector2.ONE * 2.0), red, false, 3.0)
+	var corner := Vector2(button.size.x - 10, 10)
+	for way: Vector2 in [Vector2(5, 5), Vector2(5, -5)]:
+		button.draw_line(corner - way, corner + way, Color(0.1, 0.02, 0.02), 6.0, true)
+		button.draw_line(corner - way, corner + way, red, 3.0, true)
 
 
 func _describe(item: Dictionary) -> void:
@@ -789,7 +907,8 @@ func _select(slot: Variant) -> void:
 func _describe_selected() -> void:
 	var item := _selected_item()
 	if item.is_empty():
-		_show_info([[["Left click selects, right click uses or wears.", GREY]]])
+		_show_info([[["Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
+				else "Left click selects, right click uses or wears.", GREY]]])
 	else:
 		_describe(item)
 

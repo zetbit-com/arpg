@@ -128,7 +128,7 @@ func take_off(slot: String) -> void:
 	if slot == "weapon":
 		Gems.message.emit("You need a weapon. Wear another one to swap it")
 		return
-	if not Gems.bag.has({}):
+	if not Gems.gear_fits():
 		Gems.message.emit("Your bag is full")
 		return
 	var item: Dictionary = worn[slot]
