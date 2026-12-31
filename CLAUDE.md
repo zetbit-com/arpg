@@ -101,6 +101,7 @@ better graphics and sound.
 - Shaders: random numbers only from the whole-number `dice()`. The usual `fract(sin(...))` broke the ground pattern into squares on the graphics card of the owner, and the test driver did not show it.
 - Portal: nobody leaves by accident. F close to it (after loot and chests) means ready; everybody has to press F and stay close (`wants_to_leave`, sent with `net_state`). Walking away cancels.
 - Bag: slots 0-39 are for gear, 40-59 for gems (own blue rows). "Recycle ..." marks gear by quality or one by one, a second button confirms; gems and worn items are never part of it (owner asked for this).
+- Item details float next to the bag (`_show_hover`, `_show_pin` in `windows.gd`), they are not part of the bag window: hover shows them, left click keeps them open with buttons, Craft shows the crafting menu inside (owner asked for this).
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

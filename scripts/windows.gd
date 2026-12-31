@@ -21,7 +21,9 @@ var _recycling := false       # choosing what to recycle
 var _marked := {}             # bag slots chosen for it
 var _left: PanelContainer
 var _right: PanelContainer
-var _info: HBoxContainer
+var _hover: PanelContainer     # details of the item under the mouse
+var _pin: PanelContainer       # the same for the selected item, with buttons or the crafting menu
+var _pin_from := Rect2()       # the slot it belongs to
 
 
 func _ready() -> void:
@@ -65,25 +67,24 @@ func _refresh_later() -> void:
 
 
 func _rebuild() -> void:
-	for panel: Control in [_left, _right]:
+	for panel: Control in [_left, _right, _pin]:
 		if panel:
 			panel.queue_free()
 	_left = null
 	_right = null
-	_info = null
+	_pin = null
+	_unhover()
 	tooltip.hide_for()
 	if _page == "":
 		return
 	if _selected_item().is_empty():
 		_selected = null
+		_craft_item = {}
 	for slot: int in _marked.keys():
 		if Gems.bag[slot].get("kind", "") != "gear":
 			_marked.erase(slot)
 	if _cutting >= 0 and not Gems.bag[_cutting].is_empty():
 		_fill_cutting()
-	elif not _craft_item.is_empty():
-		_left = _panel(Vector2(40, 60), "Crafting")
-		_fill_crafting(_left.get_child(0))
 	elif _page == "gems":
 		_left = _panel(Vector2(60, 60), "Skill gems")
 		_fill_skills(_left.get_child(0))
@@ -97,6 +98,8 @@ func _rebuild() -> void:
 	shards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shards.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_fill_bag(_right.get_child(0))
+	if _selected != null and _cutting < 0:
+		_show_pin()
 
 
 # --- Left side: equipment ---
@@ -115,10 +118,10 @@ func _fill_gear(list: VBoxContainer) -> void:
 		if Gear.worn.has(slot):
 			var item: Dictionary = Gear.worn[slot]
 			var button := _item_button(item, 64)
-			button.pressed.connect(_select.bind(slot))
+			button.pressed.connect(_select.bind(slot, button))
 			button.gui_input.connect(_on_right_click.bind(Gear.take_off.bind(slot)))
-			button.mouse_entered.connect(_describe.bind(item))
-			button.mouse_exited.connect(_describe_selected)
+			button.mouse_entered.connect(_show_hover.bind(button, item, slot))
+			button.mouse_exited.connect(_unhover)
 			if _selected is String and _selected == slot:
 				_gold_border(button)
 			row.add_child(button)
@@ -155,7 +158,6 @@ func _choose_craft_item(item: Dictionary) -> void:
 	_craft_item = item
 	_craft_result = {}
 	_cutting = -1
-	_page = "gear"
 	_choose_place("prefix")
 	_rebuild.call_deferred()
 
@@ -242,6 +244,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 	side.add_child(_text("Tier chances for item tier %d" % best, 16, GREY))
 	var tier_text := _text("     ".join(parts), 16)
 	tier_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tier_text.custom_minimum_size.x = 385   # without a width it counts as one word per line and gets very high
 	side.add_child(tier_text)
 
 	var craft := _big_button("Craft     (%d shard%s left)" % [Gems.shards, "" if Gems.shards == 1 else "s"])
@@ -250,7 +253,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 	side.add_child(craft)
 	if craft.disabled:
 		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
-	side.add_child(_back_button("Back to equipment", 385, func() -> void:
+	side.add_child(_back_button("Back to the item", 385, func() -> void:
 		_craft_item = {}
 		_rebuild.call_deferred()))
 
@@ -591,12 +594,10 @@ func _fill_bag(list: VBoxContainer) -> void:
 	_fill_recycling(tools)
 	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
 	var gems := _bag_grid(list)
-	_info = HBoxContainer.new()
-	_info.custom_minimum_size = Vector2(BAG_WIDTH, 225)
-	_info.add_theme_constant_override("separation", 14)
-	list.add_child(_info)
-	_describe_selected()
-	_add_actions(list)
+	var hint := _text("Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
+			else "Left click: options and crafting.   Right click: use or wear.\n ", 16, GREY)
+	hint.custom_minimum_size.x = BAG_WIDTH
+	list.add_child(hint)
 	for i in Gems.bag.size():
 		var item: Dictionary = Gems.bag[i]
 		var place := grid if i < Gems.GEAR_SLOTS else gems
@@ -611,8 +612,8 @@ func _fill_bag(list: VBoxContainer) -> void:
 			_gem_slot_look(button)
 		if item.count > 1:
 			button.text = str(item.count)
-		button.mouse_entered.connect(_describe.bind(item))
-		button.mouse_exited.connect(_describe_selected)
+		button.mouse_entered.connect(_show_hover.bind(button, item, i))
+		button.mouse_exited.connect(_unhover)
 		if _recycling:
 			if item.kind == "gear":
 				button.pressed.connect(_mark.bind(i))
@@ -623,7 +624,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 				button.modulate.a = 0.4
 		else:
 			button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
-			button.pressed.connect(_select.bind(i))
+			button.pressed.connect(_select.bind(i, button))
 			if _selected is int and _selected == i:
 				_gold_border(button)
 		place.add_child(button)
@@ -723,27 +724,113 @@ func _draw_mark(button: Button) -> void:
 		button.draw_line(corner - way, corner + way, red, 3.0, true)
 
 
-func _describe(item: Dictionary) -> void:
+# --- Details of an item, in a window that floats next to the bag ---
+
+func _show_hover(button: Control, item: Dictionary, slot: Variant) -> void:
+	_unhover()
+	if _selected != null and is_same(_selected, slot):
+		return   # its details are already open
+	var hint := ""
+	if not _recycling:
+		if item.kind == "gear":
+			hint = "Left click: options and crafting.   Right click: %s." % ("take off" if slot is String else "wear")
+		else:
+			hint = "Left click: options.   Right click: %s." % ("cut" if item.kind.begins_with("raw") else "socket")
+	_hover = _float()
+	_fill_details(_hover.get_child(0), item)
+	if hint != "":
+		_hover.get_child(0).add_child(_text(hint, 14, GREY))
+	_ignore_mouse(_hover)
+	_place(_hover, button.get_global_rect(), slot is String)
+
+
+func _unhover() -> void:
+	if _hover:
+		_hover.queue_free()
+		_hover = null
+
+
+func _ignore_mouse(part: Control) -> void:
+	part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for child in part.get_children():
+		if child is Control:
+			_ignore_mouse(child)
+
+
+## The selected item: details and buttons, or the crafting menu.
+func _show_pin() -> void:
+	_pin = _float()
+	var list: VBoxContainer = _pin.get_child(0)
+	if not _craft_item.is_empty():
+		_fill_crafting(list)
+	else:
+		_fill_details(list, _selected_item())
+		_add_actions(list)
+	# A small cross to close it.
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin.add_child(corner)
+	var close := _square(26)
+	close.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	close.position = Vector2(-20, -6)
+	close.draw.connect(func() -> void:
+		for way: Vector2 in [Vector2(5, 5), Vector2(5, -5)]:
+			close.draw_line(Vector2(13, 13) - way, Vector2(13, 13) + way, Color(1.0, 0.75, 0.7), 2.5, true))
+	close.pressed.connect(func() -> void:
+		_selected = null
+		_craft_item = {}
+		_craft_result = {}
+		_rebuild.call_deferred())
+	corner.add_child(close)
+	_place(_pin, _pin_from, _selected is String and _craft_item.is_empty())
+
+
+func _float() -> PanelContainer:
+	var panel := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.055, 0.055, 0.085, 0.985)
+	box.border_color = Color(0.75, 0.62, 0.34)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(14)
+	box.shadow_color = Color(0, 0, 0, 0.45)
+	box.shadow_size = 10
+	panel.add_theme_stylebox_override("panel", box)
+	add_child(panel)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 8)
+	panel.add_child(list)
+	return panel
+
+
+## Worn items show it to their right. Items in the bag to the left of the bag, so it covers no other items.
+func _place(panel: PanelContainer, from: Rect2, to_the_right: bool) -> void:
+	panel.reset_size()
+	var spot := Vector2(from.end.x + 10, from.position.y - 20)
+	if not to_the_right:
+		spot.x = _right.position.x - panel.size.x - 10
+	panel.position = spot.clamp(Vector2.ONE * 10, (size - panel.size - Vector2.ONE * 10).max(Vector2.ONE * 10))
+
+
+func _fill_details(list: VBoxContainer, item: Dictionary) -> void:
 	if item.kind != "gear":
-		_show_info([[[Gems.item_name(item), Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), Color.WHITE]]])
+		for line: Array in [[Gems.item_name(item), 20, Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), 16, Color.WHITE]]:
+			var label := _text(line[0], line[1], line[2])
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			label.custom_minimum_size.x = 400
+			list.add_child(label)
 		return
 	var worn: Dictionary = Gear.worn.get(item.id, {})
-	if worn.is_empty() or is_same(worn, item):
-		_show_gear(item)
-	else:
-		_show_gear(item, worn)
+	_fill_gear_details(list, item, {} if is_same(worn, item) else worn)
 
 
 ## One item, or two side by side. Always the same layout: names, base stats,
 ## 3 prefix lines and 3 suffix lines. The same stat is on the same line, with an arrow.
-func _show_gear(item: Dictionary, worn := {}) -> void:
-	if _info == null:
-		return
-	_clear_info()
+func _fill_gear_details(list: VBoxContainer, item: Dictionary, worn: Dictionary) -> void:
 	var two := not worn.is_empty()
 	var groups := VBoxContainer.new()
 	groups.add_theme_constant_override("separation", 5)
-	_info.add_child(groups)
+	list.add_child(groups)
 	var table := _add_group(groups, Color(0.4, 0.38, 0.34))
 	var a := Gear.describe(item)
 	var b := Gear.describe(worn) if two else []
@@ -876,31 +963,9 @@ func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Co
 		sides.append([right, right_color])
 	for side: Array in sides:
 		var label := _text(side[0], 15, side[1])
-		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0 if sides.size() == 2 else BAG_WIDTH - 104, 22)
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0 if sides.size() == 2 else 350.0, 22)
 		label.clip_text = true
 		row.add_child(label)
-
-
-func _clear_info() -> void:
-	for old in _info.get_children():
-		_info.remove_child(old)
-		old.queue_free()
-
-
-## Each column is a list of [line, color].
-func _show_info(columns: Array) -> void:
-	if _info == null:
-		return
-	_clear_info()
-	for lines: Array in columns:
-		var column := VBoxContainer.new()
-		column.add_theme_constant_override("separation", 0)
-		_info.add_child(column)
-		for line: Array in lines:
-			var label := _text(line[0], 16, line[1])
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			label.custom_minimum_size.x = (BAG_WIDTH - 14 * (columns.size() - 1)) / columns.size()
-			column.add_child(label)
 
 
 # --- Selecting (left click) and using (right click) ---
@@ -913,7 +978,13 @@ func _selected_item() -> Dictionary:
 	return {}
 
 
-func _select(slot: Variant) -> void:
+func _select(slot: Variant, button: Control = null) -> void:
+	if button:
+		_pin_from = button.get_global_rect()
+	if _selected != null and is_same(_selected, slot) and _craft_item.is_empty():
+		_selected = null   # a second click closes it
+		_rebuild.call_deferred()
+		return
 	_selected = slot
 	var item := _selected_item()
 	if slot is int and item.kind == "gear" and Input.is_key_pressed(KEY_CTRL):
@@ -923,15 +994,6 @@ func _select(slot: Variant) -> void:
 	if not _craft_item.is_empty() and item.kind == "gear":
 		_choose_craft_item(item)
 	_rebuild.call_deferred()
-
-
-func _describe_selected() -> void:
-	var item := _selected_item()
-	if item.is_empty():
-		_show_info([[["Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
-				else "Left click selects, right click uses or wears.", GREY]]])
-	else:
-		_describe(item)
 
 
 ## Buttons for what can be done with the selected item.
