@@ -17,6 +17,7 @@ var _craft_item := {}         # the gear being crafted, {} = none
 var _selected: Variant = null  # a bag slot (number), a worn slot (text), or null for nothing
 var _craft_kind := "prefix"
 var _craft_place := 0
+var _craft_added := -1        # the place that was just filled, for "Craft again", -1 = none
 var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
 var _recycling := false       # choosing what to recycle
 var _marked := {}             # bag slots chosen for it
@@ -183,6 +184,7 @@ func _choose_craft_item(item: Dictionary) -> void:
 
 ## Picks the first empty place of a kind, or the first one when all are used.
 func _choose_place(kind: String) -> void:
+	_craft_added = -1
 	_craft_kind = kind
 	_craft_place = 0
 	for place in Gear.PLACES:
@@ -226,6 +228,7 @@ func _fill_crafting(list: VBoxContainer) -> void:
 			button.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55) if roll.is_empty() else Gear.KIND_COLORS[kind])
 			button.disabled = not _craft_result.is_empty()
 			button.pressed.connect(func() -> void:
+				_craft_added = -1
 				_craft_kind = kind
 				# Empty places fill up from the top.
 				_craft_place = mini(place, Gear._count(_craft_item, kind))
@@ -270,6 +273,15 @@ func _fill_pool(side: VBoxContainer) -> void:
 	craft.disabled = Gems.shards < 1
 	craft.pressed.connect(_craft)
 	side.add_child(craft)
+	if _craft_added >= 0:
+		var added := Gear.stat_in(_craft_item, _craft_kind, _craft_added)
+		var again := _again_button("Craft again  (replace %s)" % Gear.stat_name(added.id))
+		again.add_theme_font_size_override("font_size", 18)   # some names are long
+		again.pressed.connect(func() -> void:
+			_craft_place = _craft_added
+			_craft_added = -1
+			_craft())
+		side.add_child(again)
 	if craft.disabled:
 		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
 
@@ -286,10 +298,15 @@ func _craft() -> void:
 
 
 func _accept(roll: Dictionary) -> void:
+	var added := Gear.stat_in(_craft_item, _craft_kind, _craft_place).is_empty()
 	Gear.put_in(_craft_item, _craft_kind, _craft_place, roll)
 	_craft_result = {}
-	if Gear._count(_craft_item, _craft_kind) < Gear.PLACES:
-		_choose_place(_craft_kind)
+	# After filling a place go on to the next empty one. After replacing stay here.
+	if added:
+		var place := _craft_place
+		if Gear._count(_craft_item, _craft_kind) < Gear.PLACES:
+			_choose_place(_craft_kind)
+			_craft_added = place
 
 
 ## Before and after, like Torchlight Infinite. The shards are spent either way.
@@ -306,6 +323,19 @@ func _fill_result(side: VBoxContainer) -> void:
 			_craft_result = {}
 			_rebuild.call_deferred())
 		side.add_child(button)
+	side.add_child(HSeparator.new())
+	var again := _again_button("Craft again     (%d shard%s left)" % [Gems.shards, "" if Gems.shards == 1 else "s"])
+	again.pressed.connect(_craft)
+	side.add_child(again)
+	side.add_child(_text("Keeps the old one and rolls a new one." if Gems.shards > 0 else "No shards left.", 15, GREY))
+
+
+## Rolls the same place once more, for one shard.
+func _again_button(text: String) -> Button:
+	var button := _big_button(text)
+	button.disabled = Gems.shards < 1
+	button.add_theme_color_override("font_color", Color(1.0, 0.9, 0.6))
+	return button
 
 
 func _big_button(text: String) -> Button:
