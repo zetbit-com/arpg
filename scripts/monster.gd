@@ -1,5 +1,5 @@
 extends CharacterBody3D
-## Chases the hero, warns by glowing orange, then strikes. Can be killed.
+## Waits until the hero comes close, then chases, warns by glowing orange, then strikes. Can be killed.
 
 const DamageNumber := preload("res://scripts/damage_number.gd")
 const Loot := preload("res://scripts/loot.gd")
@@ -7,6 +7,8 @@ const BODY_COLOR := Color(0.75, 0.25, 0.22)
 const BAR_WIDTH := 1.1
 
 var hero: Node3D
+var map: Node3D
+var pack: Array[Node3D] = []       # the group it stands with, they wake up together
 var _health: float = Tuning.monster_health
 var _push := Vector3.ZERO          # leftover knockback
 var _windup_left := -1.0           # time until the strike lands, -1 = none
@@ -15,6 +17,11 @@ var _lunge_left := 0.0
 var _facing := Vector3.BACK
 var _side := 1.0                   # which way it prefers to walk around walls
 var _dead := false
+var _awake := false
+var _goal := Vector3.ZERO          # where it walks to, the hero or a point on the path
+var _goal_left := 0.0
+var _sees_hero := true
+var _look_left := randf() * 0.2    # time until it looks for the hero again
 var _frozen_left := 0.0
 var _slow_left := 0.0
 var _windup_tween: Tween
@@ -38,6 +45,9 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _dead:
+		return
+	if not _awake:
+		_look_for_hero(delta)
 		return
 	_push = _push.move_toward(Vector3.ZERO, Tuning.knockback_slowdown * delta)
 	_update_color()
@@ -68,12 +78,45 @@ func _physics_process(delta: float) -> void:
 		if to_hero.length() < Tuning.monster_attack_range and _path_clear(to_hero):
 			_start_windup()
 		else:
-			walk = _find_way(to_hero) * Tuning.monster_speed
+			_goal_left -= delta
+			if _goal_left <= 0.0:
+				_goal_left = 0.2
+				_sees_hero = _path_clear(to_hero)
+				if not _sees_hero:
+					_goal = map.next_step(global_position, hero.global_position)
+			var to_goal := to_hero
+			if not _sees_hero:
+				to_goal = _goal - global_position
+				to_goal.y = 0.0
+				if to_goal.length() < 0.5:
+					to_goal = to_hero
+			var way := _find_way(to_goal)
+			_facing = way
+			walk = way * Tuning.monster_speed
 
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-_facing.x, -_facing.z), 0.25)
 	velocity = walk * pace + _push
 	move_and_slide()
 	global_position.y = 0.0
+
+
+func _look_for_hero(delta: float) -> void:
+	_look_left -= delta
+	if _look_left > 0.0:
+		return
+	_look_left = 0.2
+	var to_hero := hero.global_position - global_position
+	if to_hero.length() < Tuning.monster_wake_range and not hero.is_dead() and _path_clear(to_hero):
+		wake()
+
+
+func wake() -> void:
+	if _awake:
+		return
+	_awake = true
+	for friend in pack:
+		if is_instance_valid(friend):
+			friend.wake()
 
 
 ## Freezes at once, which also stops an attack, and slows afterwards.
@@ -99,6 +142,7 @@ func _update_color() -> void:
 func take_hit(damage: float, push: Vector3) -> void:
 	if _dead:
 		return
+	wake()
 	_health -= damage
 	_push = push
 	get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0))

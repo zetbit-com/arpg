@@ -44,6 +44,10 @@ func _ready() -> void:
 	add_child(_message)
 	Gems.message.connect(_show_message)
 
+	if not Gems.title_shown:
+		Gems.title_shown = true
+		_show_title()
+
 	_death_screen = ColorRect.new()
 	_death_screen.color = Color(0.08, 0.0, 0.0, 0.65)
 	_death_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -67,6 +71,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().reload_current_scene()
 
 
+## The name of the game, only when it starts.
+func _show_title() -> void:
+	var title := _label("INFINITE PATH\nof the Diabolic Exile", 58)
+	title.offset_bottom = -330
+	title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
+	title.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.02))
+	title.add_theme_constant_override("outline_size", 14)
+	add_child(title)
+	var tween := title.create_tween()
+	tween.tween_property(title, "modulate:a", 0.0, 1.2).set_delay(2.5)
+	tween.tween_callback(title.queue_free)
+
+
 func _show_message(text: String) -> void:
 	_message.text = text
 	_message.modulate.a = 1.0
@@ -82,11 +99,10 @@ func _fill(bar: ProgressBar, value: float, most: float) -> void:
 	bar.get_child(0).text = "%d / %d" % [ceili(value), roundi(most)]
 
 
-## Shows how many are ready. It looks faded when none is.
+## Fills up like a flask. It looks faded when there is not enough for a drink.
 func _fill_potion(bar: ProgressBar, uses: float) -> void:
 	bar.max_value = Tuning.potion_uses
 	bar.value = uses
-	bar.get_child(0).text = str(floori(uses + 0.001))
 	bar.modulate.a = 1.0 if uses >= 1.0 else 0.5
 
 
@@ -110,7 +126,6 @@ func _bar(color: Color, corner: Control.LayoutPreset, area: Rect2) -> ProgressBa
 func _potion(color: Color, key: String, left: float) -> ProgressBar:
 	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -110, 64, 70))
 	bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
-	bar.get_child(0).add_theme_font_size_override("font_size", 30)
 	var key_label := _label(key, 18)
 	key_label.offset_top = 74
 	key_label.offset_bottom = 28

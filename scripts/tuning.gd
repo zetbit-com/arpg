@@ -84,8 +84,7 @@ var monster_attack_reach := 2.3      # the strike can hit this far
 var monster_windup := 0.5            # warning time (orange glow) before the strike
 var monster_rest := 0.8              # pause after a strike
 var monster_lunge_speed := 7.0
-var monster_count := 5               # how many are alive at once
-var monster_respawn_time := 1.2
+var monster_wake_range := 15.0       # waits until you are this close (the screen edge is about 11 away)
 
 # --- Hero movement ---
 var hero_speed := 7.0
@@ -116,5 +115,11 @@ var camera_distance := 9.0           # how far behind the hero
 var camera_fov := 45.0
 var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
-# --- Arena ---
-var arena_size := 36.0
+# --- Map ---
+var map_steps := 9                   # number of straight parts, more = longer map
+var map_width := 13.0                # average width of the path
+var map_rocks := 0.16                # how often a big stone stands in the path
+var first_pack_distance := 24.0      # no monsters closer to the start than this
+var pack_spacing := 17.0             # distance between groups of monsters
+var pack_smallest := 3
+var pack_biggest := 6

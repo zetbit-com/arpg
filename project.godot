@@ -2,7 +2,9 @@ config_version=5
 
 [application]
 
-config/name="ARPG"
+config/name="Infinite Path of the Diabolic Exile"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/ARPG"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8")
 

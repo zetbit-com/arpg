@@ -37,6 +37,7 @@ const SUPPORTS := {
 
 var bag: Array = []
 var skill_slots: Array = []
+var title_shown := false
 var chosen := 0   # supports from the bag go into the spell in this slot
 
 

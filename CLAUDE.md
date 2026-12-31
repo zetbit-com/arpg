@@ -1,4 +1,4 @@
-# ARPG (Godot 4.8, GDScript)
+# Infinite Path of the Diabolic Exile (Godot 4.8, GDScript)
 
 Small 3D action RPG inspired by Path of Exile 2, Diablo and Torchlight Infinite.
 Names, art and story must be original.
@@ -20,10 +20,11 @@ First playable version only:
 - [x] Health on screen, death and instant restart (R)
 - [x] Space dodge roll, like Path of Exile 2: rolls where you walk, no cooldown, cancels a swing, cannot be hurt
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
-- [x] Potions: 1 health, 2 mana. They refill from kills and over time
+- [x] Potions: 1 health, 2 mana. They refill from kills and over time. Shown as a fill level, no number (owner found it distracting)
 - [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
 - [x] Gems: raw gems drop, F picks up, G gem menu, C bag. Fireball with 3 support sockets and 6 supports
 - [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
+- [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -53,6 +54,8 @@ better graphics and sound.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import, hence `.gdignore`), made by `tools/make_sounds.py`.
 - A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
+- `scripts/map.gd` makes a new random map every time the scene loads (start, death, portal). Monsters are all placed at the start and do not respawn.
+- The save folder is still named ARPG (`custom_user_dir_name` in project.godot), so renaming the game keeps the saved gems.
 - Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.
 - Use `preload`, not `class_name`: the game must run without opening the editor first.
 - Physics layers: 1 walls, 2 hero, 3 monsters (bit value 4). Things that can be hit are in group `enemies` and have `take_hit(damage, push)`.
