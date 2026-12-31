@@ -208,7 +208,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var sign := "%" if "%%" in Gear.STAT_TEXT[Tuning.gear_stats[id].stat] else ""
-		row.add_child(_text("%d-%d%s" % [Gear.limits(id, 6)[0], Gear.limits(id, best)[1], sign], 16, Color.WHITE))
+		row.add_child(_text("%d-%d%s" % [Gear.limits(id, Gear.WORST_TIER)[0], Gear.limits(id, best)[1], sign], 16, Color.WHITE))
 		var chance := _text("%.1f%%" % (100.0 / ids.size()), 16, GREY)
 		chance.custom_minimum_size.x = 72
 		chance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

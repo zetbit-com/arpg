@@ -29,7 +29,7 @@ First playable version only:
 - [x] Crafting with shards (drop from monsters, or break gear with Ctrl + click): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
 - [x] Levels 1-60, one skill point each (no use yet), monsters always at the level of the hero
-- [x] Item tiers T6 to T1 and Torchlight-style crafting
+- [x] Item tiers T7 to T1 and Torchlight-style crafting
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -60,7 +60,7 @@ better graphics and sound.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
 - Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
 - Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
-- Tiers by item level (= monster level): T6 from 1, T5 from 11, T4 from 21, T3 from 31, T2 from 41, T1 only at 60. Never guaranteed.
+- Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).

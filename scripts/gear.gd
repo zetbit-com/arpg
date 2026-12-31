@@ -10,6 +10,7 @@ const SLOTS := ["weapon", "helmet", "amulet", "chest", "ring", "gloves", "belt",
 const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
 		"ring": "Ring", "gloves": "Gloves", "belt": "Belt", "boots": "Boots"}
 const KIND_COLORS := {"prefix": Color(0.6, 0.75, 1.0), "suffix": Color(0.6, 0.95, 0.75)}
+const WORST_TIER := 7
 const PLACES := 3   # an item can have 3 prefixes and 3 suffixes
 const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword"}
 const RARITY_NAMES := ["Normal", "Magic", "Rare"]
@@ -72,10 +73,10 @@ func update_old(item: Dictionary) -> void:
 		item.base = {"damage": 8 + int(item.base.get("sword_flat", 2))}
 		item.name = item.name.replace("Sword", "Staff")
 	for roll: Dictionary in item.stats:
-		if roll.has("tier"):
+		if roll.has("tier") and roll.value >= limits(roll.id, roll.tier)[0] and roll.value <= limits(roll.id, roll.tier)[1]:
 			continue
 		roll.tier = 1
-		for tier: int in [6, 5, 4, 3, 2]:
+		for tier: int in range(WORST_TIER, 1, -1):
 			if roll.value <= limits(roll.id, tier)[1]:
 				roll.tier = tier
 				break
@@ -208,17 +209,17 @@ func _add_stat(item: Dictionary, kind: String) -> void:
 
 ## The lowest and highest number of a stat in a tier.
 func limits(id: String, tier: int) -> Array:
-	return Tuning.gear_stats[id].tiers[6 - tier]
+	return Tuning.gear_stats[id].tiers[WORST_TIER - tier]
 
 
 ## The chance of each tier in percent, best tier first. Better items levels make the best tier likelier.
 func tier_chances(item_level: int) -> Dictionary:
-	var best := 6
+	var best := WORST_TIER
 	for tier: int in Tuning.tier_from_level:
 		if item_level >= Tuning.tier_from_level[tier]:
 			best = mini(best, tier)
-	if best == 6:
-		return {6: 100.0}
+	if best == WORST_TIER:
+		return {WORST_TIER: 100.0}
 	var start: int = Tuning.tier_from_level[best]
 	var end: int = Tuning.tier_from_level.get(best - 1, start + 1) - 1
 	var progress := clampf(float(item_level - start) / maxi(end - start, 1), 0.0, 1.0)
@@ -227,8 +228,8 @@ func tier_chances(item_level: int) -> Dictionary:
 		chance = Tuning.tier_one_chance
 	var chances := {best: chance}
 	var left := 100.0 - chance
-	for tier in range(best + 1, 7):
-		var part: float = left if tier == 6 else left * Tuning.next_tier_share
+	for tier in range(best + 1, WORST_TIER + 1):
+		var part: float = left if tier == WORST_TIER else left * Tuning.next_tier_share
 		chances[tier] = part
 		left -= part
 	return chances
@@ -237,7 +238,7 @@ func tier_chances(item_level: int) -> Dictionary:
 func _roll_stat(id: String, item_level: int) -> Dictionary:
 	var roll := randf() * 100.0
 	var chances := tier_chances(item_level)
-	var picked := 6
+	var picked := WORST_TIER
 	for tier: int in chances:
 		roll -= chances[tier]
 		if roll <= 0.0:

@@ -89,8 +89,8 @@ var gear_base := {
 var gear_base_growth := {"damage": 0.05, "health": 0.07, "mana": 0.03, "spell": 0.04,
 		"attack_speed": 0.02, "move_speed": 0.015}
 
-## Tiers: 6 is the worst, 1 the best. The item level from which each tier can appear.
-var tier_from_level := {6: 1, 5: 11, 4: 21, 3: 31, 2: 41, 1: 60}
+## Tiers: 7 is the worst, 1 the best. The item level from which each tier can appear.
+var tier_from_level := {7: 1, 6: 10, 5: 20, 4: 30, 3: 40, 2: 50, 1: 60}
 ## Chance (percent) of the best tier an item can have: at the start and at the end of its level range.
 var best_tier_chance := [15.0, 45.0]
 var tier_one_chance := 10.0          # tier 1 only exists at item level 60
@@ -98,44 +98,44 @@ var next_tier_share := 0.65          # what is left goes mostly to the next tier
 
 const ARMOUR_SLOTS := ["helmet", "chest", "gloves", "belt", "boots"]
 const JEWEL_SLOTS := ["weapon", "ring", "amulet"]
-## The random stats. "tiers" goes from tier 6 to tier 1. No slots listed = can be on any item.
+## The random stats. "tiers" goes from tier 7 to tier 1. No slots listed = can be on any item.
 var gear_stats := {
 	"health": {"kind": "prefix", "stat": "health", "word": "Sturdy", "slots": [],
-			"tiers": [[6, 10], [11, 17], [18, 26], [27, 37], [38, 50], [51, 70]]},
+			"tiers": [[6, 9], [10, 15], [16, 23], [24, 32], [33, 43], [44, 55], [56, 70]]},
 	"mana": {"kind": "prefix", "stat": "mana", "word": "Clear", "slots": [],
-			"tiers": [[4, 6], [7, 10], [11, 14], [15, 19], [20, 25], [26, 34]]},
+			"tiers": [[4, 6], [7, 9], [10, 13], [14, 17], [18, 22], [23, 28], [29, 34]]},
 	"health_percent": {"kind": "prefix", "stat": "health_percent", "word": "Vital", "slots": ARMOUR_SLOTS,
-			"tiers": [[2, 3], [4, 5], [6, 7], [8, 9], [10, 12], [13, 16]]},
+			"tiers": [[2, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 13], [14, 16]]},
 	"armour": {"kind": "prefix", "stat": "armour", "word": "Plated", "slots": ARMOUR_SLOTS,
-			"tiers": [[4, 8], [9, 16], [17, 28], [29, 44], [45, 64], [65, 90]]},
+			"tiers": [[4, 7], [8, 14], [15, 23], [24, 35], [36, 50], [51, 68], [69, 90]]},
 	"sword": {"kind": "prefix", "stat": "sword", "word": "Sharp", "slots": ["weapon", "ring", "amulet", "gloves"],
-			"tiers": [[6, 9], [10, 14], [15, 20], [21, 27], [28, 35], [36, 46]]},
+			"tiers": [[6, 8], [9, 12], [13, 17], [18, 23], [24, 30], [31, 38], [39, 46]]},
 	"spell": {"kind": "prefix", "stat": "spell", "word": "Glowing", "slots": ["weapon", "ring", "amulet", "helmet"],
-			"tiers": [[6, 9], [10, 14], [15, 20], [21, 27], [28, 35], [36, 46]]},
+			"tiers": [[6, 8], [9, 12], [13, 17], [18, 23], [24, 30], [31, 38], [39, 46]]},
 	"fire": {"kind": "prefix", "stat": "fire", "word": "Burning", "slots": JEWEL_SLOTS,
-			"tiers": [[8, 12], [13, 18], [19, 26], [27, 35], [36, 45], [46, 60]]},
+			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"cold": {"kind": "prefix", "stat": "cold", "word": "Freezing", "slots": JEWEL_SLOTS,
-			"tiers": [[8, 12], [13, 18], [19, 26], [27, 35], [36, 45], [46, 60]]},
+			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"shock": {"kind": "prefix", "stat": "shock", "word": "Crackling", "slots": JEWEL_SLOTS,
-			"tiers": [[8, 12], [13, 18], [19, 26], [27, 35], [36, 45], [46, 60]]},
+			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"weapon_percent": {"kind": "prefix", "stat": "weapon_percent", "word": "Heavy", "slots": ["weapon"],
-			"tiers": [[8, 12], [13, 18], [19, 26], [27, 35], [36, 45], [46, 60]]},
+			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"attack_speed": {"kind": "suffix", "stat": "attack_speed", "word": "of Fury", "slots": ["weapon", "gloves", "ring"],
-			"tiers": [[3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 16]]},
+			"tiers": [[3, 3], [4, 5], [6, 7], [8, 9], [10, 11], [12, 13], [14, 16]]},
 	"cast_speed": {"kind": "suffix", "stat": "cast_speed", "word": "of Focus", "slots": ["weapon", "helmet", "amulet", "ring"],
-			"tiers": [[3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 16]]},
+			"tiers": [[3, 3], [4, 5], [6, 7], [8, 9], [10, 11], [12, 13], [14, 16]]},
 	"move_speed": {"kind": "suffix", "stat": "move_speed", "word": "of Haste", "slots": ["boots"],
-			"tiers": [[3, 4], [5, 6], [7, 8], [9, 11], [12, 14], [15, 18]]},
+			"tiers": [[3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 15], [16, 18]]},
 	"health_regen": {"kind": "suffix", "stat": "health_regen", "word": "of Healing", "slots": [],
-			"tiers": [[1, 1], [2, 2], [3, 4], [5, 6], [7, 9], [10, 13]]},
+			"tiers": [[1, 1], [2, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 13]]},
 	"mana_regen": {"kind": "suffix", "stat": "mana_regen", "word": "of Springs", "slots": [],
-			"tiers": [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 7]]},
+			"tiers": [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]]},
 	"health_kill": {"kind": "suffix", "stat": "health_kill", "word": "of Hunger", "slots": [],
-			"tiers": [[1, 2], [3, 4], [5, 7], [8, 10], [11, 14], [15, 20]]},
+			"tiers": [[1, 2], [3, 4], [5, 6], [7, 9], [10, 12], [13, 16], [17, 20]]},
 	"mana_kill": {"kind": "suffix", "stat": "mana_kill", "word": "of Thirst", "slots": [],
-			"tiers": [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 7]]},
+			"tiers": [[1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]]},
 	"potion": {"kind": "suffix", "stat": "potion", "word": "of Brewing", "slots": [],
-			"tiers": [[4, 6], [7, 10], [11, 14], [15, 18], [19, 23], [24, 30]]},
+			"tiers": [[4, 6], [7, 9], [10, 13], [14, 17], [18, 21], [22, 25], [26, 30]]},
 }
 
 # --- Supports ---
@@ -163,8 +163,8 @@ var roll_pause := 0.06               # shortest wait before the next roll
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
-var monster_health := [30.0, 49.0, 110.0, 216.0, 405.0, 706.0, 1166.0]
-var monster_damage := [8.0, 15.0, 24.0, 35.0, 48.0, 62.0, 82.5]
+var monster_health := [30.0, 50.0, 108.0, 217.0, 400.0, 673.0, 1193.0]
+var monster_damage := [8.0, 15.0, 24.0, 33.5, 46.5, 60.5, 84.0]
 var monster_speed := 4.6
 var monster_attack_range := 1.7      # starts its attack this close
 var monster_attack_reach := 2.3      # the strike can hit this far
