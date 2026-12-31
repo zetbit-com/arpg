@@ -85,7 +85,7 @@ better graphics and sound.
 - Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
 - The window for making a support has one row for each tier with round icons (`_draw_support`); each support stands in the row of its first tier (`from`), and rows too good for the gem are hidden.
 - Look: flat and cartoon-like, simple shapes with a dark outline, no downloaded models (owner likes a simple, 2D-like look).
-  `themes.gd` has the colors of each map theme (meadow, beach, snow, cave; the map seed picks one), `scenery.gd` trees and flowers,
+  `themes.gd` has the colors of each map theme (meadow, beach, snow, cave, autumn, desert, swamp, lava, each with a name shown by `map_title.gd`; the map seed picks one; `sea` = water or lava instead of walls), `scenery.gd` trees and flowers,
   `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the Mage and Warrior and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
   Tall scenery never stands just south of the path, because the camera looks from there.
 - A raw support first shows the G window to pick the spell. If its 3 sockets are full, the new support always goes to the bag and the player decides (owner asked for this).

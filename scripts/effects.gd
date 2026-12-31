@@ -2,6 +2,7 @@ extends RefCounted
 ## Small particle effects: sparks, smoke, trails, shards and marks on the ground.
 
 const Shapes := preload("res://scripts/shapes.gd")
+const Themes := preload("res://scripts/themes.gd")
 
 
 static func particles(color: Color, end: Color, count: int, size: float, life: float, shape := "ball") -> CPUParticles3D:
@@ -166,7 +167,7 @@ static func scorch(world: Node, spot: Vector3, radius: float) -> void:
 		"snow":
 			mark(world, spot, radius * 0.9, Color(0.36, 0.38, 0.42, 0.8), 14.0)
 			burst(world, spot, Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0), 9, 1.8, 0.7, 1.1, -2.5)
-		"cave":
+		"cave", "lava":
 			mark(world, spot, radius * 0.8, Color(0.03, 0.02, 0.02, 0.7), 8.0)
 			mark(world, spot, radius * 0.5, Color(1.0, 0.35, 0.05, 0.75), 1.6)
 		_:
@@ -263,14 +264,13 @@ void fragment() {
 ## A footprint or a small cloud of dust, depending on the map.
 static func step(world: Node, spot: Vector3, left: bool, way: Vector3) -> void:
 	var side := way.cross(Vector3.UP) * (0.16 if left else -0.16)
-	match world.get_map().theme:
-		"snow": mark(world, spot + side, 0.17, Color(0.36, 0.45, 0.60, 0.75), 9.0)
-		"beach": mark(world, spot + side, 0.16, Color(0.48, 0.36, 0.2, 0.6), 7.0)
+	var look: Dictionary = Themes.ALL[world.get_map().theme]
+	if look.has("print"):
+		mark(world, spot + side, 0.17, look.print, 8.0)
 
 
 static func dust(world: Node, spot: Vector3, count := 8, speed := 2.6) -> void:
-	var color: Color = {"meadow": Color(0.62, 0.52, 0.36), "beach": Color(0.9, 0.78, 0.55), "snow": Color(0.95, 0.98, 1.0),
-			"cave": Color(0.45, 0.42, 0.42)}[world.get_map().theme]
+	var color: Color = Themes.ALL[world.get_map().theme].dust
 	burst(world, Vector3(spot.x, 0.15, spot.z), Color(color, 0.6), Color(color, 0.0), count, speed, 0.34, 0.55, -0.6)
 
 

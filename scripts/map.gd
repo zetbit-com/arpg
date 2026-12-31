@@ -77,24 +77,30 @@ shader_type spatial;
 """ + SHARED + """
 uniform vec3 color_a : source_color;
 uniform vec3 color_b : source_color;
+uniform vec3 shallow : source_color;
+uniform vec3 foam : source_color;
+uniform float glow;    // lava shines
+uniform float speed;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
+	float now = TIME * speed;
 	vec2 p = world.xz * 0.55;
-	p += vec2(sin(p.y * 1.3 + TIME * 0.7), cos(p.x * 1.1 + TIME * 0.6)) * 0.6;
-	float waves = sin(p.x * 1.7 + TIME * 0.5) * cos(p.y * 1.9 - TIME * 0.4);
-	float foam = 1.0 - smoothstep(0.03, 0.06, abs(waves - 0.35));
+	p += vec2(sin(p.y * 1.3 + now * 0.7), cos(p.x * 1.1 + now * 0.6)) * 0.6;
+	float waves = sin(p.x * 1.7 + now * 0.5) * cos(p.y * 1.9 - now * 0.4);
+	float rings = 1.0 - smoothstep(0.03, 0.06, abs(waves - 0.35));
 	vec3 color = mix(color_a, color_b, smoothstep(-0.05, 0.05, waves));
 	// Light and shallow at the shore, with foam that comes and goes.
 	float shore = texture(guide, (world.xz - guide_area.xy) / guide_area.zw).b;
-	color = mix(color, vec3(0.42, 0.82, 0.80), smoothstep(0.02, 0.7, shore) * 0.75);
-	float edge = shore + (soft(world.xz * 1.4 + TIME * 0.25) - 0.5) * 0.3 + sin(TIME * 0.9) * 0.05;
+	color = mix(color, shallow, smoothstep(0.02, 0.7, shore) * 0.75);
+	float edge = shore + (soft(world.xz * 1.4 + now * 0.25) - 0.5) * 0.3 + sin(now * 0.9) * 0.05;
 	float surf = smoothstep(0.42, 0.47, edge) + (smoothstep(0.17, 0.2, edge) - smoothstep(0.23, 0.26, edge)) * 0.7;
-	color = mix(color, vec3(0.95, 0.99, 1.0), clamp(max(surf * 0.9, foam * 0.45), 0.0, 1.0));
+	color = mix(color, foam, clamp(max(surf * 0.9, rings * 0.45), 0.0, 1.0));
 	// Glints of the sun.
 	vec2 g = world.xz * 2.2;
 	float luck = dice(floor(g));
-	float glint = step(0.96, luck) * smoothstep(0.2, 0.05, length(fract(g) - 0.5)) * max(sin(TIME * 2.0 + luck * 900.0), 0.0);
-	ALBEDO = color + glint * 1.2;
+	float glint = step(0.96, luck) * smoothstep(0.2, 0.05, length(fract(g) - 0.5)) * max(sin(now * 2.0 + luck * 900.0), 0.0);
+	ALBEDO = (color + glint * 1.2 * (1.0 - min(glow, 1.0))) * (1.0 - min(glow, 1.0));
+	EMISSION = color * color * glow * 1.25;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
@@ -400,7 +406,7 @@ func trail_at(spot: Vector3) -> float:
 func _build_floor() -> void:
 	var look: Dictionary = Themes.ALL[theme]
 	var ground := _floor.duplicate()
-	if theme == "beach":   # sand below the stones at the shore too
+	if look.has("sea"):   # ground below the stones at the shore too
 		ground.merge(_edge_cells())
 	var boxes: Array[Transform3D] = []
 	for area in _merge(ground):
@@ -446,7 +452,7 @@ func _build_walls() -> void:
 					rock[near] = true
 					next.append(near)
 		edge = next
-	if theme == "beach":
+	if look.has("sea"):
 		_build_sea(look)
 	else:
 		var rock_boxes: Array[Transform3D] = []
@@ -482,7 +488,10 @@ func _build_sea(look: Dictionary) -> void:
 	plane.size = Vector2(700, 700)
 	var sea := MeshInstance3D.new()
 	sea.mesh = plane
-	sea.material_override = _shader(WATER_SHADER, look.wall_top)
+	var water := _shader(WATER_SHADER, look.wall_top)
+	for id: String in look.sea:
+		water.set_shader_parameter(id, look.sea[id])
+	sea.material_override = water
 	sea.position.y = -0.4
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)

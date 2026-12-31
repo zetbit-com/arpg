@@ -17,8 +17,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	offset_left = -SIDE - 24
 	offset_right = -24
-	offset_top = 20
-	offset_bottom = 20 + SIDE
+	offset_top = 44          # the name of the map is above it
+	offset_bottom = 44 + SIDE
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var area: Rect2i = map.area()

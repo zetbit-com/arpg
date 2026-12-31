@@ -2,6 +2,8 @@ extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
 const Tooltip := preload("res://scripts/tooltip.gd")
+const MapTitle := preload("res://scripts/map_title.gd")
+const Themes := preload("res://scripts/themes.gd")
 const Minimap := preload("res://scripts/minimap.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Windows := preload("res://scripts/windows.gd")
@@ -41,6 +43,10 @@ func _ready() -> void:
 	minimap.hero = hero
 	minimap.map = map
 	add_child(minimap)
+
+	var title := MapTitle.new()
+	title.map_name = Themes.ALL[map.theme].name
+	add_child(title)
 
 	var ability_bar := AbilityBar.new()
 	ability_bar.hero = hero

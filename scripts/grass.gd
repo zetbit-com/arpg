@@ -61,6 +61,9 @@ void fragment() {
 const KINDS := {
 	"meadow": {"count": 26, "high": 0.38, "patches": 0.24, "colors": [Color(0.38, 0.62, 0.22), Color(0.55, 0.76, 0.28)]},
 	"beach": {"count": 13, "high": 0.55, "patches": 0.70, "colors": [Color(0.55, 0.60, 0.28), Color(0.72, 0.70, 0.36)]},
+	"autumn": {"count": 20, "high": 0.36, "patches": 0.34, "colors": [Color(0.72, 0.52, 0.18), Color(0.86, 0.68, 0.28)]},
+	"desert": {"count": 6, "high": 0.42, "patches": 0.74, "colors": [Color(0.66, 0.56, 0.28), Color(0.78, 0.66, 0.36)]},
+	"swamp": {"count": 18, "high": 0.52, "patches": 0.46, "colors": [Color(0.24, 0.40, 0.18), Color(0.38, 0.54, 0.24)]},
 	"snow": {"count": 9, "high": 0.32, "patches": 0.68, "colors": [Color(0.52, 0.66, 0.66), Color(0.70, 0.80, 0.84)]},
 }
 
@@ -99,11 +102,11 @@ func _plant(kind: Dictionary) -> void:
 			if thick < kind.patches or _dice.randf() < trail_at.call(spot) * 1.3:
 				continue
 			_add(chunks, cell, spot, kind.high * lerpf(0.7, 1.2, clampf(thick, 0.0, 1.0)), kind.colors)
-	if theme == "meadow":   # hanging over the edge of the walls
+	if theme in ["meadow", "autumn"]:   # hanging over the edge of the walls
 		for cell: Vector2i in edge:
 			for i in 9:
 				var spot := Vector3(cell.x * 2.0 + _dice.randf_range(-1, 1), top, cell.y * 2.0 + _dice.randf_range(-1, 1))
-				_add(chunks, cell, spot, kind.high * 0.9, [Color(0.24, 0.45, 0.18), Color(0.33, 0.56, 0.22)])
+				_add(chunks, cell, spot, kind.high * 0.9, [kind.colors[0].darkened(0.25), kind.colors[1].darkened(0.2)])
 	var shader := Shader.new()
 	shader.code = SHADER
 	_paint = ShaderMaterial.new()
