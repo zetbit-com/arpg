@@ -118,6 +118,7 @@ func _show_update() -> void:
 	elif not Updater.can_update():
 		answer.text = "The newest release is %s" % found.tag.trim_prefix("v")
 		_line("This game was started from its source files.\nIt gets new things with git, not with this button.", 18)
+		_list.move_child(_list.get_child(-1), 2)
 	elif not found.has("asset"):
 		answer.text = "You have the newest version"
 	else:
