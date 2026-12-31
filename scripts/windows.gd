@@ -1,6 +1,7 @@
 extends Control
 ## The menus. G: skill gems and bag. C: equipment and bag. The game is paused while they are open.
 
+const Icons := preload("res://scripts/icons.gd")
 const CELL := 48.0
 const COLUMNS := 10
 const BAG_WIDTH := 590.0
@@ -333,7 +334,7 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 			row.add_child(_text("Empty skill slot", 18, Color(0.5, 0.5, 0.55)))
 			continue
 		var on_click := _pick_spell.bind(skill.id) if pick else Gems.choose.bind(i)
-		var gem := _gem_button(Gems.SKILLS[skill.id].color, 72)
+		var gem := _skill_button(skill.id, 72)
 		gem.pressed.connect(on_click)
 		if pick:
 			_make_clickable(row, on_click)
@@ -433,8 +434,16 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 			useless = owned.level >= raw.level
 			text = "Yours is already level %d" % owned.level if useless \
 					else "Raise yours from level %d to %d" % [owned.level, raw.level]
-		_add_choice(list, Gems.SKILLS[id].name + "\n" + text, Gems.SKILLS[id].color, useless,
-				_cut.bind(Gems.cut_skill.bind(_cutting, id)))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		list.add_child(row)
+		var action := _cut.bind(Gems.cut_skill.bind(_cutting, id))
+		var picture := _skill_button(id, 64)
+		picture.disabled = useless
+		picture.pressed.connect(action)
+		row.add_child(picture)
+		row.add_child(_make_choice(Gems.SKILLS[id].name + "\n" + text, Gems.SKILLS[id].color, useless, action))
+		row.modulate.a = 0.5 if useless else 1.0
 	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
 
 
@@ -898,6 +907,12 @@ func _gold_border(button: Button) -> void:
 		box.set_border_width_all(2)
 
 
+func _skill_button(id: String, side: float) -> Button:
+	var button := _square(side)
+	button.draw.connect(func() -> void: Icons.draw_skill(button, id, Vector2(side, side) / 2.0, side / 2.0 - 3.0))
+	return button
+
+
 func _support_button(id: String, side: float) -> Button:
 	var button := _square(side)
 	button.draw.connect(func() -> void: _draw_support(button, id, Vector2(side, side) / 2.0, side * 0.4))
@@ -905,6 +920,8 @@ func _support_button(id: String, side: float) -> Button:
 
 
 func _item_button(item: Dictionary, side: float) -> Button:
+	if item.kind == "skill":
+		return _skill_button(item.id, side)
 	if item.kind == "support":
 		return _support_button(item.id, side)
 	if item.kind != "gear":

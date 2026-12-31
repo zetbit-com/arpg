@@ -1,6 +1,7 @@
 extends Control
 ## Five slots at the bottom right. Click a slot to choose its skill.
 
+const Icons := preload("res://scripts/icons.gd")
 const SLOT_SIZE := 64.0
 const GAP := 10.0
 
@@ -97,27 +98,8 @@ func _close_menu() -> void:
 
 func _draw_slot(slot: Button, index: int) -> void:
 	var middle := Vector2(SLOT_SIZE, SLOT_SIZE) / 2.0
-	match Skills.slots[index]:
-		"sword":
-			slot.draw_line(middle + Vector2(-14, 14), middle + Vector2(18, -18), Color(0.85, 0.92, 1.0), 6.0, true)
-			slot.draw_line(middle + Vector2(-16, 2), middle + Vector2(-2, 16), Color(0.8, 0.6, 0.25), 5.0, true)
-		"bolt":
-			slot.draw_circle(middle, 13.0, Color(0.6, 0.35, 0.95, 0.5))
-			slot.draw_circle(middle, 8.0, Color(0.85, 0.65, 1.0))
-		"fireball":
-			slot.draw_circle(middle, 19.0, Color(1.0, 0.3, 0.05, 0.5))
-			slot.draw_circle(middle, 13.0, Color(1.0, 0.6, 0.15))
-		"frost":
-			slot.draw_arc(middle, 18.0, 0.0, TAU, 32, Color(0.45, 0.8, 1.0), 4.0, true)
-			for i in 3:
-				var arm := Vector2.from_angle(PI / 2.0 + i * PI / 3.0) * 11.0
-				slot.draw_line(middle - arm, middle + arm, Color(0.85, 0.95, 1.0), 2.5, true)
-		"lightning":
-			slot.draw_polyline(PackedVector2Array([middle + Vector2(8, -21), middle + Vector2(-8, 1),
-					middle + Vector2(6, -1), middle + Vector2(-7, 21)]), Color(0.75, 0.75, 1.0), 5.0, true)
-		"comet":
-			slot.draw_line(middle + Vector2(18, -20), middle + Vector2(-2, 4), Color(0.45, 0.7, 1.0, 0.6), 9.0, true)
-			slot.draw_circle(middle + Vector2(-5, 7), 12.0, Color(0.7, 0.9, 1.0))
+	if Skills.slots[index] != "":
+		Icons.draw_skill(slot, Skills.slots[index], middle, SLOT_SIZE / 2.0 - 3.0)
 	slot.draw_string_outline(ThemeDB.fallback_font, Vector2(0, SLOT_SIZE + 17), Skills.SLOT_NAMES[index],
 			HORIZONTAL_ALIGNMENT_CENTER, SLOT_SIZE, 15, 6, Color(0.05, 0.04, 0.07, 0.9))
 	slot.draw_string(ThemeDB.fallback_font, Vector2(0, SLOT_SIZE + 17), Skills.SLOT_NAMES[index],
