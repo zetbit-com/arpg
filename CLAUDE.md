@@ -19,7 +19,9 @@ First playable version only:
 - [x] Monster that chases, attacks, has health and dies
 - [x] Health on screen, death and instant restart (R)
 - [x] Space dodge roll, like Path of Exile 2: rolls where you walk, no cooldown, cancels a swing, cannot be hurt
-- [ ] Right click skill, with mana on screen
+- [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
+- [x] Potions: 1 health, 2 mana. They refill from kills and over time
+- First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
 more skills and modifiers; levels and small passive tree; more monsters and a boss; random maps;

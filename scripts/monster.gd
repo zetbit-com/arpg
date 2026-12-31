@@ -103,6 +103,7 @@ func _die(push: Vector3) -> void:
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
+	hero.on_kill()
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	tween.tween_property(self, "position", position + push * 0.12, 0.25) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

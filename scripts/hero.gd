@@ -1,10 +1,19 @@
 extends CharacterBody3D
-## The player: WASD to move, mouse to aim, left click to swing, space to roll.
+## The player: WASD to move, mouse to aim, left click to swing,
+## right click for a fireball, space to roll, 1 and 2 to drink potions.
 
 const CHEST_HEIGHT := 0.9
+const Fireball := preload("res://scripts/fireball.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
 var health: float = Tuning.hero_health
+var mana: float = Tuning.hero_mana
+var health_potions: float = Tuning.potion_uses   # 1.5 = one ready, the next half full
+var mana_potions: float = Tuning.potion_uses
+var no_mana_left := 0.0       # above 0 while the mana bar should flash
+var _healing := 0.0           # health still to come from a potion
+var _mana_coming := 0.0
+var _cast_click_left := 0.0
 
 var _aim := Vector3.FORWARD
 var _model: Node3D
@@ -34,14 +43,21 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_click_left = Tuning.attack_click_memory
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_SPACE:
-		_roll_press_left = 0.2
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		_cast_click_left = Tuning.attack_click_memory
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_SPACE: _roll_press_left = 0.2
+			KEY_1: _drink_health()
+			KEY_2: _drink_mana()
 
 
 func _physics_process(delta: float) -> void:
 	if is_dead():
 		return
+	_recover(delta)
 	_attack_left -= delta
+	_cast_click_left -= delta
 	_click_left -= delta
 	_roll_press_left -= delta
 	_roll_pause_left -= delta
@@ -54,7 +70,15 @@ func _physics_process(delta: float) -> void:
 
 	if _attack_left <= 0.0:
 		_update_aim()
-		if _click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var wants_cast := _cast_click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		if wants_cast and mana >= Tuning.fireball_mana:
+			_cast_fireball()
+		elif wants_cast:
+			no_mana_left = 0.25
+			_cast_click_left = 0.0
+		if _attack_left > 0.0:
+			pass
+		elif _click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			_start_attack()
 
 	if _windup_left >= 0.0:
@@ -65,6 +89,51 @@ func _physics_process(delta: float) -> void:
 
 func is_dead() -> bool:
 	return health <= 0.0
+
+
+func on_kill() -> void:
+	_fill_potions(Tuning.potion_per_kill)
+
+
+func _fill_potions(amount: float) -> void:
+	health_potions = minf(health_potions + amount, Tuning.potion_uses)
+	mana_potions = minf(mana_potions + amount, Tuning.potion_uses)
+
+
+## A potion is never wasted when the bar is already full.
+func _drink_health() -> void:
+	if is_dead() or health_potions < 1.0 or health + _healing >= Tuning.hero_health:
+		return
+	health_potions -= 1.0
+	_healing += Tuning.potion_health
+
+
+func _drink_mana() -> void:
+	if is_dead() or mana_potions < 1.0 or mana + _mana_coming >= Tuning.hero_mana:
+		return
+	mana_potions -= 1.0
+	_mana_coming += Tuning.potion_mana
+
+
+func _recover(delta: float) -> void:
+	no_mana_left -= delta
+	_fill_potions(Tuning.potion_per_second * delta)
+	var heal := minf(_healing, Tuning.potion_health / Tuning.potion_time * delta)
+	_healing -= heal
+	health = minf(health + heal, Tuning.hero_health)
+	var drink := minf(_mana_coming, Tuning.potion_mana / Tuning.potion_time * delta)
+	_mana_coming -= drink
+	mana = minf(mana + drink + Tuning.mana_regen * delta, Tuning.hero_mana)
+
+
+func _cast_fireball() -> void:
+	_cast_click_left = 0.0
+	mana -= Tuning.fireball_mana
+	_attack_left = Tuning.fireball_time
+	var ball := Fireball.new()
+	ball.way = _aim
+	ball.position = global_position + Vector3.UP * CHEST_HEIGHT
+	get_parent().add_child(ball)
 
 
 func take_hit(damage: float) -> void:

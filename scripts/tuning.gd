@@ -3,6 +3,26 @@ extends Node
 
 # --- Hero ---
 var hero_health := 100.0
+var hero_mana := 60.0
+var mana_regen := 3.0                # mana that comes back each second
+
+# --- Potions (1 = health, 2 = mana) ---
+var potion_uses := 3.0               # how many you can carry of each
+var potion_health := 50.0            # how much one gives back
+var potion_mana := 40.0
+var potion_time := 0.8               # it works over this many seconds
+var potion_per_kill := 0.25          # 0.25 = four kills refill one potion
+var potion_per_second := 0.04        # 0.04 = one potion every 25 seconds
+
+# --- Fireball (right click) ---
+var fireball_mana := 15.0
+var fireball_damage := 20.0
+var fireball_blast := 2.0            # size of the explosion
+var fireball_catch := 1.0             # how close it must pass to explode on a monster
+var fireball_speed := 19.0
+var fireball_range := 16.0
+var fireball_knockback := 8.0
+var fireball_time := 0.4             # time between casts
 
 # --- Dodge roll (space) ---
 var roll_distance := 4.6

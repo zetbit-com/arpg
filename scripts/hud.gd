@@ -1,27 +1,21 @@
 extends CanvasLayer
-## Health bar and the "you died" screen.
+## Health, mana, potions and the "you died" screen.
 
 var hero: Node3D
 var _health_bar: ProgressBar
-var _health_text: Label
+var _mana_bar: ProgressBar
+var _health_potion: ProgressBar
+var _mana_potion: ProgressBar
 var _death_screen: ColorRect
 
 
 func _ready() -> void:
-	_health_bar = ProgressBar.new()
-	_health_bar.show_percentage = false
-	_health_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_health_bar.offset_left = 40
-	_health_bar.offset_right = 400
-	_health_bar.offset_top = -76
-	_health_bar.offset_bottom = -40
-	_health_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_health_bar.add_theme_stylebox_override("background", _box(Color(0.06, 0.05, 0.07, 0.85)))
-	_health_bar.add_theme_stylebox_override("fill", _box(Color(0.75, 0.12, 0.14)))
-	add_child(_health_bar)
-
-	_health_text = _label("", 20)
-	_health_bar.add_child(_health_text)
+	var red := Color(0.75, 0.12, 0.14)
+	var blue := Color(0.16, 0.34, 0.85)
+	_health_bar = _bar(red, Control.PRESET_BOTTOM_LEFT, Rect2(40, -76, 360, 36))
+	_mana_bar = _bar(blue, Control.PRESET_BOTTOM_RIGHT, Rect2(-400, -76, 360, 36))
+	_health_potion = _potion(red, "1", -74)
+	_mana_potion = _potion(blue, "2", 10)
 
 	_death_screen = ColorRect.new()
 	_death_screen.color = Color(0.08, 0.0, 0.0, 0.65)
@@ -33,15 +27,59 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	_health_bar.max_value = Tuning.hero_health
-	_health_bar.value = hero.health
-	_health_text.text = "%d / %d" % [ceili(hero.health), roundi(Tuning.hero_health)]
+	_fill(_health_bar, hero.health, Tuning.hero_health)
+	_fill(_mana_bar, hero.mana, Tuning.hero_mana)
+	_mana_bar.modulate = Color(2.2, 1.4, 1.4) if hero.no_mana_left > 0.0 else Color.WHITE
+	_fill_potion(_health_potion, hero.health_potions)
+	_fill_potion(_mana_potion, hero.mana_potions)
 	_death_screen.visible = hero.is_dead()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
+
+
+func _fill(bar: ProgressBar, value: float, most: float) -> void:
+	bar.max_value = most
+	bar.value = value
+	bar.get_child(0).text = "%d / %d" % [ceili(value), roundi(most)]
+
+
+## Shows how many are ready. It looks faded when none is.
+func _fill_potion(bar: ProgressBar, uses: float) -> void:
+	bar.max_value = Tuning.potion_uses
+	bar.value = uses
+	bar.get_child(0).text = str(floori(uses + 0.001))
+	bar.modulate.a = 1.0 if uses >= 1.0 else 0.5
+
+
+func _bar(color: Color, corner: Control.LayoutPreset, area: Rect2) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.step = 0.0
+	bar.set_anchors_preset(corner)
+	bar.offset_left = area.position.x
+	bar.offset_top = area.position.y
+	bar.offset_right = area.end.x
+	bar.offset_bottom = area.end.y
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_stylebox_override("background", _box(Color(0.06, 0.05, 0.07, 0.85)))
+	bar.add_theme_stylebox_override("fill", _box(color))
+	bar.add_child(_label("", 20))
+	add_child(bar)
+	return bar
+
+
+func _potion(color: Color, key: String, left: float) -> ProgressBar:
+	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -110, 64, 70))
+	bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
+	bar.get_child(0).add_theme_font_size_override("font_size", 30)
+	var key_label := _label(key, 18)
+	key_label.offset_top = 74
+	key_label.offset_bottom = 28
+	bar.add_child(key_label)
+	return bar
 
 
 func _label(text: String, size: int) -> Label:
