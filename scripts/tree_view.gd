@@ -5,14 +5,19 @@ extends Control
 const GREY := Color(0.62, 0.62, 0.67)
 const GOLD := Color(1.0, 0.80, 0.36)
 const SIZES := {"small": 17.0, "big": 29.0, "key": 38.0, "start": 44.0}
+const FOUND := Color(1.0, 0.35, 0.9)   # no other color of the tree is pink
 const PANEL := 330.0          # width of the list on the left
 
 var tooltip: Control
 var close: Callable
 static var _look := Vector2.INF    # the place in the middle of the screen, remembered while the game runs
 static var _zoom := 0.8
+static var _search := ""
 
 var _hovered := ""
+var _found := {}                   # nodes that fit the search
+var _found_text: Label
+var _box: LineEdit
 var _way: Array[String] = []       # what a click would take
 var _falls: Array[String] = []     # what a right click would give back
 var _dragging := false
@@ -55,6 +60,18 @@ func _build_panel() -> void:
 	column.add_child(_text("Skill tree", 30, Color.WHITE))
 	_points = _text("", 22, GOLD)
 	column.add_child(_points)
+	_box = LineEdit.new()
+	_box.placeholder_text = "Search:  fire, minion, chain ..."
+	_box.text = _search
+	_box.clear_button_enabled = true
+	_box.custom_minimum_size.y = 40
+	_box.add_theme_font_size_override("font_size", 18)
+	_box.text_changed.connect(_look_for)
+	_box.text_submitted.connect(func(_text: String) -> void: _box.release_focus())
+	column.add_child(_box)
+	_found_text = _text("", 16, FOUND)
+	column.add_child(_found_text)
+	_look_for(_search)
 	column.add_child(HSeparator.new())
 	column.add_child(_text("Your tree gives", 17, GREY))
 	var scroll := ScrollContainer.new()
@@ -116,6 +133,40 @@ func _refresh() -> void:
 	_point_at(_hovered)
 
 
+# --- Search ---
+
+## Every word must be somewhere in the name, the numbers or the rule of a node.
+func _look_for(text: String) -> void:
+	_search = text
+	_found = {}
+	var words := text.strip_edges().to_lower().split(" ", false)
+	_found_text.visible = not words.is_empty()
+	if words.is_empty():
+		return
+	for id: String in Passives.nodes:
+		var node: Dictionary = Passives.nodes[id]
+		var all: String = node.name + " " + node.rule
+		for stat: String in node.stats:
+			all += " " + Passives.stat_text(stat, node.stats[stat])
+		all = all.to_lower()
+		var fits := true
+		for word in words:
+			fits = fits and word in all
+		if fits:
+			_found[id] = true
+	_found_text.text = "%d found" % _found.size() if not _found.is_empty() else "Nothing found"
+
+
+## Also easy to see when the whole tree is on the screen.
+func _draw_found() -> void:
+	for id: String in _found:
+		var spot := _on_screen(Passives.nodes[id].at)
+		var r := maxf(SIZES[Passives.nodes[id].kind] * _zoom * 1.55, 13.0) + 2.0 * sin(_time * 4.0)
+		draw_circle(spot, r, Color(FOUND, 0.16), true, -1.0, true)
+		draw_arc(spot, r, 0, TAU, 40, Color(0.05, 0.0, 0.05, 0.8), 7.0, true)
+		draw_arc(spot, r, 0, TAU, 40, FOUND, 3.5, true)
+
+
 # --- Mouse ---
 
 func _middle() -> Vector2:
@@ -144,6 +195,7 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			_point_at(_node_at(event.position))
 	elif event is InputEventMouseButton:
+		_box.release_focus()   # keys work for the game again
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_dragging = true
@@ -244,6 +296,7 @@ func _draw() -> void:
 				_draw_link(id, other)
 	for id: String in Passives.nodes:
 		_draw_node(id)
+	_draw_found()
 
 
 func _draw_link(a: String, b: String) -> void:

@@ -117,6 +117,7 @@ better graphics and sound.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
   Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.
+  Search box: a pink circle around every node whose name, numbers or rule has all the words (owner asked for this).
   The owner finds plain damage nodes boring: big nodes should do something (skills that trigger other skills, chain, split, spread, explode).
   Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
 - Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), a random number (1 to 4) in each map, planned in `map.gd`; the path gets longer when they need the room, with about the same number of normal groups (owner asked for this):
