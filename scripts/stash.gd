@@ -29,7 +29,8 @@ static func _save() -> bool:
 
 
 ## A whole stack from the bag. It leaves the bag only after it is saved here.
-static func put(bag_slot: int) -> void:
+## place: where to put it, when that one is free.
+static func put(bag_slot: int, place := -1) -> void:
 	var item: Dictionary = Gems.bag[bag_slot]
 	if item.is_empty():
 		return
@@ -40,7 +41,7 @@ static func put(bag_slot: int) -> void:
 	if spot >= 0:
 		items[spot].count += item.count
 	else:
-		items[items.find({})] = item.duplicate(true)
+		items[place if place >= 0 and items[place].is_empty() else items.find({})] = item.duplicate(true)
 	if not _save():
 		Gems.message.emit("The stash could not be saved")
 		open()
@@ -50,11 +51,36 @@ static func put(bag_slot: int) -> void:
 	Gems.save_bag()
 
 
-static func take(spot: int) -> void:
+static func move(from: int, to: int) -> void:
+	if from == to:
+		return
+	var item: Dictionary = items[from]
+	items[from] = items[to]
+	items[to] = item
+	Sound.play("socket")
+	_save()
+
+
+## The whole stack on the ground.
+static func throw_out(spot: int) -> void:
 	var item: Dictionary = items[spot]
 	if item.is_empty():
 		return
-	if not Gems.add_item(item):
+	items[spot] = {}
+	_save()
+	Sound.play("roll")
+	Net.local_hero.throw_away(item)
+
+
+## place: the bag slot to put it in, when that one is free.
+static func take(spot: int, place := -1) -> void:
+	var item: Dictionary = items[spot]
+	if item.is_empty():
+		return
+	if place >= 0 and Gems.bag[place].is_empty() and Gems.find_same(item) < 0 and (item.kind == "gear") == (place < Gems.GEAR_SLOTS):
+		Gems.bag[place] = item.duplicate(true)
+		Gems.save_bag()
+	elif not Gems.add_item(item):
 		Gems.message.emit("Your bag is full")
 		return
 	items[spot] = {}

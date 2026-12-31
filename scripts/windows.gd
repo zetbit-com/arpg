@@ -30,6 +30,7 @@ var _marked := {}             # bag slots chosen for it
 var _tree: Control
 var _left: PanelContainer
 var _right: PanelContainer
+var _dragged := {}             # what the mouse is carrying
 var _hover: PanelContainer     # details of the item under the mouse
 var _pin: PanelContainer       # the same for the selected item, with buttons or the crafting menu
 var _pin_from := Rect2()       # the slot it belongs to
@@ -166,13 +167,16 @@ func _fill_gear(list: VBoxContainer) -> void:
 			button.pressed.connect(_select.bind(slot, button))
 			button.gui_input.connect(_on_right_click.bind(Gear.take_off.bind(slot)))
 			button.mouse_entered.connect(_show_hover.bind(button, item, slot))
+			_can_drag(button, "worn", slot, item)
 			button.mouse_exited.connect(_unhover)
 			if _selected is String and _selected == slot:
 				_gold_border(button)
 			row.add_child(button)
 			row.add_child(_text(item.name, 18, Gear.RARITY_COLORS[item.rarity]))
 		else:
-			row.add_child(_square(54))
+			var free := _square(54)
+			_can_drag(free, "worn", slot, {})
+			row.add_child(free)
 			row.add_child(_text(Gear.SLOT_NAMES[slot], 18, Color(0.45, 0.45, 0.5)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
@@ -422,7 +426,9 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 		row.add_theme_constant_override("separation", 12)
 		list.add_child(row)
 		if skill.is_empty():
-			row.add_child(_square(72))
+			var free := _square(72)
+			_can_drag(free, "skill", i, {})
+			row.add_child(free)
 			row.add_child(_text("Empty skill slot", 18, Color(0.5, 0.5, 0.55)))
 			continue
 		var on_click := _pick_spell.bind(skill.id) if pick else Gems.choose.bind(i)
@@ -432,6 +438,7 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 			_make_clickable(row, on_click)
 		else:
 			gem.gui_input.connect(_on_right_click.bind(Gems.unsocket_skill.bind(i)))
+			_can_drag(gem, "skill", i, {"kind": "skill", "id": skill.id})
 		gem.mouse_entered.connect(func() -> void: tooltip.show_for(gem, Skills.describe(skill.id), _left))
 		gem.mouse_exited.connect(tooltip.hide_for)
 		if i == Gems.chosen and not pick:
@@ -465,6 +472,8 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 				continue
 			var id: String = skill.supports[socket]
 			var button := _square(48) if id == "" else _support_button(id, 48)
+			if not pick:
+				_can_drag(button, "socket", [i, socket], {} if id == "" else {"kind": "support", "id": id})
 			button.pressed.connect(on_click)
 			if i == Gems.chosen and not pick:
 				_gold_border(button)
@@ -744,7 +753,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
 	var gems := _bag_grid(list)
 	var hint := _text("Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
-			else "Right click: put it into the stash.\nShift + left click: drop it on the ground." if _page == "stash" else "Left click: options and crafting.   Right click: use or wear.\nShift + left click: drop it on the ground.", 16, GREY)
+			else "Right click, or drag it: put it into the stash.\nDrag it out of the windows to throw it away." if _page == "stash" else "Left click: options and crafting.   Right click: use or wear.\nDrag items to move them. Drag them out to throw them away.", 16, GREY)
 	hint.custom_minimum_size.x = BAG_WIDTH
 	list.add_child(hint)
 	for i in Gems.bag.size():
@@ -754,6 +763,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 			var empty := _square(CELL)
 			if i >= Gems.GEAR_SLOTS:
 				_gem_slot_look(empty)
+			_can_drag(empty, "bag", i, {})
 			place.add_child(empty)
 			continue
 		var button := _item_button(item, CELL)
@@ -772,6 +782,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 			else:
 				button.modulate.a = 0.4
 		else:
+			_can_drag(button, "bag", i, item)
 			button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
 			button.pressed.connect(_select.bind(i, button))
 			if _selected is int and _selected == i:
@@ -784,13 +795,16 @@ func _fill_stash(list: VBoxContainer) -> void:
 	for i in Stash.items.size():
 		var item: Dictionary = Stash.items[i]
 		if item.is_empty():
-			grid.add_child(_square(CELL))
+			var empty := _square(CELL)
+			_can_drag(empty, "stash", i, {})
+			grid.add_child(empty)
 			continue
 		var button := _item_button(item, CELL)
 		if item.count > 1:
 			button.text = str(item.count)
 		button.mouse_entered.connect(_show_hover.bind(button, item, "stash"))
 		button.mouse_exited.connect(_unhover)
+		_can_drag(button, "stash", i, item)
 		var take := func() -> void:
 			Stash.take(i)
 			_rebuild()
@@ -902,6 +916,8 @@ func _draw_mark(button: Button) -> void:
 
 func _show_hover(button: Control, item: Dictionary, slot: Variant) -> void:
 	_unhover()
+	if get_viewport().gui_is_dragging():
+		return
 	if _selected != null and is_same(_selected, slot):
 		return   # its details are already open
 	var hint := ""
@@ -1052,19 +1068,25 @@ func _fill_gear_details(list: VBoxContainer, item: Dictionary, worn: Dictionary)
 			_add_line(table, title, text, color, arrow, right, color)
 
 
-	# The powers of legendary items, one below the other.
-	for one: Dictionary in [item, worn] if two else [item]:
-		if one.has("power"):
-			table = _add_group(groups, Gems.LEGENDARY.darkened(0.3))
-			if is_same(one, worn):
-				table.add_child(_text("You would lose:  " + one.name, 14, GREY))
-			table.add_child(_power_label(one, 560.0 if two else 420.0))
+	# The powers of legendary items, each below its own item.
+	if item.has("power") or worn.has("power"):
+		table = _add_group(groups, Gems.LEGENDARY.darkened(0.3))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		table.add_child(row)
+		var head := _text("Power", 15, GREY)
+		head.custom_minimum_size.x = 84   # the title and the arrow of the lines above
+		head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(head)
+		for one: Dictionary in [item, worn] if two else [item]:
+			row.add_child(_power_label(one, (BAG_WIDTH - 110) / 2.0 if two else 350.0))
 
 
 func _power_label(item: Dictionary, wide: float) -> Label:
-	var label := _text(Gear.power_text(item), 16, Gems.LEGENDARY.lightened(0.3))
+	var label := _text(Gear.power_text(item), 15, Gems.LEGENDARY.lightened(0.3))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = wide
+	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	return label
 
 
@@ -1268,6 +1290,121 @@ func _use_item(slot: int) -> void:
 		_page = "gems"
 		Gems.socket_from_bag(slot)
 	_rebuild.call_deferred()
+
+
+# --- Dragging ---
+# Every slot is a place: "bag", "stash" or "skill" with a number, "worn" with the name of the slot,
+# "socket" with [skill, socket]. What is dropped outside of all windows falls on the ground.
+
+func _can_drag(button: Button, place: String, where: Variant, item: Dictionary) -> void:
+	button.set_drag_forwarding(_start_drag.bind(place, where, item), _can_drop.bind(place, where), _drop.bind(place, where))
+
+
+func _start_drag(_at: Vector2, place: String, where: Variant, item: Dictionary) -> Variant:
+	if item.is_empty() or _recycling:
+		return null
+	_unhover()
+	tooltip.hide_for()
+	var picture := Control.new()
+	picture.z_index = 100
+	var shown := _item_button(item, 56)
+	shown.position = Vector2.ONE * -28.0
+	picture.add_child(shown)
+	_ignore_mouse(picture)
+	set_drag_preview(picture)
+	_dragged = {"place": place, "where": where, "item": item}
+	return _dragged
+
+
+func _can_drop(_at: Vector2, data: Variant, place: String, where: Variant) -> bool:
+	if not (data is Dictionary and data.has("place")) or _recycling:
+		return false
+	var item: Dictionary = data.item
+	match place:
+		"bag":
+			return data.place in ["skill", "socket"] or (item.kind == "gear") == (where < Gems.GEAR_SLOTS)
+		"stash": return data.place in ["bag", "stash"]
+		"worn": return data.place == "bag" and item.kind == "gear"
+		"skill", "socket": return data.place == "bag" and item.kind != "gear"
+	return false
+
+
+func _drop(_at: Vector2, data: Variant, place: String, where: Variant) -> void:
+	_move.call_deferred(data, place, where)
+
+
+func _move(data: Dictionary, place: String, where: Variant) -> void:
+	if not _still_there(data):
+		return   # changed while it was in the air
+	_selected = null
+	_craft_item = {}
+	_craft_result = {}
+	var from: Variant = data.where
+	match [data.place, place]:
+		["bag", "bag"]: Gems.move(from, where)
+		["bag", "stash"]: Stash.put(from, where)
+		["bag", "worn"]: Gear.wear(from)
+		["bag", "skill"], ["bag", "socket"]:
+			var skill: int = where if place == "skill" else where[0]
+			if not Gems.skill_slots[skill].is_empty():
+				Gems.choose(skill)
+			_use_item(from)
+		["stash", "stash"]: Stash.move(from, where)
+		["stash", "bag"]: Stash.take(from, where)
+		["worn", "bag"]:
+			var there: Dictionary = Gems.bag[where]
+			if there.get("id", "") == from:
+				Gear.wear(where)   # the two change places
+			else:
+				Gear.take_off(from, where)
+		["skill", "bag"]: Gems.unsocket_skill(from)
+		["socket", "bag"]: Gems.unsocket_support(from[0], from[1])
+	_rebuild()
+
+
+func _still_there(data: Dictionary) -> bool:
+	match data.place:
+		"bag": return is_same(Gems.bag[data.where], data.item)
+		"stash": return is_same(Stash.items[data.where], data.item)
+		"worn": return is_same(Gear.worn.get(data.where), data.item)
+		"skill": return Gems.skill_slots[data.where].get("id", "") == data.item.id
+		"socket":
+			var skill: Dictionary = Gems.skill_slots[data.where[0]]
+			return not skill.is_empty() and data.where[1] < skill.supports.size() and skill.supports[data.where[1]] == data.item.id
+	return false
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_DRAG_END or _dragged.is_empty():
+		return
+	var data := _dragged   # the viewport has forgotten it already
+	_dragged = {}
+	# Escape also ends a drag, but then the mouse button is still down.
+	if not is_open() or get_viewport().gui_is_drag_successful() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	var mouse := get_global_mouse_position()
+	for panel: Control in [_left, _right, _pin]:
+		if panel and panel.get_global_rect().has_point(mouse):
+			return
+	_throw_out.call_deferred(data)
+
+
+func _throw_out(data: Dictionary) -> void:
+	if not _still_there(data) or hero.is_dead():
+		return
+	_selected = null
+	_craft_item = {}
+	_craft_result = {}
+	match data.place:
+		"bag": Gems.drop(data.where, true)
+		"stash": Stash.throw_out(data.where)
+		"worn":
+			if data.where == "weapon":
+				Gems.message.emit("You need a weapon. Wear another one to swap it")
+			else:
+				Gear.throw_worn(data.where)
+		_: Gems.message.emit("Put it into the bag first")
+	_rebuild()
 
 
 # --- Building blocks ---

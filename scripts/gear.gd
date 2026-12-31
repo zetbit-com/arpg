@@ -234,7 +234,8 @@ func wear(bag_slot: int) -> void:
 	Gems.save_bag()
 
 
-func take_off(slot: String) -> void:
+## place: the bag slot to put it in, when that one is free.
+func take_off(slot: String, place := -1) -> void:
 	if not worn.has(slot):
 		return
 	if slot == "weapon":
@@ -246,8 +247,23 @@ func take_off(slot: String) -> void:
 	var item: Dictionary = worn[slot]
 	worn.erase(slot)
 	Sound.play("socket")
+	if place >= 0 and place < Gems.GEAR_SLOTS and Gems.bag[place].is_empty():
+		Gems.bag[place] = item
+		Gems.save_bag()
+	else:
+		Gems.add_item(item)
 	_save()
-	Gems.add_item(item)
+
+
+func throw_worn(slot: String) -> void:
+	var item: Dictionary = worn.get(slot, {})
+	if item.is_empty() or slot == "weapon":
+		return
+	worn.erase(slot)
+	Sound.play("roll")
+	_save()
+	Gems.changed.emit()
+	Net.local_hero.throw_away(item)
 
 
 # --- Drops ---

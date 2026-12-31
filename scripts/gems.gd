@@ -260,6 +260,23 @@ func save_bag() -> void:
 	_save()
 
 
+## Inside the bag: to a free place, on the same gems, or the two change places.
+func move(from: int, to: int) -> void:
+	if from == to or bag[from].is_empty():
+		return
+	var item: Dictionary = bag[from]
+	var other: Dictionary = bag[to]
+	if item.kind != "gear" and not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
+			and sockets_of(other) == sockets_of(item):
+		other.count += item.count
+		bag[from] = {}
+	else:
+		bag[from] = other
+		bag[to] = item
+	Sound.play("socket")
+	_save()
+
+
 ## Throws one item on the ground, or the whole stack.
 func drop(slot: int, all := false) -> void:
 	var hero: Node3D = Net.local_hero
