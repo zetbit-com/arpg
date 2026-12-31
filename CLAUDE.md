@@ -1,0 +1,34 @@
+# ARPG (Godot 4.8, GDScript)
+
+Small 3D action RPG inspired by Path of Exile 2, Diablo and Torchlight Infinite.
+Names, art and story must be original.
+
+## Working rules (from the owner)
+- The owner does not write code. They play and say what feels wrong. Use simple words.
+- Speed matters most: one small change at a time (minutes), then let them try it.
+- The game stays running on their PC. Say when a restart is needed.
+- Before saying "done": start the game briefly and check there are no errors. No long tests, packing or installers unless asked.
+- If something takes more than about 10 minutes, say so first and suggest a smaller version.
+- New requests that arrive during work are included in it.
+- Commit after each change that works. Local git only, NEVER push.
+
+## Plan
+First playable version only:
+- [x] Arena, fixed camera, WASD, mouse aim, left click attack, practice targets
+- [ ] Damage numbers, camera shake
+- [ ] Monster that chases, attacks, has health and dies
+- [ ] Health and mana on screen, death and instant restart
+- [ ] Right click skill, space dodge roll
+
+Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
+more skills and modifiers; levels and small passive tree; more monsters and a boss; random maps;
+better graphics and sound.
+
+## Decisions
+- Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
+- All tunable numbers are in `scripts/tuning.gd` (autoload `Tuning`).
+- Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.
+- Use `preload`, not `class_name`: the game must run without opening the editor first.
+- Physics layers: 1 walls, 2 hero, 3 monsters (bit value 4). Things that can be hit are in group `enemies` and have `take_hit(damage, push)`.
+- Physics interpolation is on; the camera does its own smoothing.
+- A cloud session cannot run the Windows exe. Test a copy outside this folder with the Linux 4.8 build, under xvfb with `--rendering-driver opengl3`.

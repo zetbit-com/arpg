@@ -1,0 +1,196 @@
+extends CharacterBody3D
+## The player: WASD to move, mouse to aim, left click to swing.
+
+const CHEST_HEIGHT := 0.9
+
+var _aim := Vector3.FORWARD
+var _model: Node3D
+var _sword_pivot: Node3D
+var _slash: MeshInstance3D
+var _slash_material: StandardMaterial3D
+var _attack_left := 0.0       # time until the next swing is allowed
+var _windup_left := -1.0      # time until the current swing lands, -1 = none
+var _click_left := 0.0        # remembers a click made slightly too early
+var _swing_side := 1.0
+var _swing_tween: Tween
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1 | 4
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	_build_body()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_click_left = Tuning.attack_click_memory
+
+
+func _physics_process(delta: float) -> void:
+	_move(delta)
+	_attack_left -= delta
+	_click_left -= delta
+
+	if _attack_left <= 0.0:
+		_update_aim()
+		if _click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_start_attack()
+
+	if _windup_left >= 0.0:
+		_windup_left -= delta
+		if _windup_left < 0.0:
+			_land_attack()
+
+
+func _move(delta: float) -> void:
+	var wish := Vector3.ZERO
+	if Input.is_physical_key_pressed(KEY_W): wish.z -= 1.0
+	if Input.is_physical_key_pressed(KEY_S): wish.z += 1.0
+	if Input.is_physical_key_pressed(KEY_A): wish.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D): wish.x += 1.0
+	var speed: float = Tuning.hero_speed
+	if _attack_left > 0.0:
+		speed *= Tuning.attack_move_factor
+	velocity = velocity.move_toward(wish.normalized() * speed, Tuning.hero_acceleration * delta)
+	move_and_slide()
+	global_position.y = 0.0
+
+
+func _update_aim() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var mouse := get_viewport().get_mouse_position()
+	var spot: Variant = Plane(Vector3.UP, CHEST_HEIGHT).intersects_ray(
+			camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
+	if spot == null:
+		return
+	var direction: Vector3 = spot - global_position
+	direction.y = 0.0
+	if direction.length() > 0.2:
+		_aim = direction.normalized()
+		_model.rotation.y = atan2(-_aim.x, -_aim.z)
+
+
+func _start_attack() -> void:
+	_click_left = 0.0
+	_attack_left = Tuning.attack_time
+	_windup_left = Tuning.attack_windup
+	_swing_side = -_swing_side
+
+	var half := deg_to_rad(Tuning.attack_angle) / 2.0
+	if _swing_tween:
+		_swing_tween.kill()
+	_sword_pivot.rotation.y = -half * _swing_side
+	_swing_tween = create_tween()
+	_swing_tween.tween_property(_sword_pivot, "rotation:y", half * _swing_side, 0.15) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_swing_tween.tween_property(_sword_pivot, "rotation:y", -0.7, 0.18)
+
+
+func _land_attack() -> void:
+	_show_slash()
+	var half := deg_to_rad(Tuning.attack_angle) / 2.0
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var to_enemy := enemy.global_position - global_position
+		to_enemy.y = 0.0
+		var distance := to_enemy.length()
+		if distance > Tuning.attack_range + 0.45:
+			continue
+		# Something touching the hero is hit even at the edge of the swing.
+		if distance > 1.1 and _aim.angle_to(to_enemy) > half:
+			continue
+		if _wall_between(enemy):
+			continue
+		var push := to_enemy.normalized() if distance > 0.01 else _aim
+		enemy.take_hit(Tuning.attack_damage, push * Tuning.attack_knockback)
+
+
+func _wall_between(enemy: Node3D) -> bool:
+	var up := Vector3.UP * CHEST_HEIGHT
+	var query := PhysicsRayQueryParameters3D.create(
+			global_position + up, enemy.global_position + up, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _show_slash() -> void:
+	_slash.visible = true
+	_slash_material.albedo_color.a = 0.75
+	var tween := create_tween()
+	tween.tween_property(_slash_material, "albedo_color:a", 0.0, 0.16)
+	tween.tween_callback(_slash.hide)
+
+
+func _build_body() -> void:
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.45
+	capsule.height = 1.8
+	var shape := CollisionShape3D.new()
+	shape.shape = capsule
+	shape.position.y = 0.9
+	add_child(shape)
+
+	_model = Node3D.new()
+	add_child(_model)
+
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.45
+	body_mesh.height = 1.8
+	_add_part(_model, body_mesh, Vector3(0, 0.9, 0), Color(0.25, 0.55, 0.9))
+
+	var visor := BoxMesh.new()
+	visor.size = Vector3(0.5, 0.16, 0.25)
+	_add_part(_model, visor, Vector3(0, 1.4, -0.35), Color(1.0, 0.85, 0.4))
+
+	_sword_pivot = Node3D.new()
+	_sword_pivot.position.y = 0.95
+	_sword_pivot.rotation.y = -0.7
+	_model.add_child(_sword_pivot)
+	var blade := BoxMesh.new()
+	blade.size = Vector3(0.12, 0.06, 1.6)
+	_add_part(_sword_pivot, blade, Vector3(0, 0, -1.3), Color(0.9, 0.93, 1.0))
+
+	_slash_material = StandardMaterial3D.new()
+	_slash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_slash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_slash_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_slash_material.albedo_color = Color(0.85, 0.95, 1.0, 0.0)
+	_slash = MeshInstance3D.new()
+	_slash.mesh = _make_slash_mesh()
+	_slash.material_override = _slash_material
+	_slash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_slash.position.y = 0.95
+	_slash.visible = false
+	_model.add_child(_slash)
+
+
+func _add_part(parent: Node3D, mesh: PrimitiveMesh, spot: Vector3, color: Color) -> void:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.6
+	mesh.material = material
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = spot
+	parent.add_child(part)
+
+
+## A flat crescent that matches the real reach and width of the swing.
+func _make_slash_mesh() -> ArrayMesh:
+	var steps := 24
+	var outer: float = Tuning.attack_range
+	var points := PackedVector3Array()
+	for i in steps + 1:
+		var t := float(i) / steps
+		var angle := deg_to_rad(Tuning.attack_angle) * (t - 0.5)
+		var direction := Vector3(sin(angle), 0, -cos(angle))
+		var thickness := sin(t * PI) * outer * 0.4
+		points.append(direction * (outer - thickness))
+		points.append(direction * outer)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLE_STRIP, arrays)
+	return mesh
