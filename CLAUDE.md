@@ -96,7 +96,7 @@ better graphics and sound.
 - `map.gd` draws a small guide picture (trail, walls, land) that the ground and water shaders use. `ambience.gd`: petals, snow, dust and dark screen corners. Glow only on colors brighter than 1.
 - Forward+ can be tested in the cloud session with the lavapipe driver (mesa-vulkan-drivers, unpacked without root, `VK_ICD_FILENAMES`); it looks darker than opengl3.
 - With a staff: it stands upright in the right hand, and spells start from the stretched left hand (`_raise_hand`, `_hand_spot` in `hero.gd`; owner asked for this).
-- Releases: `.github/workflows/release.yml`, started by hand on GitHub (Actions > Build and release > Run workflow), builds Windows with `export_presets.cfg` and makes release `v0.1.<run number>`. Version in the menu: `config/version`, "dev" when started from source.
+- Releases: `.github/workflows/release.yml` runs on every push to `main` (owner wants this) or by hand on GitHub, builds Windows with `export_presets.cfg` and makes release `v0.1.<run number>`. Version in the menu: `config/version`, "dev" when started from source.
 - Friends clone or download the repo once and start `Start Game.bat`. `launcher.ps1` gets the newest release into `game/` (not in git), checks its SHA-256, and keeps the old version if anything fails. `play.bat` is only for the owner (needs Godot).
 - Shaders: random numbers only from the whole-number `dice()`. The usual `fract(sin(...))` broke the ground pattern into squares on the graphics card of the owner, and the test driver did not show it.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.

@@ -19,4 +19,4 @@ G gems, C equipment, Esc menu.
 
 ## Making a new version
 
-On GitHub: **Actions > Build and release > Run workflow**.
+Every push to `main` makes one. By hand: **Actions > Build and release > Run workflow**.

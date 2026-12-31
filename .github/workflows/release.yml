@@ -1,9 +1,12 @@
 # Builds the Windows game and puts it on the Releases page.
-# Start it on GitHub: Actions > Build and release > Run workflow.
+# Runs on every push to main, or by hand: Actions > Build and release > Run workflow.
 # Friends get the new version the next time they start the game.
 name: Build and release
 
 on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]   # changes in texts for people need no new version
   workflow_dispatch:
     inputs:
       notes:
@@ -69,7 +72,7 @@ jobs:
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ inputs.notes }}
+          NOTES: ${{ inputs.notes || github.event.head_commit.message }}
         run: |
           echo "v$VERSION" > build/version.txt
           (cd build && zip -9 -q ../InfinitePath-windows.zip InfinitePath.exe InfinitePath.pck version.txt)
