@@ -411,11 +411,12 @@ func _last_effects() -> void:
 		Effects.wave(world, here, Tuning.tree_wildfire_range, Color(1.6, 0.8, 0.25, 0.95), 0.35)
 		Effects.scorch(world, here, Tuning.tree_wildfire_range * 0.6)
 	var full := _max_health * Tuning.tree_shatter_damage
+	var his_seed := Net.map_seed
 	# A moment later, so a chain of bursts can be seen.
 	get_tree().create_timer(0.1, false).timeout.connect(func() -> void:
-		if not is_instance_valid(world) or not world.is_inside_tree():
+		if Net.map_seed != his_seed or Net.world == null or not Net.world.is_inside_tree():   # another map by now
 			return
-		for enemy: Node3D in world.get_tree().get_nodes_in_group("enemies"):
+		for enemy: Node3D in Net.get_tree().get_nodes_in_group("enemies"):
 			var gap := enemy.global_position.distance_to(here)
 			if burst and gap < Tuning.tree_shatter_range + enemy.body_radius():
 				enemy.take_hit(full, (enemy.global_position - here).normalized() * 4.0, false, "cold", 0.6, Passives.ailment_strength("cold"))

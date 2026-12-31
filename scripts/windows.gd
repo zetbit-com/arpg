@@ -165,6 +165,15 @@ func _fill_gear(list: VBoxContainer) -> void:
 			"Armour: %d (blocks %d%%)" % [Gear.total("armour"), roundi(hero.blocked() * 100)],
 			"Regeneration: %d health, %d mana per second" % [int(Gear.total("health_regen")), Tuning.mana_regen + Gear.total("mana_regen")]]:
 		stats.add_child(_text(line, 17, Color(0.8, 0.8, 0.85)))
+	# These only when there is something to show.
+	for extra: Array in [["crit", "Critical chance: %d%%"], ["dodge", "Dodge: %d%% of hits miss you"], ["guard", "Damage taken: -%d%%"], ["leech", "Health for each hit: +%d"],
+			["poison_hit", "Hits poison for %d%% again"], ["minion_damage", "Minion damage: +%d%%"], ["area", "Size of blasts: +%d%%"]]:
+		var value := Gear.total(extra[0])
+		if value > 0.0:
+			stats.add_child(_text(extra[1] % roundi(minf(value, 65.0) if extra[0] == "dodge" else (minf(value, 60.0) if extra[0] == "guard" else value)), 17, Color(0.72, 0.84, 1.0)))
+	var added := Gems.extra_text(Gems.basic_stats(hero.basic_damage(), hero.basic_time()))
+	if added != "":
+		stats.add_child(_text("Added to attacks: " + added, 17, Color(1.0, 0.82, 0.55)))
 
 
 # --- Left side: crafting ---

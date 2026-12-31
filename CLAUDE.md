@@ -116,6 +116,9 @@ better graphics and sound.
 - Items and gems can be dropped (button, or Shift + left click in the bag). Everybody in the group can take them; the host decides who was first (`drop_item`, `take_shared` in `net.gd`). What you dropped yourself is only taken back from very close. Monster and chest loot stays private.
 - Legendary items (orange, `Gems.LEGENDARY`): so far the Jeweler's Orbs (`orbs` in `tuning.gd`). Skill gems start with 2 sockets; Minor sets 3 (monster level 1-19), Major 4 (20-49), Perfect 5 (from 50). About one in 5 maps (`orb_per_map`, `map_worth` is measured: run a count again when the number of monsters changes).
   An orb is never used up when it would change nothing (owner asked for this). The number of sockets is the size of `supports`; an unsocketed gem has `sockets`. Gems from before keep 3. More legendary items will follow.
+- Bosses (`BOSSES` in `boss.gd`): six names, each with a color and an attack of his own (spiral, trail, cage, charge, meteors, thorns), besides strike, circles and orbs. Health is set so that a fight takes about 10-20 seconds.
+- `tools/bot.gd` plays whole maps with all classes and prints how long it takes, how long the boss lives and how much damage the hero takes. Use it after balance changes (see its first lines). Normal monsters stay easy, the owner is fine with that.
+- Bars and flasks are painted by `hud_bar.gd`. Below `danger_health` the edges of the screen turn red.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
   Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.

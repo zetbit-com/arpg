@@ -66,7 +66,7 @@ var skills := {
 	"blink": {"damage": 1.6, "mana": 16.0, "time": 0.2, "blast": 2.6, "wait": 2.2, "range": 10.0, "style": "blink", "look": "shock"},
 	# Warrior
 	"breaker": {"damage": 4.4, "mana": 12.0, "time": 0.6, "reach": 3.2, "angle": 80.0, "targets": 1, "splash": 2.4, "windup": 0.14, "knockback": 10.0},
-	"quake": {"damage": 1.4, "mana": 18.0, "time": 0.6, "blast": 3.4, "ahead": 2.0, "again": 1.3, "again_wait": 1.1, "delay": 0.12, "knockback": 4.0, "look": "quake"},
+	"quake": {"damage": 1.6, "mana": 18.0, "time": 0.6, "blast": 3.4, "ahead": 2.0, "again": 1.3, "again_wait": 1.1, "delay": 0.12, "knockback": 4.0, "look": "quake"},
 	"fissure": {"damage": 2.1, "mana": 15.0, "time": 0.5, "blast": 1.5, "steps": 7, "knockback": 5.0, "look": "fissure"},
 	"cry": {"mana": 20.0, "time": 0.4, "life": 10.0, "wait": 15.0, "gives": {"all_damage": 25, "guard": 20},
 			"does": {"on": "hit", "of": ["strike"], "nth": 3, "do": "cast", "form": "area", "look": "wave", "blast": 3.0, "damage": 0.9}},
@@ -79,10 +79,10 @@ var skills := {
 	"vault": {"damage": 1.1, "mana": 14.0, "time": 0.2, "wait": 2.2, "range": 7.0, "style": "vault", "fly": 0.34, "high": 1.6, "projectiles": 5, "fan": 14.0,
 			"speed": 25.0, "power": 2.5, "look": "arrow", "knockback": 6.0},
 	# Hunter
-	"siege": {"damage": 4.3, "mana": 16.0, "time": 0.8, "speed": 34.0, "range": 18.0, "look": "quarrel", "big": 1.8, "knockback": 16.0},
-	"scatter": {"damage": 0.62, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 9.0, "projectiles": 7, "fan": 7.0, "look": "quarrel", "big": 0.6, "knockback": 6.0},
-	"grenade": {"damage": 2.5, "mana": 16.0, "time": 0.5, "blast": 2.7, "range": 13.0, "delay": 0.5, "look": "grenade", "knockback": 9.0},
-	"ballista": {"damage": 0.8, "mana": 24.0, "time": 0.4, "life": 14.0, "most": 2, "count": 1, "range": 11.0, "every": 0.55, "speed": 30.0, "look": "ballista", "wait": 1.0},
+	"siege": {"damage": 5.0, "mana": 16.0, "time": 0.8, "speed": 34.0, "range": 18.0, "look": "quarrel", "big": 1.8, "knockback": 16.0},
+	"scatter": {"damage": 0.72, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 9.0, "projectiles": 7, "fan": 7.0, "look": "quarrel", "big": 0.6, "knockback": 6.0},
+	"grenade": {"damage": 2.9, "mana": 16.0, "time": 0.5, "blast": 2.7, "range": 13.0, "delay": 0.5, "look": "grenade", "knockback": 9.0},
+	"ballista": {"damage": 0.95, "mana": 24.0, "time": 0.4, "life": 14.0, "most": 2, "count": 1, "range": 11.0, "every": 0.55, "speed": 30.0, "look": "ballista", "wait": 1.0},
 	"rounds": {"mana": 22.0, "time": 0.3, "life": 9.0, "wait": 14.0, "gives": {"fire": 15},
 			"does": {"on": "hit", "of": ["shot"], "pause": 0.12, "do": "cast", "form": "area", "look": "boom", "element": "fire", "blast": 1.9, "damage": 0.7}},
 	"rocket": {"damage": 1.6, "mana": 14.0, "time": 0.2, "blast": 2.8, "wait": 2.4, "range": 11.0, "style": "rocket", "fly": 0.48, "high": 3.4, "knockback": 10.0, "look": "boom"},
@@ -94,7 +94,7 @@ var skills := {
 	"step": {"damage": 2.4, "mana": 10.0, "time": 0.12, "wait": 1.6, "range": 9.0, "style": "dash", "fly": 0.15, "knockback": 2.0},
 	# Summoner
 	"spear": {"damage": 2.7, "mana": 13.0, "time": 0.48, "speed": 28.0, "range": 17.0, "pierce": 2, "look": "bone", "knockback": 5.0},
-	"raise": {"damage": 0.55, "mana": 22.0, "time": 0.5, "life": 30.0, "most": 5, "count": 2, "every": 0.7, "look": "skeleton", "wait": 1.0},
+	"raise": {"damage": 0.45, "mana": 22.0, "time": 0.5, "life": 30.0, "most": 5, "count": 2, "every": 0.7, "look": "skeleton", "wait": 1.0},
 	"spirit": {"damage": 1.8, "mana": 18.0, "time": 0.55, "blast": 2.8, "range": 13.0, "delay": 0.15, "look": "spirit", "knockback": 4.0},
 	"pact": {"mana": 24.0, "time": 0.35, "life": 10.0, "wait": 15.0, "gives": {"minion_damage": 60, "minion_speed": 35, "all_damage": 12}},
 	"grave": {"damage": 1.8, "mana": 15.0, "time": 0.2, "blast": 3.0, "wait": 2.4, "range": 10.0, "style": "blink", "look": "spirit", "bring": true},
@@ -252,7 +252,7 @@ var chill_time := 2.5                # every cold hit slows for this long
 var freeze_time := 2.0               # every freeze makes the next one 50% harder
 var shock_time := 5.0
 var shock_more_damage := 0.3         # 0.3 = shocked monsters take 30% more damage
-var boss_tough := 0.45               # a boss has so much health that its bars need less of it
+var boss_tough := 0.16               # a boss has so much health that its bars need less of it
 
 # --- Supports ---
 # Based on the popular supports of Path of Exile 2. Its support levels 1-5 fit our tiers like this:
@@ -358,13 +358,14 @@ var bomb_size := 2.3
 var caster_circle_size := 2.0
 
 # --- Boss (all damage is compared to one hit of a normal monster) ---
-var boss_health := [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0]   # times a normal monster, at level 1, 10 ... 60
+var boss_health := [32.0, 46.0, 60.0, 74.0, 82.0, 86.0, 88.0]   # times a normal monster, at level 1, 10 ... 60
 var boss_speed := 3.9
 var boss_strike_range := 2.6
 var boss_strike_reach := 3.6
 var boss_strike_damage := 1.6
 var boss_special_every := 3.6        # seconds between circles and orbs
 var boss_special_windup := 0.95      # time to get out of the circle
+var boss_charge_time := 0.75
 var boss_circle_size := 2.7
 var boss_circle_damage := 2.5
 var boss_orb_speed := 8.5
@@ -384,6 +385,8 @@ var basic_damage_per_level := 0.026  # basic attacks have no gem, so they grow w
 var attack_windup := 0.07            # delay between the click and the hit of a melee attack
 var attack_move_factor := 0.45       # walking speed while attacking (1 = full speed)
 var attack_click_memory := 0.2       # a click this early still counts
+
+var danger_health := 0.35            # below this part of the health the edges of the screen turn red
 
 # --- Hit effects ---
 var hit_flash_time := 0.12

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
+const HudBar := preload("res://scripts/hud_bar.gd")
 const Tooltip := preload("res://scripts/tooltip.gd")
 const MapTitle := preload("res://scripts/map_title.gd")
 const Themes := preload("res://scripts/themes.gd")
@@ -24,17 +25,47 @@ var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
 var _message: Label
+var _danger: ColorRect       # red edges when the health is low
+var _danger_paint := ShaderMaterial.new()
 var _message_tween: Tween
+
+
+const DANGER := """
+shader_type canvas_item;
+uniform float strong = 0.0;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float edge = smoothstep(0.55, 1.35, length(p * vec2(0.92, 1.0)));
+	COLOR = vec4(0.75, 0.02, 0.03, edge * strong);
+}
+"""
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   # the menus work while the game is paused
 	var red := Color(0.75, 0.12, 0.14)
 	var blue := Color(0.16, 0.34, 0.85)
+	_danger = ColorRect.new()
+	_danger.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_danger.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var shader := Shader.new()
+	shader.code = DANGER
+	_danger_paint.shader = shader
+	_danger.material = _danger_paint
+	_danger.visible = false
+	add_child(_danger)
 	_health_bar = _bar(red, Control.PRESET_BOTTOM_LEFT, Rect2(40, -76, 360, 36))
 	_mana_bar = _bar(blue, Control.PRESET_BOTTOM_RIGHT, Rect2(-400, -76, 360, 36))
-	_xp_bar = _bar(Color(0.85, 0.65, 0.2), Control.PRESET_CENTER_BOTTOM, Rect2(-230, -28, 460, 18))
-	_xp_bar.get_child(0).add_theme_font_size_override("font_size", 14)
+	_xp_bar = _bar(Color(0.85, 0.65, 0.2), Control.PRESET_CENTER_BOTTOM, Rect2(-230, -24, 460, 12))
+	_xp_bar.thin = true
+	var level: Label = _xp_bar.get_child(0)   # to the left of the bar, on it nobody could read it
+	level.add_theme_font_size_override("font_size", 18)
+	level.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	level.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	level.offset_left = -112
+	level.offset_right = -12
+	level.offset_top = -14
+	level.offset_bottom = 14
 	_hero_health = _small_bar(red)
 	_hero_mana = _small_bar(blue)
 	_boss_bar = _bar(Color(0.55, 0.12, 0.45), Control.PRESET_CENTER_TOP, Rect2(-350, 92, 700, 34))
@@ -106,6 +137,17 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_fill(_health_bar, hero.health, hero.max_health())
 	_fill(_mana_bar, hero.mana, hero.max_mana())
+	var part: float = hero.health / hero.max_health()
+	_danger.visible = part < Tuning.danger_health and not hero.is_dead()
+	if _danger.visible:
+		var worse: float = 1.0 - part / Tuning.danger_health
+		_danger_paint.set_shader_parameter("strong", (0.35 + 0.55 * worse) * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.007)))
+	# With a window open messages go below it, so they do not stand on its title.
+	var low := Net.menu_open == "window"
+	_message.anchor_top = 1.0 if low else 0.0
+	_message.anchor_bottom = _message.anchor_top
+	_message.offset_top = -240.0 if low else 46.0
+	_message.offset_bottom = _message.offset_top + 36.0
 	_xp_bar.max_value = Progress.needed()
 	_xp_bar.value = Progress.xp if Progress.level < Tuning.max_level else Progress.needed()
 	_xp_bar.get_child(0).text = "Level %d" % Progress.level
@@ -131,6 +173,7 @@ func _process(_delta: float) -> void:
 		_boss_bar.max_value = 1.0
 		_boss_bar.value = boss.health_part()
 		_boss_bar.get_child(0).text = boss.title
+		_boss_bar.color = boss.bar_color()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -144,8 +187,7 @@ func _small_bar(color: Color) -> ProgressBar:
 	var bar := _bar(color, Control.PRESET_TOP_LEFT, Rect2(0, 0, 92, 10))
 	bar.get_child(0).visible = false
 	bar.visible = false
-	for look: String in ["background", "fill"]:
-		(bar.get_theme_stylebox(look) as StyleBoxFlat).set_corner_radius_all(2)
+	bar.thin = true
 	return bar
 
 
@@ -190,28 +232,24 @@ func _fill_potion(bar: ProgressBar, uses: float) -> void:
 
 
 func _bar(color: Color, corner: Control.LayoutPreset, area: Rect2) -> ProgressBar:
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.step = 0.0
+	var bar := HudBar.new()
+	bar.color = color
 	bar.set_anchors_preset(corner)
 	bar.offset_left = area.position.x
 	bar.offset_top = area.position.y
 	bar.offset_right = area.end.x
 	bar.offset_bottom = area.end.y
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_theme_stylebox_override("background", _box(Color(0.06, 0.05, 0.07, 0.85)))
-	bar.add_theme_stylebox_override("fill", _box(color))
 	bar.add_child(_label("", 20))
 	add_child(bar)
 	return bar
 
 
 func _potion(color: Color, key: String, left: float) -> ProgressBar:
-	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -130, 64, 70))
-	bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
+	var bar := _bar(color, Control.PRESET_CENTER_BOTTOM, Rect2(left, -132, 62, 74))
+	bar.flask = true
 	var key_label := _label(key, 18)
-	key_label.offset_top = 74
-	key_label.offset_bottom = 28
+	key_label.offset_top = 80
+	key_label.offset_bottom = 24
 	bar.add_child(key_label)
 	return bar
 
@@ -227,10 +265,3 @@ func _label(text: String, size: int) -> Label:
 	label.add_theme_font_size_override("font_size", size)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
-
-
-func _box(color: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(6)
-	return box
