@@ -230,7 +230,7 @@ func describe(skill: String) -> Array:
 
 func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.damage > 0.0:
-		var damage := "Damage: %d" % roundi(stats.damage)
+		var damage := "Damage: %s" % Tuning.short(stats.damage)
 		if stats.projectiles > 1:
 			damage += " x %d projectiles" % stats.projectiles
 		elif stats.ticks > 1:

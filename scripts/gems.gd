@@ -719,7 +719,7 @@ func _added(main_factor: float, kind: String) -> Dictionary:
 func extra_text(stats: Dictionary) -> String:
 	var parts: Array[String] = []
 	for element: String in stats.extra if stats.damage > 0.0 else {}:
-		parts.append("+%d %s" % [roundi(stats.damage * stats.extra[element][0]), "lightning" if element == "shock" else element])
+		parts.append("+%s %s" % [Tuning.short(stats.damage * stats.extra[element][0]), "lightning" if element == "shock" else element])
 	return ", ".join(parts)
 
 

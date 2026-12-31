@@ -6,7 +6,7 @@ var _color := Color(1.0, 0.92, 0.55)
 
 
 func setup(amount: float, spot: Vector3, color := Color(1.0, 0.92, 0.55)) -> Label3D:
-	text = str(roundi(amount))
+	text = Tuning.short(amount)
 	_start = spot + Vector3(randf_range(-0.35, 0.35), 0, 0)
 	_color = color
 	return self

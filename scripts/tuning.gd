@@ -522,6 +522,19 @@ func monster_at_level(table: Array, level: int) -> float:
 	return at_level(table, level) * pow(last / float(table[table.size() - 2]), maxi(level - max_level, 0) / 10.0)
 
 
+## Easy to read: 950, 5k, 12.4k, 100k, 1.22M, 3B.
+func short(number: float) -> String:
+	var names := ["", "k", "M", "B", "T"]
+	var step := 0
+	while absf(number) >= 999.5 and step < names.size() - 1:
+		number /= 1000.0
+		step += 1
+	if step == 0:
+		return str(roundi(number))
+	var digits := 2 if absf(number) < 9.995 else (1 if absf(number) < 99.95 else 0)
+	return String.num(number, digits).trim_suffix(".0") + names[step]
+
+
 func at_level(table: Array, level: int) -> float:
 	var spot := level / 10.0 if level >= 10 else (level - 1) / 9.0
 	var i := mini(int(spot), table.size() - 2)

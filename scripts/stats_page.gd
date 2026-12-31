@@ -28,8 +28,8 @@ func _attack() -> Array:
 		full += hero.basic_damage() * basic.extra[element][0]
 	var crit := minf(Gear.total("crit"), 100.0)
 	var lines := [
-		["Weapon damage", "%d" % roundi(Gear.weapon_damage())],
-		["Basic attack", "%d" % roundi(full)],
+		["Weapon damage", Tuning.short(Gear.weapon_damage())],
+		["Basic attack", Tuning.short(full)],
 		["Attacks per second", "%.1f" % (1.0 / hero.basic_time())],
 		["Skill damage", _percent(Gear.total("spell"))],
 		["Skill speed", _percent(Gear.total("cast_speed"))],
@@ -73,7 +73,7 @@ func _defence() -> Array:
 		["   stops", "%d%% of damage" % roundi(hero.blocked() * 100)],
 		["Hits that miss you", "%d%%" % roundi(dodge)],
 		["Damage taken", _percent(-guard) if guard != 0.0 else "normal"],
-		["You can take", "%d damage" % roundi(hero.max_health() / through)],
+		["You can take", Tuning.short(hero.max_health() / through) + " damage"],
 		["Health per second", "+%d" % roundi(Gear.total("health_regen"))],
 	]
 	_extra(lines, "Health for each hit", "+%d" % roundi(Gear.total("leech")), Gear.total("leech"))

@@ -563,7 +563,7 @@ func _stats_text(id: String) -> String:
 	var stats := Gems.spell_stats(id)
 	var parts: Array[String] = []
 	if stats.damage > 0.0:
-		var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
+		var text := "%s damage (%d%% of weapon)" % [Tuning.short(stats.damage), roundi(stats.percent * 100)]
 		var times: int = maxi(stats.projectiles, stats.ticks) if stats.jumps == 0 else stats.jumps + 1
 		parts.append(text + (" x %d" % times if times > 1 else ""))
 	parts.append("%d mana" % ceili(stats.mana))

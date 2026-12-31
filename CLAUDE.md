@@ -132,6 +132,7 @@ better graphics and sound.
 - Shards and orbs fly to the hero by themselves. The Gauntlet (map device) is a map with all six bosses: curse "gauntlet".
 - Difficulty (menu, or map device): `Tuning.tiers`, chosen per character (`Progress.tier`), counts from the next map (`Net.trip.tier`, read by `Net.mod`).
 - Stash (`stash.gd`): 120 places shared by all characters, opened from the bag anywhere or at the chest in the hideout.
+- Big numbers are shown with `Tuning.short` (5k, 1.22M, 3B). Items are dragged with `_can_drag` in `windows.gd`; dropped outside the windows they fall on the ground.
 - F1 opens the test page (`debug_window.gd`): test characters, levels, loot, jumping to bosses and events. It only works when started with play.bat, not in a release (`allowed()`). When something new can drop or appear, add a button for it there.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
