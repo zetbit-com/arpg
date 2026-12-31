@@ -4,16 +4,16 @@ extends Node
 # --- Hero ---
 var hero_health := 100.0
 var hero_mana := 60.0
-var hero_health_per_level := 6.0
+var hero_health_per_level := 8.0
 var hero_mana_per_level := 1.5
-var hero_damage_per_level := 0.015   # weapon damage grows 1.5% of its value with every hero level
+var hero_damage_per_level := 0.03    # all damage grows 3% with every hero level
 var start_weapon := "staff"          # later this comes from the class
 var start_weapon_damage := 10
 var weapon_drop_same := 0.8          # chance that a dropped weapon is the type you use
 
 # --- Levels ---
 var max_level := 60
-var kills_first_level := 12.0        # kills needed for level 2
+var kills_first_level := 8.0         # kills needed for level 2
 var kills_more_each_level := 1.6     # every next level needs this many more
 var armour_base := 50.0              # armour / (armour + base + per level) = part of the damage that is blocked
 var armour_per_level := 8.0
@@ -160,11 +160,17 @@ var roll_distance := 4.6
 var roll_time := 0.34                # nothing can hurt you during the roll
 var roll_pause := 0.06               # shortest wait before the next roll
 
+# --- Difficulty ---
+# While levelling the game is a bit on the easy side: monsters have only this part of the
+# health and damage below. At the highest level they have all of it. 1.0 = no help.
+var easy_health := 0.8
+var easy_damage := 0.75
+
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
-var monster_health := [30.0, 50.0, 108.0, 217.0, 400.0, 673.0, 1193.0]
-var monster_damage := [8.0, 15.0, 24.0, 33.5, 46.5, 60.5, 84.0]
+var monster_health := [30.0, 73.0, 182.0, 377.0, 712.0, 1259.0, 2428.0]
+var monster_damage := [8.0, 21.5, 33.5, 46.0, 64.5, 86.5, 121.0]
 var monster_speed := 4.6
 var monster_attack_range := 1.7      # starts its attack this close
 var monster_attack_reach := 2.3      # the strike can hit this far
@@ -172,6 +178,24 @@ var monster_windup := 0.5            # warning time (orange glow) before the str
 var monster_rest := 0.8              # pause after a strike
 var monster_lunge_speed := 7.0
 var monster_wake_range := 17.5       # waits until you are this close (the top of the screen is about 14 away)
+
+# --- Boss (all damage is compared to one hit of a normal monster) ---
+var boss_health := [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0]   # times a normal monster, at level 1, 10 ... 60
+var boss_speed := 3.9
+var boss_strike_range := 2.6
+var boss_strike_reach := 3.6
+var boss_strike_damage := 1.6
+var boss_special_every := 3.6        # seconds between circles and orbs
+var boss_special_windup := 0.95      # time to get out of the circle
+var boss_circle_size := 2.7
+var boss_circle_damage := 2.5
+var boss_orb_speed := 8.5
+var boss_orb_damage := 1.2
+var boss_worth_kills := 10.0         # experience and potion refill
+var boss_gear := 3                   # items it drops, the first one is always rare
+var boss_rare_chance := 0.3          # for the others, the rest is magic
+var boss_shards := [8, 14]
+var boss_gem_chance := 0.35          # when a gem already dropped in this map, otherwise it is certain
 
 # --- Hero movement ---
 var hero_speed := 7.0
@@ -214,9 +238,10 @@ var map_steps := 9                   # number of straight parts, more = longer m
 var map_width := 13.0                # average width of the path
 var map_rocks := 0.16                # how often a big stone stands in the path
 var first_pack_distance := 24.0      # no monsters closer to the start than this
-var pack_spacing := 17.0             # distance between groups of monsters
-var pack_smallest := 3
-var pack_biggest := 6
+# These grow with your level. Values at level 1, 10, 20, 30, 40, 50 and 60.
+var pack_spacing := [21.0, 19.0, 18.0, 17.0, 16.0, 15.0, 14.0]   # distance between groups
+var pack_smallest := [2, 2, 3, 3, 4, 4, 5]
+var pack_biggest := [2, 4, 5, 6, 6, 7, 8]
 
 
 ## Reads a table with values at level 1, 10, 20 ... 60.

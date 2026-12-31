@@ -5,6 +5,7 @@ var hero: Node3D
 var _time := 0.0
 var _ring: MeshInstance3D
 var _used := false
+var _ready_to_use := false   # not while the hero already stands in it
 
 
 func _ready() -> void:
@@ -39,7 +40,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_ring.scale = Vector3.ONE * (1.0 + sin(_time * 3.0) * 0.06)
-	if _used or hero.is_dead() or hero.global_position.distance_to(global_position) > 1.1:
+	var distance := hero.global_position.distance_to(global_position)
+	if distance > 2.2:
+		_ready_to_use = true
+	if _used or not _ready_to_use or hero.is_dead() or distance > 1.1:
 		return
 	_used = true
 	Sound.play("cut")

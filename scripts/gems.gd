@@ -39,6 +39,7 @@ var bag: Array = []
 var skill_slots: Array = []
 var shards := 0   # the crafting currency
 var title_shown := false
+var gem_dropped := false   # in this map
 var chosen := 0   # supports from the bag go into the spell in this slot
 
 
@@ -372,15 +373,37 @@ func bolt_stats(damage: float, time: float) -> Dictionary:
 ## Which gem a dead monster leaves, {} = nothing. The very first one is always a skill gem.
 func roll_drop(monster_level: int) -> Dictionary:
 	if _has_no_spell() and get_tree().get_nodes_in_group("loot").is_empty():
+		gem_dropped = true
 		return {"kind": "raw_skill", "id": "", "level": 1}
 	var roll := randf()
 	if roll < Tuning.drop_support_gem:
+		gem_dropped = true
 		return {"kind": "raw_support", "id": "", "level": 1}
 	if roll < Tuning.drop_support_gem + Tuning.drop_skill_gem:
-		var usual := 1 + int((monster_level - 1) / Tuning.gem_level_every)
-		var level := clampi(usual + randi_range(-1, 1), 1, MAX_LEVEL)
-		return {"kind": "raw_skill", "id": "", "level": level}
+		gem_dropped = true
+		return _raw_skill(monster_level)
 	return {}
+
+
+func _raw_skill(monster_level: int) -> Dictionary:
+	var usual := 1 + int((monster_level - 1) / Tuning.gem_level_every)
+	return {"kind": "raw_skill", "id": "", "level": clampi(usual + randi_range(-1, 1), 1, MAX_LEVEL)}
+
+
+## A boss drops gear, shards, and a gem for certain if none dropped in this map.
+func boss_drops(boss_level: int) -> Array:
+	var drops := []
+	for i in Tuning.boss_gear:
+		var rarity := 2 if i == 0 or randf() < Tuning.boss_rare_chance else 1
+		drops.append(Gear.make(Gear.SLOTS.pick_random(), rarity, boss_level))
+	drops.append({"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.boss_shards[0], Tuning.boss_shards[1])})
+	if not gem_dropped or randf() < Tuning.boss_gem_chance:
+		if _has_no_spell() or randf() < 0.5:
+			drops.append(_raw_skill(boss_level))
+		else:
+			drops.append({"kind": "raw_support", "id": "", "level": 1})
+	gem_dropped = true
+	return drops
 
 
 func roll_shards() -> Dictionary:

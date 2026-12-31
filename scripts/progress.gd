@@ -31,10 +31,10 @@ func needed() -> float:
 	return Tuning.kills_first_level + Tuning.kills_more_each_level * (level - 1)
 
 
-func gain_kill() -> void:
+func gain_kill(worth := 1.0) -> void:
 	if level >= Tuning.max_level:
 		return
-	xp += 1.0
+	xp += worth
 	while level < Tuning.max_level and xp >= needed():
 		xp -= needed()
 		level += 1

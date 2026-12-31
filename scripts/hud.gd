@@ -9,6 +9,7 @@ var hero: Node3D
 var _health_bar: ProgressBar
 var _mana_bar: ProgressBar
 var _xp_bar: ProgressBar
+var _boss_bar: ProgressBar
 var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
@@ -26,6 +27,8 @@ func _ready() -> void:
 	_xp_bar.get_child(0).offset_top = -28
 	_xp_bar.get_child(0).offset_bottom = -20
 	_xp_bar.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_boss_bar = _bar(Color(0.55, 0.12, 0.45), Control.PRESET_CENTER_TOP, Rect2(-350, 92, 700, 34))
+	_boss_bar.visible = false
 	_health_potion = _potion(red, "1", -74)
 	_mana_potion = _potion(blue, "2", 10)
 
@@ -73,6 +76,12 @@ func _process(_delta: float) -> void:
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)
 	_death_screen.visible = hero.is_dead()
+	var boss := get_tree().get_first_node_in_group("boss")
+	_boss_bar.visible = boss != null and boss.is_awake()
+	if _boss_bar.visible:
+		_boss_bar.max_value = 1.0
+		_boss_bar.value = boss.health_part()
+		_boss_bar.get_child(0).text = boss.title
 
 
 func _unhandled_input(event: InputEvent) -> void:

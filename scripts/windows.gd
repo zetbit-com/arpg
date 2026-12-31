@@ -112,6 +112,8 @@ func _fill_gear(list: VBoxContainer) -> void:
 	stats.add_theme_constant_override("h_separation", 40)
 	list.add_child(stats)
 	for line: String in [
+			"From your level: +%d health" % (Tuning.hero_health_per_level * (Progress.level - 1)),
+			"From your level: +%d%% damage" % roundi(Tuning.hero_damage_per_level * (Progress.level - 1) * 100),
 			"Health: %d" % hero.max_health(), "Mana: %d" % hero.max_mana(),
 			"Weapon damage: %d" % roundi(Gear.weapon_damage()),
 			"Basic attack: %d damage, %.1f per second" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()],

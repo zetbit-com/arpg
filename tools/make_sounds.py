@@ -52,3 +52,4 @@ save("cut", mix((0, norm(band(noise(.05), 2500, 9000)) * decay(.05, 80, .001)), 
 save("no_mana", sweep(210, 150, .13) * decay(.13, 20), .4)
 save("level_up", mix(*[(i * .09, np.sin(2 * np.pi * f * t(.7)) * decay(.7, 5) * .5) for i, f in enumerate([523, 659, 784, 1047])]), .45)
 save("bolt", mix((0, sweep(900, 380, .13) * decay(.13, 22)), (0, norm(band(noise(.1), 1500, 6000)) * decay(.1, 40) * .3)), .32)
+save("roar", band(np.sign(sweep(95, 48, .9)) * .6 + noise(.9) * .5, 40, 650) * bump(.9, .25), .7)

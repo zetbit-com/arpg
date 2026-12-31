@@ -123,6 +123,10 @@ func walk_speed() -> float:
 	return Tuning.hero_speed * (1.0 + Gear.total("move_speed") / 100.0)
 
 
+func is_rolling() -> bool:
+	return _roll_left > 0.0
+
+
 func is_dead() -> bool:
 	return health <= 0.0
 
@@ -155,12 +159,12 @@ func _use_skills() -> void:
 		return
 
 
-func on_kill() -> void:
-	_fill_potions(Tuning.potion_per_kill)
+func on_kill(worth := 1.0) -> void:
+	_fill_potions(Tuning.potion_per_kill * worth)
 	if not is_dead():
 		health = minf(health + Gear.total("health_kill"), max_health())
 		mana = minf(mana + Gear.total("mana_kill"), max_mana())
-	Progress.gain_kill()
+	Progress.gain_kill(worth)
 
 
 func _on_level_up() -> void:
@@ -169,7 +173,8 @@ func _on_level_up() -> void:
 	health = max_health()
 	mana = max_mana()
 	Sound.play("level_up")
-	Gems.message.emit("Level %d!   +1 skill point" % Progress.level)
+	Gems.message.emit("Level %d!   +%d health   +%d%% damage   +1 skill point" % [Progress.level,
+			Tuning.hero_health_per_level, roundi(Tuning.hero_damage_per_level * 100)])
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.8, 0.35)
 	light.light_energy = 12.0
@@ -406,7 +411,7 @@ func _land_attack() -> void:
 		var to_enemy := enemy.global_position - global_position
 		to_enemy.y = 0.0
 		var distance := to_enemy.length()
-		if distance > Tuning.attack_range + 0.45:
+		if distance > Tuning.attack_range + enemy.body_radius():
 			continue
 		# Something touching the hero is hit even at the edge of the swing.
 		if distance > 1.1 and _aim.angle_to(to_enemy) > half:

@@ -36,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	global_position += step
 	_flown += step.length()
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if _flat_distance(enemy) < stats.catch and not _burned.has(enemy):
+		if _flat_distance(enemy) < stats.catch + enemy.body_radius() - 0.45 and not _burned.has(enemy):
 			_explode()
 			if _pierce_left <= 0:
 				queue_free()
@@ -85,7 +85,7 @@ func _explode() -> void:
 		Sound.play("explosion")
 	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + 0.45:
+		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + enemy.body_radius():
 			continue
 		var target := enemy.global_position
 		target.y = global_position.y

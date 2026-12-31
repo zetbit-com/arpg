@@ -23,6 +23,12 @@ func _ready() -> void:
 	_match_gems()
 
 
+func start_over() -> void:
+	slots = ["bolt", "", "", "", ""]
+	_seen = ["sword", "bolt"]
+	assign(0, "bolt")
+
+
 func fits_weapon(skill: String) -> bool:
 	return WEAPONS[skill] == Gear.weapon_type()
 

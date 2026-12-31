@@ -4,6 +4,7 @@ extends Node3D
 const Map := preload("res://scripts/map.gd")
 const Portal := preload("res://scripts/portal.gd")
 const Hero := preload("res://scripts/hero.gd")
+const Boss := preload("res://scripts/boss.gd")
 const Monster := preload("res://scripts/monster.gd")
 const Hud := preload("res://scripts/hud.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
@@ -13,6 +14,7 @@ var _map: Node3D
 
 
 func _ready() -> void:
+	Gems.gem_dropped = false
 	_build_light()
 	_map = Map.new()
 	add_child(_map)
@@ -28,10 +30,12 @@ func _ready() -> void:
 	hud.hero = _hero
 	add_child(hud)
 
-	var portal := Portal.new()
-	portal.hero = _hero
-	portal.position = _map.end_point()
-	add_child(portal)
+	var boss := Boss.new()
+	boss.hero = _hero
+	boss.map = _map
+	boss.position = _map.end_point()
+	boss.defeated.connect(_open_portal)
+	add_child(boss)
 
 	for pack: PackedVector3Array in _map.packs:
 		var friends: Array[Node3D] = []
@@ -43,6 +47,13 @@ func _ready() -> void:
 			monster.pack = friends
 			friends.append(monster)
 			add_child(monster)
+
+
+func _open_portal() -> void:
+	var portal := Portal.new()
+	portal.hero = _hero
+	portal.position = _map.end_point()
+	add_child(portal)
 
 
 func _build_light() -> void:

@@ -4,6 +4,7 @@ extends Node
 ## file as the last autoload, and start it with --headless.
 
 const HEROES := 60
+var _kills := 0
 const LEVELS := [1, 10, 20, 30, 40, 50, 60]
 
 
@@ -63,16 +64,27 @@ func _score(hero) -> float:
 func _play(hero, kills: int) -> void:
 	for i in kills:
 		var gem: Dictionary = Gems.roll_drop(Progress.level)
-		# One skill gem in three goes into the main spell.
-		if gem.get("kind", "") == "raw_skill" and randf() < 0.34:
-			Gems.skill_slots[0].level = maxi(Gems.skill_slots[0].level, gem.level)
-		var item: Dictionary = Gear.roll_drop(Progress.level)
-		if item.is_empty():
-			continue
-		var old: Dictionary = Gear.worn.get(item.id, {})
-		var before := _score(hero)
-		Gear.worn[item.id] = item
-		if _score(hero) < before:
-			Gear.worn[item.id] = old
-			if old.is_empty():
-				Gear.worn.erase(item.id)
+		_take(hero, gem)
+		_take(hero, Gear.roll_drop(Progress.level))
+		# A boss after about every 30 kills at level 1, 95 at level 60. It counts for 10 kills.
+		_kills += 1
+		if _kills >= 20 + Progress.level * 1.1:
+			_kills = 0
+			for drop: Dictionary in Gems.boss_drops(Progress.level):
+				_take(hero, drop)
+			Gems.gem_dropped = false
+
+
+func _take(hero, item: Dictionary) -> void:
+	# One skill gem in three goes into the main spell.
+	if item.get("kind", "") == "raw_skill" and randf() < 0.34:
+		Gems.skill_slots[0].level = maxi(Gems.skill_slots[0].level, item.level)
+	if item.get("kind", "") != "gear":
+		return
+	var old: Dictionary = Gear.worn.get(item.id, {})
+	var before := _score(hero)
+	Gear.worn[item.id] = item
+	if _score(hero) < before:
+		Gear.worn[item.id] = old
+		if old.is_empty():
+			Gear.worn.erase(item.id)

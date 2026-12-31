@@ -84,7 +84,7 @@ func _carve() -> void:
 	for i in path.size():
 		var width: float = Tuning.map_width / 2.0 * (1.0 + noise.get_noise_1d(i * 5.0) * 0.7)
 		if i == 0 or i == path.size() - 1:
-			width = 9.0
+			width = 9.0 if i == 0 else 13.0   # room for the boss
 		_carve_circle(path[i], width)
 
 
@@ -99,7 +99,7 @@ func _carve_circle(center: Vector3, radius: float) -> void:
 
 ## A few big stones to fight around. The middle of the path stays free.
 func _place_rocks() -> void:
-	for i in range(8, path.size() - 6):
+	for i in range(8, path.size() - 9):
 		if randf() > Tuning.map_rocks:
 			continue
 		var side := Vector3.RIGHT if absf(path[i].x - path[i - 1].x) < 0.1 else Vector3.BACK
@@ -110,10 +110,11 @@ func _place_rocks() -> void:
 
 func _place_packs() -> void:
 	var i := int(Tuning.first_pack_distance / CELL)
-	while i < path.size() - 3:
-		_add_pack(i, randi_range(Tuning.pack_smallest, Tuning.pack_biggest))
-		i += int(Tuning.pack_spacing * randf_range(0.75, 1.25) / CELL)
-	_add_pack(path.size() - 4, Tuning.pack_biggest + 3)   # the portal is guarded
+	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Progress.level))
+	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Progress.level))
+	while i < path.size() - 11:   # the last part belongs to the boss
+		_add_pack(i, randi_range(smallest, biggest))
+		i += int(Tuning.at_level(Tuning.pack_spacing, Progress.level) * randf_range(0.75, 1.25) / CELL)
 
 
 func _add_pack(at: int, count: int) -> void:
@@ -139,6 +140,10 @@ func _is_open(cell: Vector2i) -> bool:
 			if not _floor.has(near) or _rocks.has(near):
 				return false
 	return true
+
+
+func is_free(spot: Vector3) -> bool:
+	return _is_open(_cell_of(spot))
 
 
 func _cell_of(spot: Vector3) -> Vector2i:

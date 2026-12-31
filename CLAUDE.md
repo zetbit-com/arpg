@@ -30,6 +30,8 @@ First playable version only:
 - [x] Game menu (start and Esc) with options and exit
 - [x] Levels 1-60, one skill point each (no use yet), monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
+- [x] Boss at the end of each map (`scripts/boss.gd`, extends `monster.gd`); the portal opens when it dies; more loot, a gem for certain if none dropped in the map
+- [x] Fewer monsters at low levels, more later (`pack_*` tables in `tuning.gd`)
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -59,6 +61,8 @@ better graphics and sound.
 - As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
 - Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
+- Every level gives +8 health and +3% damage (owner asked that levels raise both), besides the skill point.
+- Difficulty: easier side while levelling, like Torchlight Infinite, but still a bit of a challenge (`easy_health`, `easy_damage`).
 - Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.

@@ -11,7 +11,7 @@ func _ready() -> void:
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		var gap := enemy.global_position - global_position
 		gap.y = 0.0
-		if gap.length() > stats.blast + 0.45:
+		if gap.length() > stats.blast + enemy.body_radius():
 			continue
 		var query := PhysicsRayQueryParameters3D.create(global_position, global_position + gap, 1)
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():

@@ -102,20 +102,21 @@ func _show_options() -> void:
 	_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
 		Settings.damage_numbers = on
 		Settings.save())
-	_button("Start over", _ask_start_over)
+	_button("Start fresh from level 1", _ask_start_over)
 	_button("Back", _show_main)
 
 
 func _ask_start_over() -> void:
 	_clear()
 	var label := Label.new()
-	label.text = "This deletes your level, gear, gems and shards."
+	label.text = "This deletes your level, gear, skills, gems and shards."
 	label.add_theme_font_size_override("font_size", 22)
 	_list.add_child(label)
 	_button("Yes, delete everything", func() -> void:
 		Gear.start_over()
 		Progress.start_over()
 		Gems.start_over()
+		Skills.start_over()
 		_close()
 		get_tree().reload_current_scene())
 	_button("No, go back", _show_options)
