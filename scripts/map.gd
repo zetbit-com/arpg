@@ -84,8 +84,10 @@ void fragment() {
 	float surf = smoothstep(0.42, 0.47, edge) + (smoothstep(0.17, 0.2, edge) - smoothstep(0.23, 0.26, edge)) * 0.7;
 	color = mix(color, vec3(0.95, 0.99, 1.0), clamp(max(surf * 0.9, foam * 0.45), 0.0, 1.0));
 	// Glints of the sun.
-	float glint = step(0.985, dice(floor(world.xz * 3.0) + floor(TIME * 1.5)));
-	ALBEDO = color + glint * 0.35;
+	vec2 g = world.xz * 2.2;
+	float luck = dice(floor(g));
+	float glint = step(0.96, luck) * smoothstep(0.2, 0.05, length(fract(g) - 0.5)) * max(sin(TIME * 2.0 + luck * 900.0), 0.0);
+	ALBEDO = color + glint * 1.2;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }

@@ -51,7 +51,7 @@ void vertex() {
 }
 void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	ALBEDO = tint * mix(0.62, 1.22, high);
+	ALBEDO = tint * mix(0.7, 1.3, high);
 	EMISSION = mix(vec3(1.0, 0.16, 0.02), vec3(1.0, 0.62, 0.12), high) * heat * 2.2;
 	ROUGHNESS = 1.0;
 }
@@ -59,7 +59,7 @@ void fragment() {
 
 ## how many tufts in a cell, how high, colors. patches: only where the noise is higher than this.
 const KINDS := {
-	"meadow": {"count": 20, "high": 0.36, "patches": 0.24, "colors": [Color(0.33, 0.56, 0.20), Color(0.46, 0.68, 0.24)]},
+	"meadow": {"count": 26, "high": 0.38, "patches": 0.24, "colors": [Color(0.38, 0.62, 0.22), Color(0.55, 0.76, 0.28)]},
 	"beach": {"count": 13, "high": 0.55, "patches": 0.70, "colors": [Color(0.55, 0.60, 0.28), Color(0.72, 0.70, 0.36)]},
 	"snow": {"count": 9, "high": 0.32, "patches": 0.68, "colors": [Color(0.52, 0.66, 0.66), Color(0.70, 0.80, 0.84)]},
 }
@@ -147,7 +147,7 @@ func _tuft() -> ArrayMesh:
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 5:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 5.0 + 0.5 * (i % 2))
-		var side := way.cross(Vector3.UP) * 0.032
+		var side := way.cross(Vector3.UP) * 0.042
 		var foot := way * 0.05
 		var middle := way * (0.09 + 0.02 * i) + Vector3.UP * 0.55
 		var tip := way * (0.19 + 0.03 * (i % 3)) + Vector3.UP * (0.82 + 0.09 * (i % 3))

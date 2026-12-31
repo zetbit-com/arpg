@@ -8,6 +8,7 @@ const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
 const Shapes := preload("res://scripts/shapes.gd")
+const Effects := preload("res://scripts/effects.gd")
 const HeroLooks := preload("res://scripts/hero_looks.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
@@ -47,6 +48,8 @@ var _roll_press_left := 0.0   # remembers space pressed slightly too early
 var _roll_way := Vector3.FORWARD
 var _body_material: StandardMaterial3D
 var _hurt_tween: Tween
+var _last_print := Vector3.INF
+var _left_foot := false
 
 
 func _ready() -> void:
@@ -78,6 +81,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_leave_prints()
 	if player != 0:
 		_follow_news(delta)
 		return
@@ -213,6 +217,7 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 			_roll_way = way
 			_roll_left = Tuning.roll_time
 			Sound.play("roll")
+			Effects.dust(get_parent(), global_position, 10)
 		"sword": _start_attack()
 		"bolt":
 			Sound.play("bolt")
@@ -286,6 +291,10 @@ func _on_level_up() -> void:
 	Sound.play("level_up")
 	Gems.message.emit("Level %d!   +%d health   +%d%% damage   +1 skill point" % [Progress.level,
 			Tuning.hero_health_per_level, roundi(Tuning.hero_damage_per_level * 100)])
+	var world := get_parent()
+	Effects.wave(world, global_position, 4.0, Color(1.6, 1.2, 0.45, 0.95), 0.5)
+	Effects.wave(world, global_position, 2.4, Color(1.6, 1.4, 0.7, 0.95), 0.7)
+	Effects.burst(world, global_position + Vector3.UP * 0.3, Color(1.0, 0.9, 0.45), Color(1.0, 0.7, 0.2, 0.0), 40, 6.5, 0.17, 1.1, 3.0)
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.8, 0.35)
 	light.light_energy = 12.0
@@ -366,6 +375,7 @@ func _cast(spell: String) -> void:
 func _release(spell: String, stats: Dictionary) -> void:
 	if player == 0:
 		Net.hero_does(spell, stats, _aim)
+	_staff_flash(Gems.SKILLS[spell].color)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
 	match spell:
 		"fireball":
@@ -392,6 +402,23 @@ func _release(spell: String, stats: Dictionary) -> void:
 			bolt.way = _aim
 			bolt.position = chest
 			get_parent().add_child(bolt)
+
+
+func _staff_flash(color: Color) -> void:
+	var tip: Vector3 = _sword_pivot.global_transform * Vector3(0, 0, -1.93)
+	Effects.burst(get_parent(), tip, color.lightened(0.5), Color(color, 0.0), 8, 2.6, 0.13, 0.35, 0.0)
+	Effects.flash(get_parent(), tip, color, 4.0, 2.5)
+
+
+## Footprints in snow and sand.
+func _leave_prints() -> void:
+	if _last_print == Vector3.INF or global_position.distance_to(_last_print) > 5.0:
+		_last_print = global_position
+	var gap := global_position - _last_print
+	if gap.length() > 0.8 and _roll_left <= 0.0:
+		_left_foot = not _left_foot
+		Effects.step(get_parent(), global_position, _left_foot, gap.normalized())
+		_last_print = global_position
 
 
 ## Where the blasts of one cast go: one, or three with Side Blasts.
@@ -479,6 +506,7 @@ func take_hit(damage: float) -> void:
 ## It cancels a swing, and passes through monsters so you never get trapped.
 func _start_roll() -> void:
 	Sound.play("roll")
+	Effects.dust(get_parent(), global_position, 10)
 	_roll_press_left = 0.0
 	_roll_left = Tuning.roll_time
 	_attack_left = 0.0

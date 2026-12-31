@@ -1,6 +1,9 @@
 extends Node3D
 ## A gem or a piece of gear lying on the ground. F pulls it to the hero from a distance.
 
+const Effects := preload("res://scripts/effects.gd")
+const Shapes := preload("res://scripts/shapes.gd")
+
 var item := {}
 var _hero: Node3D
 var _speed := 6.0
@@ -22,6 +25,7 @@ func _ready() -> void:
 	material.emission_enabled = true
 	material.emission = color
 	material.emission_energy_multiplier = 0.6
+	material.next_pass = Shapes.outline()
 	mesh.material = material
 	_gem = MeshInstance3D.new()
 	_gem.mesh = mesh
@@ -31,6 +35,14 @@ func _ready() -> void:
 		box.material = material
 		_gem.mesh = box
 	add_child(_gem)
+	# The better it is, the higher its light: magic low, rare gear and gems high.
+	var worth: float = 2.6
+	if item.kind == "gear":
+		worth = [0.0, 1.5, 4.2][item.rarity]
+	if worth > 0.0:
+		Effects.pillar(self, Color(color, 0.75), worth, 0.16 if worth < 4.0 else 0.24)
+	if worth > 4.0:
+		Effects.trail(self, Color(color.lightened(0.4), 0.9), Color(color, 0.0), 8, 0.09, 1.0, 1.4).emission_sphere_radius = 0.5
 
 	var label := Label3D.new()
 	label.text = Gems.item_name(item)

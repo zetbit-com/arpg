@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(_ball(0.28 * size, stats.color, 1.0))
 	add_child(_ball(0.42 * size, stats.color.darkened(0.2), 0.35))
 	if stats.blast > 1.0:
-		add_child(_ball(0.16, Color(1.0, 0.95, 0.6), 1.0))
+		add_child(_ball(0.17, Color(2.2, 1.8, 0.9), 1.0))
 		_trail = Effects.trail(self, Color(1.0, 0.75, 0.2, 0.95), Color(0.8, 0.15, 0.05, 0.0), 26, 0.3)
 	else:
 		_trail = Effects.trail(self, Color(stats.color.lightened(0.3), 0.9), Color(stats.color, 0.0), 12, 0.13, 0.25, 0.0)

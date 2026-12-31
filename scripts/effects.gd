@@ -15,7 +15,7 @@ static func particles(color: Color, end: Color, count: int, size: float, life: f
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	paint.albedo_color = Color(1.5, 1.5, 1.5)   # brighter than white makes it glow
+	paint.albedo_color = Color(1.25, 1.25, 1.25)   # brighter than white makes it glow
 	dust.material_override = paint
 	dust.scale_amount_min = size * 0.6
 	dust.scale_amount_max = size
@@ -116,7 +116,7 @@ static func mark(world: Node, spot: Vector3, radius: float, color: Color, time: 
 ## Flames that stand on the ground for a moment, with smoke and a flickering light.
 static func ground_fire(world: Node, spot: Vector3, radius: float, time: float) -> void:
 	var place := Vector3(spot.x, 0.15, spot.z)
-	var fire := particles(Color(1.0, 0.85, 0.3, 0.95), Color(0.95, 0.12, 0.02, 0.0), int(18 + radius * 16), 0.3, 0.6)
+	var fire := particles(Color(1.0, 0.72, 0.18, 0.95), Color(0.95, 0.12, 0.02, 0.0), int(18 + radius * 16), 0.3, 0.6)
 	var smoke := particles(Color(0.2, 0.18, 0.18, 0.0), Color(0.3, 0.3, 0.3, 0.0), int(6 + radius * 4), 0.55, 1.6)
 	smoke.color_ramp.add_point(0.3, Color(0.22, 0.2, 0.2, 0.32))
 	for dust: CPUParticles3D in [fire, smoke]:
@@ -218,6 +218,53 @@ static func spikes(world: Node, spot: Vector3, radius: float, count: int, height
 		tween.tween_interval(0.35)
 		tween.tween_property(spike, "position:y", -tall, 0.3)
 		tween.tween_callback(spike.queue_free)
+
+
+## A thin pillar of light, for valuable loot.
+static func pillar(parent: Node3D, color: Color, high: float, wide: float) -> void:
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, shadows_disabled, depth_draw_never;
+uniform vec4 color : source_color;
+void fragment() {
+	float across = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float up = 1.0 - UV.y * 2.0;
+	ALBEDO = color.rgb * 1.6;
+	ALPHA = color.a * pow(across, 2.0) * pow(clamp(up, 0.0, 1.0), 1.0) * (0.85 + 0.15 * sin(TIME * 3.0));
+}
+"""
+	# The side of a cylinder uses the upper half of its picture, from top to bottom.
+	shader.code = shader.code.replace("1.0 - UV.y * 2.0", "UV.y * 2.0")
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	paint.set_shader_parameter("color", color)
+	var tube := CylinderMesh.new()
+	tube.top_radius = wide * 0.75
+	tube.bottom_radius = wide
+	tube.height = high
+	tube.cap_top = false
+	tube.cap_bottom = false
+	var made := MeshInstance3D.new()
+	made.mesh = tube
+	made.material_override = paint
+	made.position.y = high / 2.0
+	made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(made)
+
+
+## A footprint or a small cloud of dust, depending on the map.
+static func step(world: Node, spot: Vector3, left: bool, way: Vector3) -> void:
+	var side := way.cross(Vector3.UP) * (0.16 if left else -0.16)
+	match world.get_map().theme:
+		"snow": mark(world, spot + side, 0.17, Color(0.36, 0.45, 0.60, 0.75), 9.0)
+		"beach": mark(world, spot + side, 0.16, Color(0.48, 0.36, 0.2, 0.6), 7.0)
+
+
+static func dust(world: Node, spot: Vector3, count := 8, speed := 2.6) -> void:
+	var color: Color = {"meadow": Color(0.62, 0.52, 0.36), "beach": Color(0.9, 0.78, 0.55), "snow": Color(0.95, 0.98, 1.0),
+			"cave": Color(0.45, 0.42, 0.42)}[world.get_map().theme]
+	burst(world, Vector3(spot.x, 0.15, spot.z), Color(color, 0.6), Color(color, 0.0), count, speed, 0.34, 0.55, -0.6)
 
 
 static func flash(world: Node, spot: Vector3, color: Color, far: float, power := 4.0) -> void:

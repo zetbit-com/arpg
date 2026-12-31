@@ -77,26 +77,43 @@ func _show_bolt(points: PackedVector3Array) -> void:
 		Effects.burst.call_deferred(get_parent(), points[i], Color(0.95, 0.97, 1.0), Color(0.45, 0.5, 1.0, 0.1), 8, 6.0, 0.1, 0.3)
 		Effects.mark.call_deferred(get_parent(), points[i], 0.5, Color(0.12, 0.1, 0.25, 0.4), 1.2)
 	Effects.flash.call_deferred(get_parent(), points[1], Color(0.6, 0.65, 1.0), 7.0)
-	var tween := create_tween().set_parallel()
-	for look: Array in [[0.3, Color(0.25, 0.35, 1.0, 0.8)], [0.1, Color(0.95, 0.97, 1.0, 1.0)]]:
+	# Two flashes shortly after each other, each with a new zigzag.
+	_flash(points, 0)
+	var tween := create_tween()
+	tween.tween_interval(0.07)
+	tween.tween_callback(_flash.bind(points, 1))
+	tween.tween_interval(0.32)
+	tween.tween_callback(queue_free)
+
+
+func _flash(points: PackedVector3Array, turn: int) -> void:
+	var branches: Array[PackedVector3Array] = []
+	for i in points.size() - 1:
+		var from := points[i].lerp(points[i + 1], randf_range(0.25, 0.8))
+		var way := (points[i + 1] - points[i]).normalized().rotated(Vector3.UP, randf_range(0.5, 1.1) * (1.0 if randf() < 0.5 else -1.0))
+		branches.append(PackedVector3Array([from, from + way * randf_range(0.7, 1.6)]))
+	for look: Array in [[0.34, Color(0.25, 0.30, 1.0, 0.55)], [0.17, Color(0.55, 0.6, 1.0, 0.9)], [0.07, Color(2.2, 2.2, 2.6, 1.0)]]:
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		material.albedo_color = look[1]
-		var visual := MeshInstance3D.new()
-		visual.mesh = _bolt_mesh(points, look[0])
-		visual.material_override = material
-		visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(visual)
-		tween.tween_property(material, "albedo_color:a", 0.0, 0.25)
-	tween.chain().tween_callback(queue_free)
+		var meshes: Array = [_bolt_mesh(points, look[0], turn)]
+		for branch in branches:
+			meshes.append(_bolt_mesh(branch, look[0] * 0.55, turn))
+		for mesh: ArrayMesh in meshes:
+			var visual := MeshInstance3D.new()
+			visual.mesh = mesh
+			visual.material_override = material
+			visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(visual)
+		create_tween().tween_property(material, "albedo_color:a", 0.0, 0.1 if turn == 0 else 0.24)
 
 
 ## A flat zigzag ribbon through all points.
-func _bolt_mesh(points: PackedVector3Array, width: float) -> ArrayMesh:
+func _bolt_mesh(points: PackedVector3Array, width: float, turn: int) -> ArrayMesh:
 	var dice := RandomNumberGenerator.new()
-	dice.seed = get_instance_id()   # both layers get the same zigzag
+	dice.seed = get_instance_id() + turn   # both layers get the same zigzag
 	var line := PackedVector3Array()
 	for i in points.size() - 1:
 		var step := points[i + 1] - points[i]

@@ -1,6 +1,8 @@
 extends Node3D
 ## The end of the map. Walk into it to start a new map.
 
+const Effects := preload("res://scripts/effects.gd")
+
 var hero: Node3D
 var _time := 0.0
 var _ring: MeshInstance3D
@@ -21,16 +23,35 @@ func _ready() -> void:
 	_ring.material_override = _glow(color, 1.0)
 	_ring.position.y = 0.15
 	add_child(_ring)
-	var column := CylinderMesh.new()
-	column.top_radius = 1.05
-	column.bottom_radius = 1.05
-	column.height = 2.6
-	var beam := MeshInstance3D.new()
-	beam.mesh = column
-	beam.material_override = _glow(color, 0.22)
-	beam.position.y = 1.3
-	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(beam)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, depth_draw_never;
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float far = length(p);
+	float turn = atan(p.y, p.x) + 5.0 * (1.0 - far) - TIME * 1.8;
+	float arms = smoothstep(0.1, 0.8, sin(turn * 3.0) * 0.5 + 0.5);
+	vec3 color = mix(vec3(0.05, 0.30, 0.34), vec3(0.35, 1.25, 1.0), arms * (0.4 + far * 0.6));
+	color = mix(vec3(1.6, 1.9, 1.7), color, smoothstep(0.0, 0.28, far));
+	ALBEDO = color;
+	ALPHA = 1.0 - smoothstep(0.93, 1.0, far);
+}
+"""
+	var paint := ShaderMaterial.new()
+	paint.shader = shader
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * 2.5
+	var swirl := MeshInstance3D.new()
+	swirl.mesh = plane
+	swirl.material_override = paint
+	swirl.position.y = 0.12
+	swirl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(swirl)
+	Effects.pillar(self, Color(color, 0.7), 4.5, 1.15)
+	var rising := Effects.trail(self, Color(0.7, 1.0, 0.9), Color(0.3, 0.9, 0.75, 0.0), 22, 0.1, 1.6, 1.6)
+	rising.emission_sphere_radius = 1.1
+	Effects.wave(get_parent(), global_position, 4.0, Color(0.6, 1.6, 1.3, 0.9), 0.6)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 3.0

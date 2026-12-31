@@ -1,6 +1,8 @@
 extends Node3D
 ## A chest at the side of the path. F opens it when the hero is close. Then it disappears.
 
+const Effects := preload("res://scripts/effects.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 const Loot := preload("res://scripts/loot.gd")
 
 var hero: Node3D
@@ -17,6 +19,8 @@ func _ready() -> void:
 	_box(Vector3(1.36, 0.12, 0.91), Vector3(0, 0.5, 0), metal)
 	_lid = _box(Vector3(1.34, 0.3, 0.9), Vector3(0, 0.75, 0), wood.lightened(0.12))
 	_box(Vector3(0.22, 0.28, 0.1), Vector3(0, 0.6, 0.45), metal)
+	if golden:
+		Effects.trail(self, Color(1.0, 0.9, 0.5), Color(1.0, 0.7, 0.2, 0.0), 10, 0.08, 1.2, 1.2).emission_sphere_radius = 0.9
 	var light := OmniLight3D.new()
 	light.light_color = Color(1.0, 0.8, 0.4)
 	light.light_energy = 2.5 if golden else 1.2
@@ -43,6 +47,8 @@ func open() -> void:
 	remove_from_group("chests")
 	$Label.visible = false
 	Sound.play("chest")
+	Effects.burst(get_parent(), global_position + Vector3.UP * 0.9, Color(1.0, 0.92, 0.5), Color(1.0, 0.7, 0.2, 0.0), 26, 6.0, 0.13, 0.8)
+	Effects.flash(get_parent(), global_position + Vector3.UP, Color(1.0, 0.8, 0.4), 6.0, 5.0)
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_lid, "rotation:x", -1.3, 0.25)
 	tween.tween_property(_lid, "position", Vector3(0, 0.95, -0.5), 0.25)
@@ -60,13 +66,5 @@ func open() -> void:
 
 
 func _box(size: Vector3, spot: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	mesh.material = material
-	var part := MeshInstance3D.new()
-	part.mesh = mesh
-	part.position = spot
-	add_child(part)
+	var part := Shapes.part(self, "box", spot, size / 2.0, Shapes.paint(color))
 	return part

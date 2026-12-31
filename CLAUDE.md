@@ -37,6 +37,7 @@ First playable version only:
 - [x] Minimap in the top right (`scripts/minimap.gd`), uncovers where the hero has been
 - [x] Comet; supports in tiers T7 to T1, 15 of them, most based on the popular ones of Path of Exile 2 (`supports` in `tuning.gd`)
 - [x] Graphics, first step: map themes, monster and hero models, spell effects
+- [x] Ailments (ignite, chill/freeze, shock), painted skill icons, grass that burns and freezes, weather, torches, better effects
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -89,6 +90,11 @@ better graphics and sound.
   Tall scenery never stands just south of the path, because the camera looks from there.
 - A raw support first shows the G window to pick the spell. If its 3 sockets are full, the new support always goes to the bag and the player decides (owner asked for this).
 - Skill gems in the bag can be recycled into a raw support gem (`recycle_tier`), but never the only skill gem, because a hero without one gets the next for certain.
+- Ailments (`ailments.gd`, numbers in `tuning.gd`): every hit fills a bar compared to the health of the monster, like Path of Exile 2. Fire ignites, cold always slows and freezes when full, lightning shocks (30% more damage taken, owner's number). `take_hit(damage, push, from_other, element, power)`. The host counts, others get flags through `net_numbers`.
+- `icons.gd` paints the skill icons (gems, G window, ability bar); a new skill needs a picture there.
+- `grass.gd`: tufts with one time stamp each for burning or frost. `Effects.scorch` and `Effects.frost` are what fire and cold do to the ground on each map. Only looks, no damage. Grass lies flat in danger circles so they stay visible.
+- `map.gd` draws a small guide picture (trail, walls, land) that the ground and water shaders use. `ambience.gd`: petals, snow, dust and dark screen corners. Glow only on colors brighter than 1.
+- Forward+ can be tested in the cloud session with the lavapipe driver (mesa-vulkan-drivers, unpacked without root, `VK_ICD_FILENAMES`); it looks darker than opengl3.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
