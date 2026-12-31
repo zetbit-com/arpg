@@ -1,5 +1,5 @@
 extends Control
-## The gem menu (G) and the bag (I). The game is paused while they are open.
+## The gem menu (G) and the bag (C). The game is paused while they are open.
 
 const CELL := 62.0
 
@@ -25,7 +25,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G:
 			var open := not _skills_open
 			_show(open, open)
-		KEY_I: _show(_skills_open and not _bag_open, not _bag_open)
+		KEY_C: _show(_skills_open and not _bag_open, not _bag_open)
 		KEY_ESCAPE: _show(false, false)
 
 

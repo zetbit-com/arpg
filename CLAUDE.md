@@ -22,7 +22,7 @@ First playable version only:
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time
 - [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
-- [x] Gems: raw gems drop, F picks up, G gem menu, I bag. Fireball with 3 support sockets and 6 supports
+- [x] Gems: raw gems drop, F picks up, G gem menu, C bag. Fireball with 3 support sockets and 6 supports
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;

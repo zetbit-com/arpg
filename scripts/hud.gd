@@ -31,7 +31,7 @@ func _ready() -> void:
 	windows.hero = hero
 	add_child(windows)
 
-	var hint := _label("F  pick up      G  gems      I  bag", 17)
+	var hint := _label("F  pick up      G  gems      C  bag", 17)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hint.offset_top = 14
 	hint.offset_bottom = 40
