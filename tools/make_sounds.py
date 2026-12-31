@@ -31,6 +31,9 @@ def save(name, x, level):
     with wave.open(os.path.join(OUT, name + ".wav"), "wb") as f:
         f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
         f.writeframes((x * 32767).astype("<i2").tobytes())
+    # Tells Godot to put the file into the built game as it is.
+    with open(os.path.join(OUT, name + ".wav.import"), "w", newline="\n") as f:
+        f.write('[remap]\n\nimporter="keep"\n')
 
 save("swing", norm(band(noise(.18), 700, 3200)) * bump(.18, .35), .40)
 save("hit", mix((0, sweep(190, 60, .16) * decay(.16, 26)), (0, norm(band(noise(.09), 300, 2800)) * decay(.09, 55, .001) * .8)), .65)

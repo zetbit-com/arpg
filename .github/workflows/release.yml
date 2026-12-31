@@ -1,0 +1,77 @@
+# Builds the Windows game and puts it on the Releases page.
+# Start it on GitHub: Actions > Build and release > Run workflow.
+# Friends get the new version the next time they start the game.
+name: Build and release
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "What is new? (players can read this)"
+        required: false
+        type: string
+
+# Never two releases at the same time.
+concurrency:
+  group: release
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash   # stops at the first error, also inside pipes
+
+env:
+  GODOT: 4.8-stable
+  VERSION: 0.1.${{ github.run_number }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Get Godot and its Windows template
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          from="https://github.com/godotengine/godot/releases/download/$GODOT"
+          for file in "Godot_v${GODOT}_linux.x86_64.zip" "Godot_v${GODOT}_export_templates.tpz" SHA512-SUMS.txt; do
+            curl -fsSL --retry 3 -O "$from/$file"
+          done
+          sha512sum --check --ignore-missing --strict SHA512-SUMS.txt
+          unzip -q "Godot_v${GODOT}_linux.x86_64.zip"
+          sudo mv "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
+          home="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$home"
+          unzip -q -j "Godot_v${GODOT}_export_templates.tpz" "templates/windows_release_x86_64*" templates/version.txt -d "$home"
+          rm ./*.tpz
+
+      - name: Write the version into the game
+        run: sed -i "s/^config\/version=.*/config\/version=\"$VERSION\"/" project.godot
+
+      - name: Build
+        run: |
+          mkdir -p build
+          godot --headless --path . --import
+          godot --headless --path . --export-release Windows build/InfinitePath.exe 2>&1 | tee build.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR: Cannot export" build.log; then exit 1; fi
+          test -s build/InfinitePath.exe && test -s build/InfinitePath.pck
+
+      - name: Check that the built game starts
+        run: |
+          cd build
+          timeout 60 godot --headless --main-pack InfinitePath.pck --quit-after 200 2>&1 | tee ../start.log
+          cd ..
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load|Can't open" start.log; then exit 1; fi
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          echo "v$VERSION" > build/version.txt
+          (cd build && zip -9 -q ../InfinitePath-windows.zip InfinitePath.exe InfinitePath.pck version.txt)
+          gh release create "v$VERSION" InfinitePath-windows.zip \
+            --target "$GITHUB_SHA" --title "Version $VERSION" --notes "${NOTES:-New version of the game.}" --latest

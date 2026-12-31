@@ -30,6 +30,11 @@ func _ready() -> void:
 	_list.custom_minimum_size.x = 420
 	_list.add_theme_constant_override("separation", 12)
 	column.add_child(_list)
+	var version := Label.new()
+	version.text = "Version " + str(ProjectSettings.get_setting("application/config/version", "dev"))
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	version.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
+	add_child(version)
 	Net.status.connect(_on_status)
 	visible = false
 	if not Gems.title_shown:

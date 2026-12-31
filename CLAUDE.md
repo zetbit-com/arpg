@@ -10,7 +10,7 @@ Names, art and story must be original.
 - Before saying "done": start the game briefly and check there are no errors. No long tests, packing or installers unless asked.
 - If something takes more than about 10 minutes, say so first and suggest a smaller version.
 - New requests that arrive during work are included in it.
-- Commit after each change that works. Local git only, NEVER push.
+- Commit after each change that works. NEVER push without the owner saying so. The repo is https://github.com/zetbit-com/arpg (public).
 
 ## Plan
 First playable version only:
@@ -96,6 +96,8 @@ better graphics and sound.
 - `map.gd` draws a small guide picture (trail, walls, land) that the ground and water shaders use. `ambience.gd`: petals, snow, dust and dark screen corners. Glow only on colors brighter than 1.
 - Forward+ can be tested in the cloud session with the lavapipe driver (mesa-vulkan-drivers, unpacked without root, `VK_ICD_FILENAMES`); it looks darker than opengl3.
 - With a staff: it stands upright in the right hand, and spells start from the stretched left hand (`_raise_hand`, `_hand_spot` in `hero.gd`; owner asked for this).
+- Releases: `.github/workflows/release.yml`, started by hand on GitHub (Actions > Build and release > Run workflow), builds Windows with `export_presets.cfg` and makes release `v0.1.<run number>`. Version in the menu: `config/version`, "dev" when started from source.
+- Friends clone or download the repo once and start `Start Game.bat`. `launcher.ps1` gets the newest release into `game/` (not in git), checks its SHA-256, and keeps the old version if anything fails. `play.bat` is only for the owner (needs Godot).
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
@@ -104,7 +106,7 @@ better graphics and sound.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
 - The game starts in full screen; F11 switches.
-- Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import, hence `.gdignore`), made by `tools/make_sounds.py`.
+- Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import; the small `.import` files with `importer="keep"` put them into the built game), made by `tools/make_sounds.py`.
 - A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
 - `scripts/map.gd` makes a new random map every time the scene loads (start, death, portal). Monsters are all placed at the start and do not respawn.
 - Characters: `scripts/save.gd` keeps the list; every character has a folder with his files. `Save.choose(id)` loads one.

@@ -1,2 +1,35 @@
+# Godot: made again by itself on every computer
 .godot/
+.import/
+/android/
+
+# Built games, and the copy that the launcher downloads for players
+/build/
+/game/
+/game_new/
+/game_old/
+*.pck
+*.zip
+*.exe
+*.tpz
+
+# Passwords and keys, never share these
+export_credentials.cfg
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+
+# Leftovers of Windows, macOS and editors
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
+__pycache__/
 *.tmp
+*.log
+*.bak
+_to_delete/
