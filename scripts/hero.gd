@@ -19,6 +19,8 @@ var _mana_coming := 0.0
 var _aim := Vector3.FORWARD
 var _model: Node3D
 var _sword_pivot: Node3D
+var _sword_look: Node3D
+var _staff_look: Node3D
 var _slash: MeshInstance3D
 var _slash_material: StandardMaterial3D
 var _attack_left := 0.0       # time until the next swing is allowed
@@ -43,6 +45,7 @@ func _ready() -> void:
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	_build_body()
+	Progress.leveled_up.connect(_on_level_up)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -90,19 +93,30 @@ func _physics_process(delta: float) -> void:
 # --- Stats, with gear counted in ---
 
 func max_health() -> float:
-	return Tuning.hero_health + Gear.total("health")
+	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
+	return roundf((base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0))
 
 
 func max_mana() -> float:
-	return Tuning.hero_mana + Gear.total("mana")
+	return Tuning.hero_mana + Tuning.hero_mana_per_level * (Progress.level - 1) + Gear.total("mana")
 
 
-func sword_damage() -> float:
-	return (Tuning.attack_damage + Gear.total("sword_flat")) * (1.0 + Gear.total("sword") / 100.0)
+## The part of the damage that armour blocks, 0.25 = 25%.
+func blocked() -> float:
+	var armour := Gear.total("armour")
+	return armour / (armour + Tuning.armour_base + Tuning.armour_per_level * Progress.level)
 
 
-func swing_time() -> float:
-	return Tuning.attack_time / (1.0 + Gear.total("attack_speed") / 100.0)
+## Damage of the free basic attack: a sword swing or a magic bolt.
+func basic_damage() -> float:
+	var percent: float = Tuning.bolt_damage if Gear.weapon_type() == "staff" else Tuning.attack_damage
+	percent *= 1.0 + Tuning.basic_damage_per_level * (Progress.level - 1)
+	return Gear.weapon_damage() * percent * (1.0 + Gear.total("sword") / 100.0)
+
+
+func basic_time() -> float:
+	var time: float = Tuning.bolt_time if Gear.weapon_type() == "staff" else Tuning.attack_time
+	return time / (1.0 + Gear.total("attack_speed") / 100.0)
 
 
 func walk_speed() -> float:
@@ -122,6 +136,12 @@ func _use_skills() -> void:
 		if skill == "" or not (_held[slot] or _click_left[slot] > 0.0):
 			continue
 		_click_left[slot] = 0.0
+		if not Skills.fits_weapon(skill):
+			if no_mana_left <= 0.0:
+				Gems.message.emit("%s needs a %s" % [Skills.NAMES[skill], Skills.WEAPONS[skill]])
+				Sound.play("no_mana")
+			no_mana_left = 0.4
+			continue
 		if mana < Skills.mana_cost(skill):
 			if no_mana_left <= 0.0:
 				Sound.play("no_mana")
@@ -130,12 +150,35 @@ func _use_skills() -> void:
 		mana -= Skills.mana_cost(skill)
 		match skill:
 			"sword": _start_attack()
+			"bolt": _shoot_bolt()
 			_: _cast(skill)
 		return
 
 
 func on_kill() -> void:
 	_fill_potions(Tuning.potion_per_kill)
+	if not is_dead():
+		health = minf(health + Gear.total("health_kill"), max_health())
+		mana = minf(mana + Gear.total("mana_kill"), max_mana())
+	Progress.gain_kill()
+
+
+func _on_level_up() -> void:
+	if is_dead():
+		return
+	health = max_health()
+	mana = max_mana()
+	Sound.play("level_up")
+	Gems.message.emit("Level %d!   +1 skill point" % Progress.level)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.8, 0.35)
+	light.light_energy = 12.0
+	light.omni_range = 9.0
+	light.position.y = 2.0
+	add_child(light)
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 0.0, 0.9)
+	tween.tween_callback(light.queue_free)
 
 
 func _fill_potions(amount: float) -> void:
@@ -158,7 +201,7 @@ func _drink_health() -> void:
 		return
 	Sound.play("potion")
 	health_potions -= 1.0
-	_healing += Tuning.potion_health
+	_healing += _potion_size(Tuning.potion_health * max_health())
 
 
 func _drink_mana() -> void:
@@ -166,16 +209,20 @@ func _drink_mana() -> void:
 		return
 	Sound.play("potion")
 	mana_potions -= 1.0
-	_mana_coming += Tuning.potion_mana
+	_mana_coming += _potion_size(Tuning.potion_mana * max_mana())
+
+
+func _potion_size(amount: float) -> float:
+	return amount * (1.0 + Gear.total("potion") / 100.0)
 
 
 func _recover(delta: float) -> void:
 	no_mana_left -= delta
 	_fill_potions(Tuning.potion_per_second * delta)
-	var heal := minf(_healing, Tuning.potion_health / Tuning.potion_time * delta)
+	var heal := minf(_healing, _potion_size(Tuning.potion_health * max_health()) / Tuning.potion_time * delta)
 	_healing -= heal
 	health = minf(health + heal + Gear.total("health_regen") * delta, max_health())
-	var drink := minf(_mana_coming, Tuning.potion_mana / Tuning.potion_time * delta)
+	var drink := minf(_mana_coming, _potion_size(Tuning.potion_mana * max_mana()) / Tuning.potion_time * delta)
 	_mana_coming -= drink
 	mana = minf(mana + drink + (Tuning.mana_regen + Gear.total("mana_regen")) * delta, max_mana())
 
@@ -183,6 +230,7 @@ func _recover(delta: float) -> void:
 func _cast(spell: String) -> void:
 	var stats := Gems.spell_stats(spell)
 	_attack_left = stats.time
+	_wave_weapon()
 	_release(spell, stats)
 	if stats.echo:
 		var repeat := stats.duplicate(true)
@@ -197,7 +245,9 @@ func _cast(spell: String) -> void:
 func _release(spell: String, stats: Dictionary) -> void:
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
 	match spell:
-		"fireball": _throw_fireballs(stats)
+		"fireball":
+			Sound.play("fire_cast")
+			_throw_fireballs(stats)
 		"frost":
 			var ring := FrostRing.new()
 			ring.stats = stats
@@ -211,8 +261,24 @@ func _release(spell: String, stats: Dictionary) -> void:
 			get_parent().add_child(bolt)
 
 
+func _shoot_bolt() -> void:
+	_attack_left = basic_time()
+	Sound.play("bolt")
+	_wave_weapon()
+	_throw_fireballs(Gems.bolt_stats(basic_damage(), basic_time()))
+
+
+## A short push forward with the staff.
+func _wave_weapon() -> void:
+	if _swing_tween:
+		_swing_tween.kill()
+	_sword_pivot.rotation.y = 0.0
+	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_swing_tween.tween_interval(0.12)
+	_swing_tween.tween_property(_sword_pivot, "rotation:y", -0.7, 0.18)
+
+
 func _throw_fireballs(stats: Dictionary) -> void:
-	Sound.play("fire_cast")
 	for i: int in stats.projectiles:
 		var turn: float = (i - (stats.projectiles - 1) / 2.0) * Tuning.support_projectile_spread
 		var ball := Fireball.new()
@@ -225,6 +291,7 @@ func _throw_fireballs(stats: Dictionary) -> void:
 func take_hit(damage: float) -> void:
 	if is_dead() or _roll_left > 0.0:
 		return
+	damage *= 1.0 - blocked()
 	health = maxf(health - damage, 0.0)
 	get_parent().add_child(DamageNumber.new().setup(
 			damage, global_position + Vector3.UP * 2.0, Color(1.0, 0.35, 0.3)))
@@ -316,7 +383,7 @@ func _update_aim() -> void:
 
 
 func _start_attack() -> void:
-	_attack_left = swing_time()
+	_attack_left = basic_time()
 	_windup_left = Tuning.attack_windup
 	_swing_side = -_swing_side
 
@@ -347,7 +414,7 @@ func _land_attack() -> void:
 		if _wall_between(enemy):
 			continue
 		var push := to_enemy.normalized() if distance > 0.01 else _aim
-		enemy.take_hit(sword_damage(), push * Tuning.attack_knockback)
+		enemy.take_hit(basic_damage(), push * Tuning.attack_knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
@@ -399,7 +466,20 @@ func _build_body() -> void:
 	_model.add_child(_sword_pivot)
 	var blade := BoxMesh.new()
 	blade.size = Vector3(0.12, 0.06, 1.6)
-	_add_part(_sword_pivot, blade, Vector3(0, 0, -1.3), Color(0.9, 0.93, 1.0))
+	_sword_look = Node3D.new()
+	_sword_pivot.add_child(_sword_look)
+	_add_part(_sword_look, blade, Vector3(0, 0, -1.3), Color(0.9, 0.93, 1.0))
+	_staff_look = Node3D.new()
+	_sword_pivot.add_child(_staff_look)
+	var rod := BoxMesh.new()
+	rod.size = Vector3(0.09, 0.09, 1.9)
+	_add_part(_staff_look, rod, Vector3(0, 0, -0.95), Color(0.45, 0.3, 0.2))
+	var orb := SphereMesh.new()
+	orb.radius = 0.17
+	orb.height = 0.34
+	_add_part(_staff_look, orb, Vector3(0, 0, -1.95), Color(0.75, 0.5, 1.0))
+	_show_weapon()
+	Gems.changed.connect(_show_weapon)
 
 	_slash_material = StandardMaterial3D.new()
 	_slash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -413,6 +493,11 @@ func _build_body() -> void:
 	_slash.position.y = 0.95
 	_slash.visible = false
 	_model.add_child(_slash)
+
+
+func _show_weapon() -> void:
+	_staff_look.visible = Gear.weapon_type() == "staff"
+	_sword_look.visible = not _staff_look.visible
 
 
 func _add_part(parent: Node3D, mesh: PrimitiveMesh, spot: Vector3, color: Color) -> void:

@@ -8,6 +8,7 @@ const AbilityBar := preload("res://scripts/ability_bar.gd")
 var hero: Node3D
 var _health_bar: ProgressBar
 var _mana_bar: ProgressBar
+var _xp_bar: ProgressBar
 var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
@@ -21,6 +22,10 @@ func _ready() -> void:
 	var blue := Color(0.16, 0.34, 0.85)
 	_health_bar = _bar(red, Control.PRESET_BOTTOM_LEFT, Rect2(40, -76, 360, 36))
 	_mana_bar = _bar(blue, Control.PRESET_BOTTOM_RIGHT, Rect2(-400, -76, 360, 36))
+	_xp_bar = _bar(Color(0.85, 0.65, 0.2), Control.PRESET_BOTTOM_LEFT, Rect2(40, -98, 360, 14))
+	_xp_bar.get_child(0).offset_top = -28
+	_xp_bar.get_child(0).offset_bottom = -20
+	_xp_bar.get_child(0).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_health_potion = _potion(red, "1", -74)
 	_mana_potion = _potion(blue, "2", 10)
 
@@ -61,6 +66,9 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_fill(_health_bar, hero.health, hero.max_health())
 	_fill(_mana_bar, hero.mana, hero.max_mana())
+	_xp_bar.max_value = Progress.needed()
+	_xp_bar.value = Progress.xp if Progress.level < Tuning.max_level else Progress.needed()
+	_xp_bar.get_child(0).text = "Level %d" % Progress.level
 	_mana_bar.modulate = Color(2.2, 1.4, 1.4) if hero.no_mana_left > 0.0 else Color.WHITE
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)

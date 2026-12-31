@@ -11,6 +11,7 @@ var _cut_for := ""            # the spell a new support is for
 var _craft_item := {}         # the gear being crafted, {} = none
 var _craft_kind := "prefix"
 var _craft_place := 0
+var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
 var _left: PanelContainer
 var _right: PanelContainer
 var _info: HBoxContainer
@@ -39,6 +40,7 @@ func is_open() -> bool:
 
 func _open(page: String) -> void:
 	_craft_item = {}
+	_craft_result = {}
 	_page = page
 	_cutting = -1
 	_cut_for = ""
@@ -63,7 +65,7 @@ func _rebuild() -> void:
 	if _cutting >= 0 and not Gems.bag[_cutting].is_empty():
 		_fill_cutting()
 	elif not _craft_item.is_empty():
-		_left = _panel(Vector2(60, 90), "Craft")
+		_left = _panel(Vector2(40, 90), "Crafting")
 		_fill_crafting(_left.get_child(0))
 	elif _page == "gems":
 		_left = _panel(Vector2(60, 90), "Skill gems")
@@ -104,17 +106,19 @@ func _fill_gear(list: VBoxContainer) -> void:
 		else:
 			row.add_child(_square(64))
 			row.add_child(_text(Gear.SLOT_NAMES[slot], 18, Color(0.45, 0.45, 0.5)))
-	list.add_child(_text("Your stats", 22))
+	list.add_child(_text("Level %d       Skill points: %d (we will use them later)" % [Progress.level, Progress.skill_points], 20, Color(1.0, 0.85, 0.5)))
 	var stats := GridContainer.new()
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 40)
 	list.add_child(stats)
 	for line: String in [
 			"Health: %d" % hero.max_health(), "Mana: %d" % hero.max_mana(),
-			"Sword damage: %d" % roundi(hero.sword_damage()), "Swings per second: %.1f" % (1.0 / hero.swing_time()),
+			"Weapon damage: %d" % roundi(Gear.weapon_damage()),
+			"Basic attack: %d damage, %.1f per second" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()],
 			"Spell damage: +%d%%" % Gear.total("spell"), "Casting speed: +%d%%" % Gear.total("cast_speed"),
 			"Walking speed: +%d%%" % Gear.total("move_speed"),
-			"Regeneration: %d health, %d mana per second" % [Gear.total("health_regen"), Tuning.mana_regen + Gear.total("mana_regen")]]:
+			"Armour: %d (blocks %d%%)" % [Gear.total("armour"), roundi(hero.blocked() * 100)],
+			"Regeneration: %d health, %d mana per second" % [int(Gear.total("health_regen")), Tuning.mana_regen + Gear.total("mana_regen")]]:
 		stats.add_child(_text(line, 17, Color(0.8, 0.8, 0.85)))
 
 
@@ -122,71 +126,174 @@ func _fill_gear(list: VBoxContainer) -> void:
 
 func _right_click_crafts(event: InputEvent, item: Dictionary) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		_craft_item = item
-		_craft_kind = "prefix"
-		_craft_place = 0
-		_cutting = -1
-		_page = "gear"
-		_rebuild.call_deferred()
+		_choose_craft_item(item)
 
 
+func _choose_craft_item(item: Dictionary) -> void:
+	_craft_item = item
+	_craft_result = {}
+	_cutting = -1
+	_page = "gear"
+	_choose_place("prefix")
+	_rebuild.call_deferred()
+
+
+## Picks the first empty place of a kind, or the first one when all are used.
+func _choose_place(kind: String) -> void:
+	_craft_kind = kind
+	_craft_place = 0
+	for place in Gear.PLACES:
+		if Gear.stat_in(_craft_item, kind, place).is_empty():
+			_craft_place = place
+			return
+
+
+## Left: the item with its 3 prefix and 3 suffix places. Right: what can appear, or the result.
 func _fill_crafting(list: VBoxContainer) -> void:
+	var halves := HBoxContainer.new()
+	halves.add_theme_constant_override("separation", 26)
+	list.add_child(halves)
+	var item_side := VBoxContainer.new()
+	item_side.custom_minimum_size.x = 440
+	item_side.add_theme_constant_override("separation", 6)
+	halves.add_child(item_side)
+	var pool_side := VBoxContainer.new()
+	pool_side.custom_minimum_size.x = 420
+	pool_side.add_theme_constant_override("separation", 4)
+	halves.add_child(pool_side)
+
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 14)
-	list.add_child(head)
-	head.add_child(_item_button(_craft_item, 64))
+	item_side.add_child(head)
+	head.add_child(_item_button(_craft_item, 84))
 	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
 	head.add_child(words)
 	var lines := Gear.describe(_craft_item)
 	words.add_child(_text(lines[0][0], 22, lines[0][1]))
 	for i in range(1, 2 + _craft_item.base.size()):
 		words.add_child(_text(lines[i][0], 16, lines[i][1]))
 
-	list.add_child(_text("1. Choose a place", 18, GREY))
-	var places := GridContainer.new()
-	places.columns = 2
-	list.add_child(places)
-	for place in 2:
-		for kind: String in ["prefix", "suffix"]:
+	for kind: String in ["prefix", "suffix"]:
+		item_side.add_child(_text("Prefixes" if kind == "prefix" else "Suffixes", 18, Gear.KIND_COLORS[kind]))
+		for place in Gear.PLACES:
 			var roll := Gear.stat_in(_craft_item, kind, place)
-			var text := "empty"
-			if not roll.is_empty():
-				text = Gear.STAT_TEXT[Tuning.gear_stats[roll.id].stat] % roll.value
-			var button := _wide_button("%s %d:  %s" % [kind.capitalize(), place + 1, text], 330)
-			if kind == _craft_kind and place == _craft_place:
-				button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-				button.text = "> " + button.text
+			var button := _wide_button("+  empty" if roll.is_empty() else Gear.stat_line(roll), 440)
+			_slot_look(button, kind == _craft_kind and place == _craft_place)
+			button.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55) if roll.is_empty() else Gear.KIND_COLORS[kind])
+			button.disabled = not _craft_result.is_empty()
 			button.pressed.connect(func() -> void:
 				_craft_kind = kind
-				_craft_place = place
+				# Empty places fill up from the top.
+				_craft_place = mini(place, Gear._count(_craft_item, kind))
 				_rebuild.call_deferred())
-			places.add_child(button)
+			item_side.add_child(button)
 
+	if _craft_result.is_empty():
+		_fill_pool(pool_side)
+	else:
+		_fill_result(pool_side)
+
+
+func _fill_pool(side: VBoxContainer) -> void:
 	var old := Gear.stat_in(_craft_item, _craft_kind, _craft_place)
-	var hint := "2. Choose a stat to roll. Each roll costs %d shards." % Tuning.craft_cost
-	if not old.is_empty():
-		hint += " It replaces what is there."
-	list.add_child(_text(hint, 18, GREY))
-	var ids := Gear.possible(_craft_item, _craft_kind)
-	if not old.is_empty():
-		ids.push_front(old.id)
+	side.add_child(_text(("Adds a random %s" if old.is_empty() else "Replaces it with a random %s") % _craft_kind, 20))
+	var ids := Gear.pool(_craft_item, _craft_kind, _craft_place)
+	var tiers := Gear.tier_chances(_craft_item.level)
+	var best: int = tiers.keys().min()
 	for id: String in ids:
-		var chances: Array[String] = []
-		for tier: Dictionary in Gear.tiers(id):
-			var values := str(tier.from) if tier.from == tier.to else "%d-%d" % [tier.from, tier.to]
-			chances.append("%s (%d%%)" % [values, tier.chance])
-		var name_text: String = Gear.STAT_TEXT[Tuning.gear_stats[id].stat].replace("+%s ", "").replace("%s%% ", "").capitalize()
-		if not old.is_empty() and id == old.id:
-			name_text += "  (roll again)"
-		var button := _wide_button("%s\n      %s" % [name_text, "     ".join(chances)], 664)
-		button.disabled = Gems.shards < Tuning.craft_cost
-		button.pressed.connect(Gear.craft.bind(_craft_item, _craft_kind, _craft_place, id))
-		list.add_child(button)
-	var back := _wide_button("Back to equipment", 664)
+		var row := HBoxContainer.new()
+		side.add_child(row)
+		var name_label := _text(Gear.stat_name(id), 16, Gear.KIND_COLORS[_craft_kind])
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var sign := "%" if "%%" in Gear.STAT_TEXT[Tuning.gear_stats[id].stat] else ""
+		row.add_child(_text("%d-%d%s" % [Gear.limits(id, 6)[0], Gear.limits(id, best)[1], sign], 16, Color.WHITE))
+		var chance := _text("%.1f%%" % (100.0 / ids.size()), 16, GREY)
+		chance.custom_minimum_size.x = 72
+		chance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(chance)
+	side.add_child(HSeparator.new())
+	var parts: Array[String] = []
+	for tier: int in tiers:
+		parts.append("T%d  %s%%" % [tier, String.num(tiers[tier], 0 if tiers[tier] >= 1.0 else 1)])
+	side.add_child(_text("Tier chances at item level %d" % _craft_item.level, 16, GREY))
+	var tier_text := _text("     ".join(parts), 16)
+	tier_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	side.add_child(tier_text)
+
+	var cost := Gear.craft_cost(_craft_item)
+	var craft := _big_button("Craft     %d shard%s" % [cost, "" if cost == 1 else "s"])
+	craft.disabled = Gems.shards < cost
+	craft.pressed.connect(_craft)
+	side.add_child(craft)
+	if craft.disabled:
+		side.add_child(_text("Not enough shards. Break gear with Ctrl + click.", 15, Color(1.0, 0.6, 0.4)))
+	var back := _wide_button("Back to equipment", 420)
 	back.pressed.connect(func() -> void:
 		_craft_item = {}
 		_rebuild.call_deferred())
-	list.add_child(back)
+	side.add_child(back)
+
+
+func _craft() -> void:
+	var roll := Gear.roll_craft(_craft_item, _craft_kind, _craft_place)
+	if roll.is_empty():
+		return
+	if Gear.stat_in(_craft_item, _craft_kind, _craft_place).is_empty():
+		_accept(roll)
+	else:
+		_craft_result = roll
+	_rebuild.call_deferred()
+
+
+func _accept(roll: Dictionary) -> void:
+	Gear.put_in(_craft_item, _craft_kind, _craft_place, roll)
+	_craft_result = {}
+	if Gear._count(_craft_item, _craft_kind) < Gear.PLACES:
+		_choose_place(_craft_kind)
+
+
+## Before and after, like Torchlight Infinite. The shards are spent either way.
+func _fill_result(side: VBoxContainer) -> void:
+	var old := Gear.stat_in(_craft_item, _craft_kind, _craft_place)
+	side.add_child(_text("Which one do you keep?", 20))
+	for choice: Array in [["Before", old, "Keep the old one"], ["After", _craft_result, "Keep the new one"]]:
+		side.add_child(_text(choice[0], 17, GREY))
+		side.add_child(_text(Gear.stat_line(choice[1]), 19, Gear.KIND_COLORS[_craft_kind]))
+		var button := _big_button(choice[2])
+		button.pressed.connect(func() -> void:
+			if choice[0] == "After":
+				_accept(_craft_result)
+			_craft_result = {}
+			_rebuild.call_deferred())
+		side.add_child(button)
+
+
+func _big_button(text: String) -> Button:
+	var button := _wide_button(text, 420)
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.custom_minimum_size.y = 52
+	button.add_theme_font_size_override("font_size", 21)
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.42, 0.2, 0.1) if state == "normal" else Color(0.56, 0.28, 0.13)
+		box.border_color = Color(0.9, 0.6, 0.3)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(5)
+		button.add_theme_stylebox_override(state, box)
+	return button
+
+
+func _slot_look(button: Button, chosen: bool) -> void:
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.16, 0.16, 0.2) if state != "hover" else Color(0.24, 0.24, 0.3)
+		box.border_color = Color(0.95, 0.78, 0.3) if chosen else Color(0.32, 0.31, 0.3)
+		box.set_border_width_all(2 if chosen else 1)
+		box.set_corner_radius_all(4)
+		box.set_content_margin_all(6)
+		button.add_theme_stylebox_override(state, box)
 
 
 func _wide_button(text: String, wide: float) -> Button:
@@ -215,9 +322,12 @@ func _fill_skills(list: VBoxContainer) -> void:
 		gem.pressed.connect(Gems.unsocket_skill.bind(i))
 		row.add_child(gem)
 		var middle := VBoxContainer.new()
-		middle.custom_minimum_size.x = 370
+		middle.custom_minimum_size.x = 480
 		row.add_child(middle)
-		middle.add_child(_text("%s, level %d" % [Gems.SKILLS[skill.id].name, skill.level], 22))
+		var title := "%s, level %d" % [Gems.SKILLS[skill.id].name, skill.level]
+		if not Skills.fits_weapon(skill.id):
+			title += "  (needs a %s)" % Skills.WEAPONS[skill.id]
+		middle.add_child(_text(title, 22))
 		middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
@@ -237,11 +347,11 @@ func _fill_skills(list: VBoxContainer) -> void:
 
 func _stats_text(id: String) -> String:
 	var stats := Gems.spell_stats(id)
-	var text := "%d damage" % roundi(stats.damage)
+	var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
 	if stats.projectiles > 1:
 		text += " x %d" % stats.projectiles
 	if stats.jumps > 0:
-		text += ", hits up to %d" % (stats.jumps + 1)
+		text += " x %d" % (stats.jumps + 1)
 	return text + ", %d mana, %.1f casts/s" % [ceili(stats.mana), 1.0 / stats.time]
 
 
@@ -386,7 +496,9 @@ func _use_item(slot: int) -> void:
 				_craft_item = {}
 			Gems.break_gear(slot)
 		else:
-			_craft_item = {}
+			if not _craft_item.is_empty():
+				_choose_craft_item(item)
+				return
 			_page = "gear"
 			Gear.wear(slot)
 	elif item.kind.begins_with("raw"):
@@ -459,7 +571,7 @@ func _item_button(item: Dictionary, side: float) -> Button:
 	if item.kind != "gear":
 		return _gem_button(Gems.item_color(item), side, item.kind.begins_with("raw"))
 	var button := _square(side)
-	button.draw.connect(func() -> void: _draw_gear(button, item.id, Gear.RARITY_COLORS[item.rarity], side))
+	button.draw.connect(func() -> void: _draw_gear(button, item.get("type", item.id), Gear.RARITY_COLORS[item.rarity], side))
 	return button
 
 
@@ -486,7 +598,10 @@ func _draw_gear(button: Button, slot: String, color: Color, side: float) -> void
 	var r := side * 0.34
 	var shape: Array = []
 	match slot:
-		"weapon":
+		"staff":
+			button.draw_line(c + Vector2(-0.9, 0.9) * r, c + Vector2(0.45, -0.45) * r, color.darkened(0.3), side * 0.08, true)
+			button.draw_circle(c + Vector2(0.6, -0.6) * r, r * 0.36, color)
+		"sword":
 			button.draw_line(c + Vector2(-0.6, 0.6) * r, c + Vector2(0.95, -0.95) * r, color, side * 0.09, true)
 			button.draw_line(c + Vector2(-0.75, 0.05) * r, c + Vector2(-0.05, 0.75) * r, color.darkened(0.3), side * 0.08, true)
 			button.draw_line(c + Vector2(-0.95, 0.95) * r, c + Vector2(-0.4, 0.4) * r, color.darkened(0.3), side * 0.08, true)

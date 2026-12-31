@@ -4,12 +4,14 @@ extends Node
 
 const SAVE_PATH := "user://ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
-const NAMES := {"sword": "Sword swing", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Leaping Lightning"}
+## The weapon each skill needs.
+const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff"}
+const NAMES := {"sword": "Sword swing", "bolt": "Magic Bolt", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Leaping Lightning"}
 
 signal changed
 
-var slots: Array[String] = ["sword", "", "", "", ""]
-var _seen: Array[String] = ["sword"]   # spells already given a slot once
+var slots: Array[String] = ["bolt", "", "", "", ""]
+var _seen: Array[String] = ["sword", "bolt"]   # spells already given a slot once
 
 
 func _ready() -> void:
@@ -21,13 +23,24 @@ func _ready() -> void:
 	_match_gems()
 
 
-## The sword is always there. Spells must be socketed in the gem menu.
+func fits_weapon(skill: String) -> bool:
+	return WEAPONS[skill] == Gear.weapon_type()
+
+
+## The basic attack comes with the weapon. Spells must be socketed in the gem menu.
 func is_known(skill: String) -> bool:
-	return skill == "sword" or not Gems.socketed_skill(skill).is_empty()
+	if skill in ["sword", "bolt"]:
+		return fits_weapon(skill)
+	return not Gems.socketed_skill(skill).is_empty()
 
 
 ## A newly socketed spell takes a free slot (right click first). A removed one leaves the bar.
 func _match_gems() -> void:
+	# With another weapon type its basic attack takes the place of the old one.
+	var basic := "bolt" if Gear.weapon_type() == "staff" else "sword"
+	var other := "sword" if basic == "bolt" else "bolt"
+	if slots.has(other):
+		slots[slots.find(other)] = basic
 	for i in slots.size():
 		if slots[i] != "" and not is_known(slots[i]):
 			slots[i] = ""

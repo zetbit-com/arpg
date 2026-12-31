@@ -1,25 +1,32 @@
 extends Node
 ## Gear: what can drop, its random stats, and what the hero wears. Saved between games.
 ##
-## A gear item is {kind: "gear", id: slot, name, rarity, base: {stat: value}, stats: [{id, value}], level, count}.
+## A gear item is {kind: "gear", id: slot, name, rarity, base: {stat: value}, stats: [{id, tier, value}], level, count}.
+## `level` is the item level: the level of the monster that dropped it. It decides which tiers can appear.
 ## `stats` are the random prefixes and suffixes.
 
 const SAVE_PATH := "user://gear.cfg"
 const SLOTS := ["weapon", "helmet", "amulet", "chest", "ring", "gloves", "belt", "boots"]
-const SLOT_NAMES := {"weapon": "Sword", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
+const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
 		"ring": "Ring", "gloves": "Gloves", "belt": "Belt", "boots": "Boots"}
+const KIND_COLORS := {"prefix": Color(0.6, 0.75, 1.0), "suffix": Color(0.6, 0.95, 0.75)}
+const PLACES := 3   # an item can have 3 prefixes and 3 suffixes
+const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword"}
 const RARITY_NAMES := ["Normal", "Magic", "Rare"]
 const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3)]
 
 ## How each stat reads. %s is the number.
 const STAT_TEXT := {
-	"health": "+%s health", "mana": "+%s mana", "sword_flat": "+%s sword damage",
-	"sword": "%s%% more sword damage", "spell": "%s%% more spell damage",
-	"attack_speed": "%s%% faster sword swings", "cast_speed": "%s%% faster casting",
+	"health": "+%s health", "mana": "+%s mana", "damage": "%s weapon damage", "weapon_percent": "%s%% more weapon damage",
+	"sword": "%s%% more basic attack damage", "spell": "%s%% more spell damage",
+	"attack_speed": "%s%% faster basic attacks", "cast_speed": "%s%% faster casting",
 	"move_speed": "%s%% faster walking", "health_regen": "+%s health per second", "mana_regen": "+%s mana per second",
+	"health_percent": "%s%% more health", "armour": "+%s armour",
+	"fire": "%s%% more Fireball damage", "cold": "%s%% more Frost Ring damage", "shock": "%s%% more Lightning damage",
+	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "potion": "Potions give %s%% more",
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
-const RARE_SECOND := {"weapon": ["Fang", "Edge", "Oath"], "helmet": ["Crown", "Gaze", "Hood"],
+const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "staff": ["Branch", "Whisper", "Pillar"], "helmet": ["Crown", "Gaze", "Hood"],
 		"amulet": ["Charm", "Knot", "Heart"], "chest": ["Shell", "Hide", "Ward"], "ring": ["Loop", "Band", "Coil"],
 		"gloves": ["Grip", "Claw", "Touch"], "belt": ["Cord", "Clasp", "Bind"], "boots": ["Step", "Trail", "March"]}
 
@@ -30,6 +37,54 @@ func _ready() -> void:
 	var file := ConfigFile.new()
 	if file.load(SAVE_PATH) == OK:
 		worn = file.get_value("gear", "worn", {})
+	for item: Dictionary in worn.values():
+		update_old(item)
+	_give_first_weapon()
+
+
+func _give_first_weapon() -> void:
+	if worn.has("weapon"):
+		return
+	worn["weapon"] = make("weapon", 0, 1, Tuning.start_weapon)
+	worn["weapon"].base = {"damage": Tuning.start_weapon_damage}
+
+
+## "staff" or "sword".
+func weapon_type() -> String:
+	return worn["weapon"].type
+
+
+## The damage that every skill takes its percentage from.
+func weapon_damage() -> float:
+	return total("damage") * (1.0 + total("weapon_percent") / 100.0) \
+			* (1.0 + Tuning.hero_damage_per_level * (Progress.level - 1))
+
+
+## The plain name, such as "Staff" or "Boots".
+func type_name(item: Dictionary) -> String:
+	return WEAPON_NAMES[item.type] if item.id == "weapon" else SLOT_NAMES[item.id]
+
+
+## Older saved gear: weapons become staffs with weapon damage, and stats get the tier that fits.
+func update_old(item: Dictionary) -> void:
+	if item.id == "weapon" and not item.has("type"):
+		item.type = "staff"
+		item.base = {"damage": 8 + int(item.base.get("sword_flat", 2))}
+		item.name = item.name.replace("Sword", "Staff")
+	for roll: Dictionary in item.stats:
+		if roll.has("tier"):
+			continue
+		roll.tier = 1
+		for tier: int in [6, 5, 4, 3, 2]:
+			if roll.value <= limits(roll.id, tier)[1]:
+				roll.tier = tier
+				break
+
+
+func start_over() -> void:
+	worn = {}
+	_give_first_weapon()
+	_save()
 
 
 func _save() -> void:
@@ -64,6 +119,9 @@ func wear(bag_slot: int) -> void:
 func take_off(slot: String) -> void:
 	if not worn.has(slot):
 		return
+	if slot == "weapon":
+		Gems.message.emit("You need a weapon. Wear another one to swap it")
+		return
 	if not Gems.bag.has({}):
 		Gems.message.emit("Your bag is full")
 		return
@@ -76,7 +134,7 @@ func take_off(slot: String) -> void:
 
 # --- Drops ---
 
-func roll_drop() -> Dictionary:
+func roll_drop(item_level: int) -> Dictionary:
 	if randf() >= Tuning.drop_gear:
 		return {}
 	var roll := randf()
@@ -85,15 +143,22 @@ func roll_drop() -> Dictionary:
 		rarity = 2
 	elif roll < Tuning.gear_rare_chance + Tuning.gear_magic_chance:
 		rarity = 1
-	return make(SLOTS.pick_random(), rarity)
+	return make(SLOTS.pick_random(), rarity, item_level)
 
 
-func make(slot: String, rarity: int) -> Dictionary:
+func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 	var base := {}
 	for stat: String in Tuning.gear_base[slot]:
-		var limits: Array = Tuning.gear_base[slot][stat]
-		base[stat] = randi_range(limits[0], limits[1])
-	var item := {"kind": "gear", "id": slot, "rarity": rarity, "base": base, "stats": [], "level": 1, "count": 1}
+		var ends: Array = Tuning.gear_base[slot][stat]
+		var growth: float = 1.0 + Tuning.gear_base_growth[stat] * (item_level - 1)
+		base[stat] = roundi(randf_range(ends[0], ends[1]) * growth)
+	var item := {"kind": "gear", "id": slot, "rarity": rarity, "base": base, "stats": [], "level": item_level, "count": 1}
+	if slot == "weapon":
+		item.type = type
+		if type == "":
+			item.type = weapon_type()
+			if randf() > Tuning.weapon_drop_same:
+				item.type = "sword" if item.type == "staff" else "staff"
 	if rarity == 1:
 		# Magic: one prefix, one suffix, or both.
 		var which := randi_range(0, 2)
@@ -102,11 +167,15 @@ func make(slot: String, rarity: int) -> Dictionary:
 		if which != 0:
 			_add_stat(item, "suffix")
 	elif rarity == 2:
-		# Rare: three or four stats, at most two of each kind.
-		for kind: String in ["prefix", "suffix", "prefix" if randf() < 0.5 else "suffix"]:
+		# Rare: 3 to 5 stats, at most 3 of each kind.
+		_add_stat(item, "prefix")
+		_add_stat(item, "suffix")
+		var roll := randf()
+		for i in (1 if roll < 0.5 else (2 if roll < 0.85 else 3)):
+			var kind := "prefix" if randf() < 0.5 else "suffix"
+			if _count(item, kind) >= PLACES:
+				kind = "suffix" if kind == "prefix" else "prefix"
 			_add_stat(item, kind)
-		if randf() < 0.4:
-			_add_stat(item, "prefix" if _count(item, "prefix") < 2 else "suffix")
 	item.name = _make_name(item)
 	return item
 
@@ -132,53 +201,85 @@ func _add_stat(item: Dictionary, kind: String) -> void:
 	var ids := possible(item, kind)
 	if ids.is_empty():
 		return
-	var id: String = ids.pick_random()
-	item.stats.append({"id": id, "value": _roll_value(id)})
+	item.stats.append(_roll_stat(ids.pick_random(), item.level))
 
 
-# --- Rolling and crafting ---
+# --- Tiers ---
 
-## A stat rolls low, middle or high. Each entry is {from, to, chance in percent}.
-func tiers(id: String) -> Array:
-	var limits: Array = Tuning.gear_stats[id].roll
-	var count: int = limits[1] - limits[0] + 1
-	var parts := mini(3, count)
-	var result := []
-	var start: int = limits[0]
-	for i in parts:
-		var end: int = limits[0] + floori(float(count) * (i + 1) / parts) - 1
-		result.append({"from": start, "to": end, "chance": Tuning.roll_chances[i]})
-		start = end + 1
-	return result
+## The lowest and highest number of a stat in a tier.
+func limits(id: String, tier: int) -> Array:
+	return Tuning.gear_stats[id].tiers[6 - tier]
 
 
-func _roll_value(id: String) -> int:
-	var all := tiers(id)
-	var sum := 0
-	for tier: Dictionary in all:
-		sum += tier.chance
-	var roll := randi_range(1, sum)
-	for tier: Dictionary in all:
-		roll -= tier.chance
-		if roll <= 0:
-			return randi_range(tier.from, tier.to)
-	return all[0].from
+## The chance of each tier in percent, best tier first. Better items levels make the best tier likelier.
+func tier_chances(item_level: int) -> Dictionary:
+	var best := 6
+	for tier: int in Tuning.tier_from_level:
+		if item_level >= Tuning.tier_from_level[tier]:
+			best = mini(best, tier)
+	if best == 6:
+		return {6: 100.0}
+	var start: int = Tuning.tier_from_level[best]
+	var end: int = Tuning.tier_from_level.get(best - 1, start + 1) - 1
+	var progress := clampf(float(item_level - start) / maxi(end - start, 1), 0.0, 1.0)
+	var chance := lerpf(Tuning.best_tier_chance[0], Tuning.best_tier_chance[1], progress)
+	if best == 1:
+		chance = Tuning.tier_one_chance
+	var chances := {best: chance}
+	var left := 100.0 - chance
+	for tier in range(best + 1, 7):
+		var part: float = left if tier == 6 else left * Tuning.next_tier_share
+		chances[tier] = part
+		left -= part
+	return chances
 
 
-## The stat in one crafting place, {} = empty. Every item has 2 prefix and 2 suffix places.
+func _roll_stat(id: String, item_level: int) -> Dictionary:
+	var roll := randf() * 100.0
+	var chances := tier_chances(item_level)
+	var picked := 6
+	for tier: int in chances:
+		roll -= chances[tier]
+		if roll <= 0.0:
+			picked = tier
+			break
+	var ends := limits(id, picked)
+	return {"id": id, "tier": picked, "value": randi_range(ends[0], ends[1])}
+
+
+# --- Crafting, like Torchlight Infinite: you choose prefix or suffix, the stat is random ---
+
+## The stat in one place, {} = empty.
 func stat_in(item: Dictionary, kind: String, place: int) -> Dictionary:
 	var rolls: Array = item.stats.filter(func(roll: Dictionary) -> bool: return Tuning.gear_stats[roll.id].kind == kind)
 	return rolls[place] if place < rolls.size() else {}
 
 
-## Rolls the chosen stat into a place. Whatever was there is replaced.
-func craft(item: Dictionary, kind: String, place: int, id: String) -> void:
-	if Gems.shards < Tuning.craft_cost:
-		Gems.message.emit("You need %d shards" % Tuning.craft_cost)
-		Sound.play("no_mana")
-		return
-	Gems.shards -= Tuning.craft_cost
-	var roll := {"id": id, "value": _roll_value(id)}
+## Everything that can appear in a place. The stat already there can come back.
+func pool(item: Dictionary, kind: String, place: int) -> Array[String]:
+	var ids := possible(item, kind)
+	var old := stat_in(item, kind, place)
+	if not old.is_empty():
+		ids.append(old.id)
+	return ids
+
+
+func craft_cost(item: Dictionary) -> int:
+	return Tuning.craft_costs[item.stats.size()]
+
+
+## Pays and rolls. The result is not on the item yet, see put_in. {} = could not pay.
+func roll_craft(item: Dictionary, kind: String, place: int) -> Dictionary:
+	if Gems.shards < craft_cost(item):
+		return {}
+	Gems.shards -= craft_cost(item)
+	Sound.play("cut")
+	var result := _roll_stat(pool(item, kind, place).pick_random(), item.level)
+	Gems.save_bag()
+	return result
+
+
+func put_in(item: Dictionary, kind: String, place: int, roll: Dictionary) -> void:
 	var old := stat_in(item, kind, place)
 	if old.is_empty():
 		item.stats.append(roll)
@@ -188,15 +289,15 @@ func craft(item: Dictionary, kind: String, place: int, id: String) -> void:
 	if rarity > item.rarity or item.rarity == 1:
 		item.rarity = maxi(item.rarity, rarity)
 		item.name = _make_name(item)
-	Sound.play("cut")
+	Sound.play("socket")
 	_save()
 	Gems.save_bag()
 
 
 func _make_name(item: Dictionary) -> String:
-	var plain: String = SLOT_NAMES[item.id]
+	var plain := type_name(item)
 	if item.rarity == 2:
-		return "%s %s" % [RARE_FIRST.pick_random(), RARE_SECOND[item.id].pick_random()]
+		return "%s %s" % [RARE_FIRST.pick_random(), RARE_SECOND[item.get("type", item.id)].pick_random()]
 	for roll: Dictionary in item.stats:
 		var stat: Dictionary = Tuning.gear_stats[roll.id]
 		plain = "%s %s" % [stat.word, plain] if stat.kind == "prefix" else "%s %s" % [plain, stat.word]
@@ -207,13 +308,22 @@ func _make_name(item: Dictionary) -> String:
 
 func describe(item: Dictionary) -> Array:
 	var lines := [[item.name, RARITY_COLORS[item.rarity]],
-			["%s %s" % [RARITY_NAMES[item.rarity], SLOT_NAMES[item.id].to_lower()], Color(0.6, 0.6, 0.65)]]
+			["%s %s, item level %d" % [RARITY_NAMES[item.rarity], type_name(item).to_lower(), item.level], Color(0.6, 0.6, 0.65)]]
 	for stat: String in item.base:
 		lines.append([STAT_TEXT[stat] % item.base[stat], Color(0.9, 0.9, 0.9)])
 	for kind: String in ["prefix", "suffix"]:
 		for roll: Dictionary in item.stats:
 			var stat: Dictionary = Tuning.gear_stats[roll.id]
 			if stat.kind == kind:
-				lines.append(["%s  (%d-%d)" % [STAT_TEXT[stat.stat] % roll.value, stat.roll[0], stat.roll[1]],
-						Color(0.6, 0.75, 1.0) if kind == "prefix" else Color(0.6, 0.95, 0.75)])
+				lines.append([stat_line(roll), KIND_COLORS[kind]])
 	return lines
+
+
+func stat_line(roll: Dictionary) -> String:
+	var ends := limits(roll.id, roll.tier)
+	return "T%d  %s  (%d-%d)" % [roll.tier, STAT_TEXT[Tuning.gear_stats[roll.id].stat] % roll.value, ends[0], ends[1]]
+
+
+func stat_name(id: String) -> String:
+	var text: String = STAT_TEXT[Tuning.gear_stats[id].stat]
+	return text.replace("+%s ", "").replace("%s%% more", "more").replace("%s%% ", "").replace(" %s%%", "").capitalize()

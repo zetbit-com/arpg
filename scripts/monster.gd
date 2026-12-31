@@ -9,7 +9,9 @@ const BAR_WIDTH := 1.1
 var hero: Node3D
 var map: Node3D
 var pack: Array[Node3D] = []       # the group it stands with, they wake up together
-var _health: float = Tuning.monster_health
+var _level := 1                    # set when it wakes up: always the level of the hero
+var _max_health := 1.0
+var _health := 1.0
 var _push := Vector3.ZERO          # leftover knockback
 var _windup_left := -1.0           # time until the strike lands, -1 = none
 var _rest_left := 0.0              # pause after a strike
@@ -114,6 +116,9 @@ func wake() -> void:
 	if _awake:
 		return
 	_awake = true
+	_level = Progress.level
+	_max_health = Tuning.at_level(Tuning.monster_health, _level)
+	_health = _max_health
 	for friend in pack:
 		if is_instance_valid(friend):
 			friend.wake()
@@ -147,7 +152,7 @@ func take_hit(damage: float, push: Vector3) -> void:
 	_push = push
 	get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0))
 	_bar.visible = true
-	var part := clampf(_health / Tuning.monster_health, 0.001, 1.0)
+	var part := clampf(_health / _max_health, 0.001, 1.0)
 	_bar_fill.scale.x = part
 	_bar_fill.position.x = -BAR_WIDTH * (1.0 - part) / 2.0
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
@@ -178,7 +183,7 @@ func _strike() -> void:
 	if to_hero.length() > Tuning.monster_attack_reach or _facing.angle_to(to_hero) > 1.1:
 		return
 	if _path_clear(to_hero):
-		hero.take_hit(Tuning.monster_damage)
+		hero.take_hit(Tuning.at_level(Tuning.monster_damage, _level))
 
 
 func _die(push: Vector3) -> void:
@@ -188,7 +193,7 @@ func _die(push: Vector3) -> void:
 	_bar.visible = false
 	hero.on_kill()
 	var spot := global_position
-	for drop: Dictionary in [Gems.roll_drop(), Gear.roll_drop(), Gems.roll_shards()]:
+	for drop: Dictionary in [Gems.roll_drop(_level), Gear.roll_drop(_level), Gems.roll_shards()]:
 		if not drop.is_empty():
 			var loot := Loot.new()
 			loot.item = drop

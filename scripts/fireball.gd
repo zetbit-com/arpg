@@ -11,10 +11,11 @@ var _burned: Array[Node3D] = []   # each ball hurts a monster only once
 
 func _ready() -> void:
 	_pierce_left = stats.pierce
-	add_child(_ball(0.28, Color(1.0, 0.55, 0.12), 1.0))
-	add_child(_ball(0.42, Color(1.0, 0.3, 0.05), 0.35))
+	var size := 1.0 if stats.blast > 1.0 else 0.6
+	add_child(_ball(0.28 * size, stats.color, 1.0))
+	add_child(_ball(0.42 * size, stats.color.darkened(0.2), 0.35))
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.5, 0.15)
+	light.light_color = stats.color
 	light.light_energy = 3.0
 	light.omni_range = 5.0
 	add_child(light)
@@ -35,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	global_position += step
 	_flown += step.length()
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if _flat_distance(enemy) < Tuning.fireball_catch and not _burned.has(enemy):
+		if _flat_distance(enemy) < stats.catch and not _burned.has(enemy):
 			_explode()
 			if _pierce_left <= 0:
 				queue_free()
@@ -80,7 +81,8 @@ func _pick_target() -> Node3D:
 
 
 func _explode() -> void:
-	Sound.play("explosion")
+	if stats.blast > 1.0:
+		Sound.play("explosion")
 	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + 0.45:
@@ -93,12 +95,12 @@ func _explode() -> void:
 		var push := target - global_position
 		push = (push.normalized() + way).normalized()
 		_burned.append(enemy)
-		enemy.take_hit(stats.damage, push * Tuning.fireball_knockback)
+		enemy.take_hit(stats.damage, push * stats.knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
 
-	var blast := _ball(1.0, Color(1.0, 0.5, 0.1), 0.6)
+	var blast := _ball(1.0, stats.color, 0.6)
 	blast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	blast.scale = Vector3.ONE * 0.4
 	get_parent().add_child(blast)

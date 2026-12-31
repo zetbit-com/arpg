@@ -50,3 +50,5 @@ save("pickup", mix((0, np.sin(2 * np.pi * 880 * t(.16)) * decay(.16, 18)), (.07,
 save("socket", mix((0, norm(band(noise(.03), 1500, 6000)) * decay(.03, 130, .001)), (.01, np.sin(2 * np.pi * 990 * t(.2)) * decay(.2, 20) * .6)), .38)
 save("cut", mix((0, norm(band(noise(.05), 2500, 9000)) * decay(.05, 80, .001)), *[(.05 + i * .06, np.sin(2 * np.pi * f * t(.4)) * decay(.4, 10) * .5) for i, f in enumerate([1047, 1319, 1568])]), .4)
 save("no_mana", sweep(210, 150, .13) * decay(.13, 20), .4)
+save("level_up", mix(*[(i * .09, np.sin(2 * np.pi * f * t(.7)) * decay(.7, 5) * .5) for i, f in enumerate([523, 659, 784, 1047])]), .45)
+save("bolt", mix((0, sweep(900, 380, .13) * decay(.13, 22)), (0, norm(band(noise(.1), 1500, 6000)) * decay(.1, 40) * .3)), .32)

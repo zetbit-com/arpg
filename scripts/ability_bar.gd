@@ -26,7 +26,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	for i in _slots.size():
-		var ready: bool = hero.mana >= Skills.mana_cost(Skills.slots[i])
+		var skill: String = Skills.slots[i]
+		var ready: bool = skill == "" or (hero.mana >= Skills.mana_cost(skill) and Skills.fits_weapon(skill))
 		_slots[i].self_modulate = Color.WHITE if ready else Color(0.45, 0.45, 0.6)
 
 
@@ -48,6 +49,8 @@ func _open_menu(slot: int) -> void:
 		var text: String = Skills.NAMES[skill]
 		if cost > 0.0:
 			text += "  (%d mana)" % ceili(cost)
+		if not Skills.fits_weapon(skill):
+			text += "  needs a " + Skills.WEAPONS[skill]
 		_add_choice(list, text, slot, skill)
 	_add_choice(list, "Empty", slot, "")
 	add_child(_menu)
@@ -89,6 +92,9 @@ func _draw_slot(slot: Button, index: int) -> void:
 		"sword":
 			slot.draw_line(middle + Vector2(-14, 14), middle + Vector2(18, -18), Color(0.85, 0.92, 1.0), 6.0, true)
 			slot.draw_line(middle + Vector2(-16, 2), middle + Vector2(-2, 16), Color(0.8, 0.6, 0.25), 5.0, true)
+		"bolt":
+			slot.draw_circle(middle, 13.0, Color(0.6, 0.35, 0.95, 0.5))
+			slot.draw_circle(middle, 8.0, Color(0.85, 0.65, 1.0))
 		"fireball":
 			slot.draw_circle(middle, 19.0, Color(1.0, 0.3, 0.05, 0.5))
 			slot.draw_circle(middle, 13.0, Color(1.0, 0.6, 0.15))

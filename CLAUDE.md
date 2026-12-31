@@ -26,8 +26,10 @@ First playable version only:
 - [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
 - [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
-- [x] Crafting with shards (drop from monsters, or break gear with Ctrl + click): choose a place and a stat, the value is random with shown chances
+- [x] Crafting with shards (drop from monsters, or break gear with Ctrl + click): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
+- [x] Levels 1-60, one skill point each (no use yet), monsters always at the level of the hero
+- [x] Item tiers T6 to T1 and Torchlight-style crafting
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -44,7 +46,8 @@ better graphics and sound.
 - Items: borrow Torchlight Infinite's system, basic stats only at first, no advanced stats.
 - Loot: pick up items from a distance with F.
 - Levelling: no campaign. Level up in an endless-monsters mode like Diablo 4's Helltide.
-  Levels 1-100 are the main progression; the endgame starts after 100.
+  Levels 1-60 are the main progression (owner lowered it from 100); the endgame starts after 60.
+- Classes (later): the class decides the weapon type the hero starts with. More weapon types and skills for them come with it.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
@@ -55,6 +58,9 @@ better graphics and sound.
 - Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
 - As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
+- Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
+- Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
+- Tiers by item level (= monster level): T6 from 1, T5 from 11, T4 from 21, T3 from 31, T2 from 41, T1 only at 60. Never guaranteed.
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).

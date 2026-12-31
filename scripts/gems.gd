@@ -17,11 +17,11 @@ const SUPPORT_SOCKETS := 3
 const MAX_LEVEL := 20
 
 const SKILLS := {
-	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12),
+	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff",
 			"supports": ["multi", "haste", "damage", "blast", "pierce", "homing", "echo"]},
-	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0),
+	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff",
 			"supports": ["haste", "damage", "blast", "echo"]},
-	"lightning": {"name": "Leaping Lightning", "color": Color(0.6, 0.6, 1.0),
+	"lightning": {"name": "Leaping Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff",
 			"supports": ["haste", "damage", "echo", "leap"]},
 }
 const SUPPORTS := {
@@ -54,6 +54,8 @@ func _ready() -> void:
 		var old_slots: Array = file.get_value("gems", "skill_slots", [])
 		for i in mini(old_bag.size(), BAG_SIZE):
 			bag[i] = old_bag[i]
+			if bag[i].get("kind", "") == "gear":
+				Gear.update_old(bag[i])
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
 	_choose_any()
@@ -147,6 +149,14 @@ func add_item(item: Dictionary) -> bool:
 		bag[spot].count = 1
 	_save()
 	return true
+
+
+func start_over() -> void:
+	bag.fill({})
+	skill_slots.fill({})
+	shards = 0
+	chosen = 0
+	_save()
 
 
 func save_bag() -> void:
@@ -308,6 +318,7 @@ func spell_stats(spell: String) -> Dictionary:
 	var stats := {
 		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
 		"blast": Tuning.fireball_blast, "jumps": 0, "echo": false, "projectiles": 1, "pierce": 0, "homing": false,
+		"color": Color(1.0, 0.5, 0.12), "catch": Tuning.fireball_catch, "knockback": Tuning.fireball_knockback,
 		"chased": [],   # shared by all balls of one cast
 	}
 	match spell:
@@ -321,11 +332,16 @@ func spell_stats(spell: String) -> Dictionary:
 			stats.mana = Tuning.lightning_mana
 			stats.time = Tuning.lightning_time
 			stats.jumps = Tuning.lightning_jumps
+	stats.percent = stats.damage
+	stats.damage *= Gear.weapon_damage()
 	var gem := socketed_skill(spell)
 	if gem.is_empty():
 		return stats
-	stats.damage *= 1.0 + Gear.total("spell") / 100.0
+	var element: String = {"fireball": "fire", "frost": "cold", "lightning": "shock"}[spell]
+	stats.damage *= 1.0 + (Gear.total("spell") + Gear.total(element)) / 100.0
+	stats.mana *= 1.0 + Tuning.mana_per_gem_level * (gem.level - 1)
 	stats.time /= 1.0 + Gear.total("cast_speed") / 100.0
+	stats.percent *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
 	stats.damage *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
 	for id: String in gem.supports:
 		if id == "":
@@ -345,19 +361,24 @@ func spell_stats(spell: String) -> Dictionary:
 	return stats
 
 
+## The free basic attack of a staff: one small bolt.
+func bolt_stats(damage: float, time: float) -> Dictionary:
+	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": false,
+			"color": Color(0.75, 0.5, 1.0), "catch": 0.85, "knockback": Tuning.bolt_knockback, "chased": []}
+
+
 # --- Drops ---
 
 ## Which gem a dead monster leaves, {} = nothing. The very first one is always a skill gem.
-func roll_drop() -> Dictionary:
+func roll_drop(monster_level: int) -> Dictionary:
 	if _has_no_spell() and get_tree().get_nodes_in_group("loot").is_empty():
 		return {"kind": "raw_skill", "id": "", "level": 1}
 	var roll := randf()
 	if roll < Tuning.drop_support_gem:
 		return {"kind": "raw_support", "id": "", "level": 1}
 	if roll < Tuning.drop_support_gem + Tuning.drop_skill_gem:
-		var level := 1
-		while level < MAX_LEVEL and randf() < Tuning.drop_level_up_chance:
-			level += 1
+		var usual := 1 + int((monster_level - 1) / Tuning.gem_level_every)
+		var level := clampi(usual + randi_range(-1, 1), 1, MAX_LEVEL)
 		return {"kind": "raw_skill", "id": "", "level": level}
 	return {}
 
