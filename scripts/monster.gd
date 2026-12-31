@@ -6,6 +6,7 @@ const Loot := preload("res://scripts/loot.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const MonsterLooks := preload("res://scripts/monster_looks.gd")
 const Effects := preload("res://scripts/effects.gd")
+const Ailments := preload("res://scripts/ailments.gd")
 const BAR_WIDTH := 1.1
 
 var net_id := -1                   # its number, the same for all players
@@ -43,6 +44,7 @@ var _sees_hero := true
 var _look_left := randf() * 0.2    # time until it looks for the hero again
 var _frozen_left := 0.0
 var _slow_left := 0.0
+var ailments := Ailments.new()   # burning, freezing and shock
 var _windup_tween: Tween
 var _charging := false
 var _circle := 0                   # the number of the danger circle of a bomber
@@ -95,6 +97,8 @@ func _ready() -> void:
 	wall_min_slide_angle = 0.0
 	_side = 1.0 if randf() < 0.5 else -1.0
 	_build_body()
+	ailments.monster = self
+	add_child(ailments)
 	_add_rank_look()
 
 
@@ -234,8 +238,8 @@ func _wake_as_copy(news: Array) -> void:
 
 ## Where it is and how it feels, sent about 20 times a second.
 func net_numbers() -> PackedFloat32Array:
-	var mood := 1.0 if _frozen_left > 0.0 else (2.0 if _slow_left > 0.0 else 0.0)
-	return PackedFloat32Array([global_position.x, global_position.z, _model.rotation.y, _health, mood])
+	var mood: int = ailments.flags(_frozen_left > 0.0, _slow_left > 0.0)
+	return PackedFloat32Array([global_position.x, global_position.z, _model.rotation.y, _health, mood, ailments.top()])
 
 
 func apply_numbers(numbers: PackedFloat32Array) -> void:
@@ -244,8 +248,10 @@ func apply_numbers(numbers: PackedFloat32Array) -> void:
 	_net_spot = Vector3(numbers[0], 0, numbers[1])
 	_net_turn = numbers[2]
 	_health = numbers[3]
-	_frozen_left = 1.0 if numbers[4] == 1.0 else 0.0
-	_slow_left = 1.0 if numbers[4] == 2.0 else 0.0
+	var mood := int(numbers[4])
+	_frozen_left = 1.0 if mood & Ailments.FROZEN else 0.0
+	_slow_left = 1.0 if mood & Ailments.SLOWED else 0.0
+	ailments.show_flags(mood, numbers[5])
 	if has_bar and _health < _max_health:
 		_bar.visible = true
 		_show_health()
@@ -266,13 +272,14 @@ func on_event(event: String, details: Array) -> void:
 		"died": _die_here(details[0])
 
 
-## Freezes at once, which also stops an attack, and slows afterwards.
-func chill(freeze_time: float, slow_time: float) -> void:
-	if Net.is_client():
-		Net.send_chill(self, freeze_time, slow_time)
-		return
-	_frozen_left = maxf(_frozen_left, freeze_time)
-	_slow_left = slow_time
+func slow(time: float) -> void:
+	_slow_left = maxf(_slow_left, time)
+
+
+## Stands still and drops its attack. Returns false when it cannot be frozen now.
+func freeze(time: float) -> bool:
+	_frozen_left = maxf(_frozen_left, time)
+	_slow_left = maxf(_slow_left, time + Tuning.chill_time)
 	_windup_left = -1.0
 	_lunge_left = 0.0
 	_charging = false
@@ -280,9 +287,17 @@ func chill(freeze_time: float, slow_time: float) -> void:
 	if _windup_tween:
 		_windup_tween.kill()
 	_model.rotation.x = 0.0
+	return true
+
+
+## How much harder it is to ignite, freeze or shock it.
+func _toughness() -> float:
+	return Tuning.monster_ranks[rank].get("tough", 1.0)
 
 
 func _update_color() -> void:
+	if not Net.is_client():
+		ailments.show_flags(ailments.flags(_frozen_left > 0.0, _slow_left > 0.0), ailments.top())
 	if _frozen_left > 0.0:
 		_material.albedo_color = Color(0.35, 0.7, 1.0)
 	elif _slow_left > 0.0:
@@ -291,23 +306,28 @@ func _update_color() -> void:
 		_material.albedo_color = body_color
 
 
-func take_hit(damage: float, push: Vector3, from_other := false) -> void:
+## element: "fire", "cold", "shock" or "" for none. power: how well it builds up the ailment.
+func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0) -> void:
 	if _dead:
 		return
+	var real: float = damage * ailments.damage_factor()
 	if not from_other:
-		get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0 * size))
+		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size))
 		Sound.play("hit")
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
 	if Net.is_client():
-		Net.send_hit(self, damage, push)
+		Net.send_hit(self, damage, push, element, power)
 		return
 	wake()
-	_health -= damage
-	_push = push
+	_health -= real
+	if push != Vector3.ZERO:
+		_push = push
 	_bar.visible = has_bar
 	_show_health()
 	if _health <= 0.0:
 		_die(push)
+	elif element != "":
+		ailments.add(element, damage, _max_health, _toughness(), power)
 
 
 func _show_health() -> void:
@@ -420,6 +440,7 @@ func _die_here(push: Vector3) -> void:
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
+	ailments.show_flags(0, 0.0)
 	Sound.play("kill")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
 	Net.local_hero.on_kill(_worth())

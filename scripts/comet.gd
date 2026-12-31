@@ -67,8 +67,7 @@ func _land() -> void:
 		var query := PhysicsRayQueryParameters3D.create(middle, middle + gap, 1)
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			continue
-		enemy.chill(Tuning.comet_freeze_time, Tuning.comet_slow_time)
-		enemy.take_hit(stats.damage, gap.normalized() * Tuning.comet_knockback)
+		enemy.take_hit(stats.damage, gap.normalized() * Tuning.comet_knockback, false, stats.element, stats.power)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()

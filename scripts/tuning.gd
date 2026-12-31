@@ -47,8 +47,6 @@ var frost_mana := 20.0
 var frost_damage := 1.4
 var frost_size := 4.2
 var frost_time := 0.5
-var frost_freeze_time := 1.0         # monsters cannot move or attack
-var frost_slow_time := 2.5           # afterwards they are slow for this long
 var frost_slow := 0.5                # 0.5 = half speed
 var frost_knockback := 3.0
 
@@ -142,6 +140,19 @@ var gear_stats := {
 			"tiers": [[4, 6], [7, 9], [10, 13], [14, 17], [18, 21], [22, 25], [26, 30]]},
 }
 
+# --- Ailments, like Path of Exile 2 ---
+# Hits fill a bar. It is full after this part of the health of the monster in that element.
+var ailment_threshold := {"fire": 0.35, "cold": 0.6, "shock": 0.5}
+var ailment_power := {"fireball": 1.0, "lightning": 1.0, "comet": 1.0, "frost": 2.0}   # 2.0 = fills it twice as fast
+var ailment_fade := 0.06             # the bars go down by this much each second
+var ignite_time := 4.0
+var ignite_damage := 0.8             # all of it together, compared to the hit that ignited
+var chill_time := 2.5                # every cold hit slows for this long
+var freeze_time := 2.0               # every freeze makes the next one 50% harder
+var shock_time := 5.0
+var shock_more_damage := 0.3         # 0.3 = shocked monsters take 30% more damage
+var boss_tough := 0.45               # a boss has so much health that its bars need less of it
+
 # --- Supports ---
 # Based on the popular supports of Path of Exile 2. Its support levels 1-5 fit our tiers like this:
 # 1 = T7, 2 = T6, 3 = T4, 4 = T3, 5 = T2. T1 is better than anything there and only drops at level 60.
@@ -179,8 +190,6 @@ var comet_size := 2.8
 var comet_time := 0.95               # slow to cast
 var comet_fall_time := 0.55
 var comet_range := 13.0
-var comet_freeze_time := 0.4
-var comet_slow_time := 1.5
 var comet_knockback := 5.0
 
 # --- Dodge roll (space) ---
@@ -229,9 +238,9 @@ var magic_groups := [1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]    # in a map, at level 
 var rare_monsters := [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0]
 var monster_ranks := {
 	"normal": {"health": 1.0, "damage": 1.0, "size": 1.0, "worth": 1.0, "luck": 1.0, "abilities": 0},
-	"magic": {"health": 1.6, "damage": 1.15, "size": 1.08, "worth": 1.5, "luck": 2.5, "abilities": 1,
+	"magic": {"tough": 0.8, "health": 1.6, "damage": 1.15, "size": 1.08, "worth": 1.5, "luck": 2.5, "abilities": 1,
 			"color": Color(0.35, 0.55, 1.0)},
-	"rare": {"health": 5.0, "damage": 1.4, "size": 1.35, "worth": 5.0, "luck": 10.0, "abilities": 2,
+	"rare": {"tough": 0.45, "health": 5.0, "damage": 1.4, "size": 1.35, "worth": 5.0, "luck": 10.0, "abilities": 2,
 			"color": Color(1.0, 0.8, 0.2)},
 }
 var swift_speed := 1.35

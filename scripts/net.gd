@@ -380,7 +380,7 @@ func _monster_states(his_seed: int, ids: PackedInt32Array, data: PackedFloat32Ar
 		return
 	for i in ids.size():
 		if monsters.has(ids[i]) and is_instance_valid(monsters[ids[i]]):
-			monsters[ids[i]].apply_numbers(data.slice(i * 5, i * 5 + 5))
+			monsters[ids[i]].apply_numbers(data.slice(i * 6, i * 6 + 6))
 
 
 ## Something happened to a monster on the host: "woke", "windup" or "died".
@@ -395,25 +395,14 @@ func _monster_event(id: int, event: String, details: Array) -> void:
 
 
 ## A player who is not the host hit a monster.
-func send_hit(monster: Node3D, damage: float, push: Vector3) -> void:
-	_hit.rpc_id(1, map_seed, monster.net_id, damage, push)
+func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, power: float) -> void:
+	_hit.rpc_id(1, map_seed, monster.net_id, damage, push, element, power)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hit(his_seed: int, id: int, damage: float, push: Vector3) -> void:
+func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float) -> void:
 	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
-		monsters[id].take_hit(damage, push, true)
-
-
-func send_chill(monster: Node3D, freeze_time: float, slow_time: float) -> void:
-	_chill.rpc_id(1, map_seed, monster.net_id, freeze_time, slow_time)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _chill(his_seed: int, id: int, freeze_time: float, slow_time: float) -> void:
-	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]) and monsters[id].is_in_group("enemies"):
-		monsters[id].wake()
-		monsters[id].chill(freeze_time, slow_time)
+		monsters[id].take_hit(damage, push, true, element, power)
 
 
 # --- Danger circles and orbs: every player checks only his own hero ---

@@ -114,19 +114,19 @@ func _strike_damage() -> float:
 	return _hit_damage() * Tuning.boss_strike_damage
 
 
-## Bosses are hard to freeze, and barely move when hit.
-func chill(freeze_time: float, slow_time: float) -> void:
-	if Net.is_client():
-		Net.send_chill(self, freeze_time, slow_time)
-		return
+## A boss is frozen only for a moment, and never while it prepares an attack.
+func freeze(time: float) -> bool:
 	if _windup_left >= 0.0:
-		_slow_left = slow_time * 0.5
-		return
-	super(freeze_time * 0.3, slow_time * 0.5)
+		return false
+	return super(time * 0.35)
 
 
-func take_hit(damage: float, push: Vector3, from_other := false) -> void:
-	super(damage, push if Net.is_client() else push * 0.12, from_other)
+func _toughness() -> float:
+	return Tuning.boss_tough
+
+
+func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0) -> void:
+	super(damage, push if Net.is_client() else push * 0.12, from_other, element, power)
 	if _dead or Net.is_client():
 		return
 	if (_calls_done == 0 and health_part() < 0.66) or (_calls_done == 1 and health_part() < 0.33):

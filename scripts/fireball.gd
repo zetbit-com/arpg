@@ -107,7 +107,7 @@ func _explode() -> void:
 		_burned.append(enemy)
 		if not mine:
 			continue
-		enemy.take_hit(stats.damage, push * stats.knockback)
+		enemy.take_hit(stats.damage, push * stats.knockback, false, stats.element, stats.power)
 		if stats.burn > 0.0 and enemy.is_in_group("enemies"):
 			var fire := Burning.new()
 			fire.enemy = enemy

@@ -448,7 +448,7 @@ func spell_stats(spell: String) -> Dictionary:
 	var stats := {
 		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
 		"blast": Tuning.fireball_blast, "jumps": 0, "echo": 0.0, "projectiles": 1, "pierce": 0, "homing": 0.0,
-		"burn": 0.0, "cascade": false,
+		"burn": 0.0, "cascade": false, "element": SKILLS[spell].element, "power": Tuning.ailment_power[spell],
 		"color": Color(1.0, 0.5, 0.12), "catch": Tuning.fireball_catch, "knockback": Tuning.fireball_knockback,
 		"chased": [],   # shared by all balls of one cast
 	}
@@ -519,7 +519,7 @@ func spell_stats(spell: String) -> Dictionary:
 
 ## The free basic attack of a staff: one small bolt.
 func bolt_stats(damage: float, time: float) -> Dictionary:
-	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0,
+	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0, "element": "", "power": 0.0,
 			"color": Color(0.75, 0.5, 1.0), "catch": 0.85, "knockback": Tuning.bolt_knockback, "chased": []}
 
 

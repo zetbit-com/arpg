@@ -15,9 +15,9 @@ const ABOUT := {
 	"sword": "A wide swing that hits everything in front of you. Free to use.",
 	"bolt": "A small magic bolt that hits one monster. Free to use.",
 	"fireball": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
-	"frost": "A ring of ice around you. It hurts and freezes monsters, then slows them.",
+	"frost": "A ring of ice around you. It hurts and slows monsters, and freezes them quickly.",
 	"lightning": "Strikes the monster you aim at, then chains to others close to it.",
-	"comet": "A huge ball of ice falls where you point. It takes a moment to land, freezes for a moment and slows.",
+	"comet": "A huge ball of ice falls where you point. It takes a moment to land and hits very hard.",
 }
 
 signal changed
@@ -139,8 +139,10 @@ func describe(skill: String) -> Array:
 			lines.append(["Radius: %.1f metres" % stats.blast, white])
 		else:
 			lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])
-		if skill == "frost":
-			lines.append(["Freezes for %.1f s, then slows for %.1f s" % [Tuning.frost_freeze_time, Tuning.frost_slow_time], white])
+		match Gems.SKILLS[skill].element:
+			"fire": lines.append(["Fire builds up to Ignite: burns for %d s, %d%% of the hit" % [Tuning.ignite_time, roundi(Tuning.ignite_damage * 100)], Color(1.0, 0.65, 0.35)])
+			"cold": lines.append(["Cold slows, and builds up to Freeze: stands still for %d s" % Tuning.freeze_time, Color(0.6, 0.88, 1.0)])
+			"shock": lines.append(["Lightning builds up to Shock: takes %d%% more damage for %d s" % [roundi(Tuning.shock_more_damage * 100), Tuning.shock_time], Color(0.8, 0.75, 1.0)])
 		if stats.cascade:
 			lines.append(["3 blasts next to each other", white])
 		if not gem.is_empty():
