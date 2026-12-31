@@ -95,7 +95,43 @@ func _show_main() -> void:
 			_close()
 			Net.next_map())
 	_button("Options", _show_options)
+	_button("Check for updates", _show_update)
 	_button("Exit game", func() -> void: get_tree().quit())
+
+
+# --- Updates ---
+
+func _show_update() -> void:
+	_clear()
+	_line("Your version: " + Updater.version(), 22)
+	_line("Looking for updates ...", 26)
+	var answer: Label = _list.get_child(1)
+	_button("Back", _show_main)
+	var updater := Updater.new()   # goes away together with this page
+	updater.by_hand = true
+	answer.add_child(updater)
+	var found: Dictionary = await updater.ask()
+	if not is_instance_valid(answer) or answer.is_queued_for_deletion():
+		return   # went back meanwhile
+	if found.has("error"):
+		answer.text = found.error
+	elif not Updater.can_update():
+		answer.text = "The newest release is %s" % found.tag.trim_prefix("v")
+		_line("This game was started from its source files.\nIt gets new things with git, not with this button.", 18)
+	elif not found.has("asset"):
+		answer.text = "You have the newest version"
+	else:
+		answer.text = "Version %s is out!" % found.tag.trim_prefix("v")
+		answer.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))
+		updater.reparent(self)     # it covers the whole screen now
+		var button := _make_button("Update and restart", func() -> void:
+			if is_instance_valid(updater):
+				updater.install(found.asset)
+			else:
+				_show_update())   # it was skipped after a failed download
+		button.tree_exiting.connect(updater.queue_free)
+		_list.add_child(button)
+		_list.move_child(button, 2)
 
 
 # --- Characters ---

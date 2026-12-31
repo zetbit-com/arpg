@@ -41,6 +41,7 @@ static var folder := ""
 static var shell := "powershell.exe"
 static var forced := false
 
+var by_hand := false             # made by the button in the menu, waits for ask()
 var at_start: Callable           # is the start menu still open?
 # Made in _build, only when they are needed:
 var _http: HTTPRequest
@@ -54,11 +55,11 @@ var _loading := false
 
 func _ready() -> void:
 	visible = false
-	if _checked or not (forced or (OS.has_feature("template") and OS.has_feature("windows"))):
-		return
-	_checked = true
 	if folder == "":
 		folder = OS.get_executable_path().get_base_dir()
+	if by_hand or _checked or not can_update():
+		return
+	_checked = true
 	_build()
 	_look()
 
@@ -98,29 +99,55 @@ func _headers() -> PackedStringArray:
 	return PackedStringArray(["User-Agent: arpg-game", "Accept: application/vnd.github+json"])
 
 
-## Without internet, or when anything is odd, the game just starts as it is.
+## At the start. Without internet, or when anything is odd, the game just starts as it is.
 func _look() -> void:
+	var found: Dictionary = await ask()
+	if found.has("asset"):
+		_offer(found.asset)
+
+
+## Asks GitHub for the newest release. Gives {"error"} or {"tag"}, and also {"asset"} when it is another version than this one.
+func ask() -> Dictionary:
+	if _http == null:
+		_build()
 	_http.timeout = 10.0
 	if _http.request(api, _headers()) != OK:
-		return
+		return {"error": "Could not look for updates"}
 	var answer: Array = await _http.request_completed
-	if answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200:
-		return
-	var release: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8())
-	if not release is Dictionary:
-		return
-	_tag = str(release.get("tag_name", ""))
-	if _tag == "" or _tag == "v" + str(ProjectSettings.get_setting("application/config/version")):
-		return
-	for asset: Dictionary in release.get("assets", []):
-		if asset.get("name", "") == FILE:
-			_offer(asset)
-			return
+	if answer[0] != HTTPRequest.RESULT_SUCCESS:
+		return {"error": "GitHub does not answer. Check your internet connection"}
+	if answer[1] in [403, 429]:
+		return {"error": "Checked too often. Try again in an hour"}
+	var release: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[1] == 200 else null
+	if not release is Dictionary or str(release.get("tag_name", "")) == "":
+		return {"error": "No release was found on GitHub"}
+	_tag = str(release.tag_name)
+	var found := {"tag": _tag}
+	if _tag != "v" + version():
+		for asset: Dictionary in release.get("assets", []):
+			if asset.get("name", "") == FILE:
+				found.asset = asset
+	return found
+
+
+static func version() -> String:
+	return str(ProjectSettings.get_setting("application/config/version", "dev"))
+
+
+## Only the built Windows game can replace itself.
+static func can_update() -> bool:
+	return forced or (OS.has_feature("template") and OS.has_feature("windows"))
+
+
+## The player wants the update now: gets it, and the game starts again by itself.
+func install(asset: Dictionary) -> void:
+	visible = true
+	_load(asset)
 
 
 func _offer(asset: Dictionary) -> void:
 	if not at_start.call():
-		Gems.message.emit("Version %s is out. You get it the next time you start the game" % _tag)
+		Gems.message.emit("Version %s is out. Get it in the menu: Esc, Check for updates" % _tag)
 		return
 	visible = true
 	# If the last try did not work, do not try the same again and again.
