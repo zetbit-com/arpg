@@ -18,6 +18,7 @@ const WIDE := 1.1
 var monster: Node3D
 var filled := {"fire": 0.0, "cold": 0.0, "shock": 0.0}   # 1 = full
 var shock_left := 0.0
+var _shock_power := 1.0     # stronger with the skill tree of the one who shocked it
 var _burn_left := 0.0
 var _burn_hit := 0.0        # damage of one burn tick
 var _burn_wait := 0.0
@@ -50,11 +51,19 @@ func _physics_process(delta: float) -> void:
 
 ## Shocked monsters take more damage from everything.
 func damage_factor() -> float:
-	return 1.0 + Tuning.shock_more_damage if _flags & SHOCKED or shock_left > 0.0 else 1.0
+	return 1.0 + Tuning.shock_more_damage * _shock_power if is_shocked() else 1.0
+
+
+func is_shocked() -> bool:
+	return _flags & SHOCKED != 0 or shock_left > 0.0
+
+
+func is_burning() -> bool:
+	return _flags & BURNING != 0 or _burn_left > 0.0
 
 
 ## Only on the host. power: how well this spell fills the bar.
-func add(element: String, damage: float, most_health: float, tough: float, power: float) -> void:
+func add(element: String, damage: float, most_health: float, tough: float, power: float, boost: float) -> void:
 	if element == "cold":
 		monster.slow(Tuning.chill_time)
 	var need: float = most_health * Tuning.ailment_threshold[element] * tough
@@ -66,18 +75,19 @@ func add(element: String, damage: float, most_health: float, tough: float, power
 	match element:
 		"fire":
 			filled.fire = 0.0
-			var tick: float = damage * Tuning.ignite_damage * BURN_EVERY / Tuning.ignite_time
+			var tick: float = boost * damage * Tuning.ignite_damage * BURN_EVERY / Tuning.ignite_time
 			_burn_hit = tick if _burn_left <= 0.0 else maxf(_burn_hit, tick)
 			_burn_left = Tuning.ignite_time
 			_burn_wait = BURN_EVERY
 		"cold":
 			filled.cold = 1.0
-			if monster.freeze(Tuning.freeze_time):
+			if monster.freeze(Tuning.freeze_time * boost):
 				filled.cold = 0.0
 				_freezes += 1
 		"shock":
 			filled.shock = 0.0
 			shock_left = Tuning.shock_time
+			_shock_power = boost
 
 
 func flags(frozen: bool, slowed: bool) -> int:

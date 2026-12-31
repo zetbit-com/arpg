@@ -7,6 +7,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 var item := {}
 var _hero: Node3D
 var _speed := 6.0
+var _age := 0.0
 var _time := randf() * TAU
 var _gem: MeshInstance3D
 
@@ -58,6 +59,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_age += delta
+	if _hero == null and _age > 0.6 and item.kind == "shards" and Passives.has("luck") and is_instance_valid(Net.local_hero):
+		fly_to(Net.local_hero)
 	_gem.position.y = 0.55 + sin(_time * 3.0) * 0.08
 	_gem.rotation.y = _time * 1.5
 	if _hero == null:

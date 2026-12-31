@@ -206,6 +206,31 @@ static func wave(world: Node, spot: Vector3, radius: float, color: Color, time :
 	tween.chain().tween_callback(ring.queue_free)
 
 
+## A small zigzag of lightning between two points.
+static func spark(world: Node, from: Vector3, to: Vector3) -> void:
+	var points := PackedVector3Array([from])
+	for i in range(1, 6):
+		points.append(from.lerp(to, i / 6.0) + Vector3(randf_range(-0.25, 0.25), randf_range(-0.1, 0.1), randf_range(-0.25, 0.25)))
+	points.append(to)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in points.size() - 1:
+		var side := (points[i + 1] - points[i]).cross(Vector3.UP).normalized() * 0.06
+		for corner: Vector3 in [points[i] - side, points[i] + side, points[i + 1] + side, points[i] - side, points[i + 1] + side, points[i + 1] - side]:
+			tool.add_vertex(corner)
+	var paint := _see_through(Color(1.6, 1.6, 2.4, 1.0))
+	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var line := MeshInstance3D.new()
+	line.mesh = tool.commit()
+	line.material_override = paint
+	line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(line)
+	var tween := line.create_tween()
+	tween.tween_property(paint, "albedo_color:a", 0.0, 0.22)
+	tween.tween_callback(line.queue_free)
+	burst(world, to, Color(0.95, 0.97, 1.0), Color(0.5, 0.5, 1.0, 0.1), 6, 5.0, 0.09, 0.25)
+
+
 ## Ice spikes that shoot out of the ground in a circle and sink again.
 static func spikes(world: Node, spot: Vector3, radius: float, count: int, height: float) -> void:
 	for i in count:

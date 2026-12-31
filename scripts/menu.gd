@@ -285,7 +285,7 @@ func _line(text: String, font_size: int) -> void:
 func _ask_start_over() -> void:
 	_clear()
 	var label := Label.new()
-	label.text = "This deletes the level, gear, skills, gems and shards of this character."
+	label.text = "This deletes the level, skill tree, gear, skills, gems and shards of this character."
 	label.add_theme_font_size_override("font_size", 22)
 	_list.add_child(label)
 	_button("Yes, delete everything", func() -> void:
@@ -293,6 +293,7 @@ func _ask_start_over() -> void:
 		Progress.start_over()
 		Gems.start_over()
 		Skills.start_over()
+		Passives.start_over()
 		_close()
 		Net.next_map())
 	_button("No, go back", _show_options)

@@ -25,7 +25,7 @@ func _ready() -> void:
 		return
 	for i in struck.size():
 		var push := (points[i + 1] - points[i]).normalized()
-		struck[i].take_hit(stats.damage, push * Tuning.lightning_knockback, false, stats.element, stats.power)
+		struck[i].take_hit(stats.damage, push * Tuning.lightning_knockback, false, stats.element, stats.power, stats.boost)
 	if not struck.is_empty():
 		get_viewport().get_camera_3d().shake()
 	_show_bolt(points)

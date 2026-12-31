@@ -28,7 +28,8 @@ First playable version only:
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
-- [x] Levels 1-60, one skill point each (no use yet), monsters always at the level of the hero
+- [x] Skill tree with the Mage zone and the shared middle
+- [x] Levels 1-60, one skill point each, monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
 - [x] Boss at the end of each map (`scripts/boss.gd`, extends `monster.gd`); the portal opens when it dies; more loot, a gem for certain if none dropped in the map
 - [x] Fewer monsters at low levels, more later (`pack_*` tables in `tuning.gd`)
@@ -63,6 +64,7 @@ better graphics and sound.
   No friendly fire, ever: spells only look for the group `enemies`, and heroes are never in it.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
+- Planned classes by weapon (owner): sword, staff (Mage), bow, crossbow, dagger, sceptre (summoner).
 - Classes: the class decides the first weapon (`classes` in `tuning.gd`): Mage has a staff, Warrior a sword but no skills of his own yet. More weapon types and skills come later.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
@@ -104,6 +106,10 @@ better graphics and sound.
 - Item details float next to the bag (`_show_hover`, `_show_pin` in `windows.gd`), they are not part of the bag window: hover shows them, left click keeps them open with buttons, Craft shows the crafting menu inside (owner asked for this).
 - The built game also updates itself (`updater.gd`, started by the menu): asks GitHub at the start, downloads, checks the SHA-256, and a PowerShell script swaps the files after the game has closed. "dev" never updates. An update that failed once is not tried again by itself.
 - Dying has no penalty (owner decided this).
+- Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
+  Round tree: a middle for everybody and six class zones: Mage (staff), Summoner (sceptre), Assassin (dagger), Warrior (sword), Hunter (crossbow), Ranger (bow). Only the Mage zone works, the others are locked copies until their class exists: add a zone to `ZONES` with the id of the class.
+  Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
+  Until the sword has a zone, `sword_bonus_per_level` keeps it from falling behind.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

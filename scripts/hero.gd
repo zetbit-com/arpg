@@ -53,6 +53,7 @@ var _body_material: StandardMaterial3D
 var _hurt_tween: Tween
 var _last_print := Vector3.INF
 var _left_foot := false
+var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := false   # pressed F at the portal
 var _took_at := -10000        # when F last picked something up
@@ -127,11 +128,12 @@ func max_health() -> float:
 	if player != 0:
 		return _net[3] if not _net.is_empty() else 1.0
 	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
-	return roundf((base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0))
+	var most: float = (base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0)
+	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("glass") else 1.0))
 
 
 func max_mana() -> float:
-	return Tuning.hero_mana + Tuning.hero_mana_per_level * (Progress.level - 1) + Gear.total("mana")
+	return roundf((Tuning.hero_mana + Tuning.hero_mana_per_level * (Progress.level - 1) + Gear.total("mana")) * (1.0 + Gear.total("mana_percent") / 100.0))
 
 
 ## The part of the damage that armour blocks, 0.25 = 25%.
@@ -144,7 +146,7 @@ func blocked() -> float:
 func basic_damage() -> float:
 	var percent: float = Tuning.bolt_damage if Gear.weapon_type() == "staff" else Tuning.attack_damage
 	percent *= 1.0 + Tuning.basic_damage_per_level * (Progress.level - 1)
-	return Gear.weapon_damage() * percent * (1.0 + Gear.total("sword") / 100.0)
+	return Gear.weapon_damage() * percent * (1.0 + Gear.total("sword") / 100.0) * Passives.damage_factor(false)
 
 
 func basic_time() -> float:
@@ -355,6 +357,7 @@ func _drink_health() -> void:
 	if is_dead() or health_potions < 1.0 or health + _healing >= max_health():
 		return
 	Sound.play("potion")
+	Passives.drank_at = Time.get_ticks_msec()
 	health_potions -= 1.0
 	_healing += _potion_size(Tuning.potion_health * max_health())
 
@@ -363,6 +366,7 @@ func _drink_mana() -> void:
 	if is_dead() or mana_potions < 1.0 or mana + _mana_coming >= max_mana():
 		return
 	Sound.play("potion")
+	Passives.drank_at = Time.get_ticks_msec()
 	mana_potions -= 1.0
 	_mana_coming += _potion_size(Tuning.potion_mana * max_mana())
 
@@ -388,6 +392,12 @@ func _cast(spell: String) -> void:
 	stats.spot = _reachable(_aim_spot)
 	_attack_left = stats.time
 	_release(spell, stats)
+	Passives.attacked()
+	if Passives.casts_twice():
+		var twin := stats.duplicate(true)
+		create_tween().tween_callback(func() -> void:
+			if not is_dead():
+				_release(spell, twin)).set_delay(0.16)
 	if stats.echo > 0.0:
 		var repeat := stats.duplicate(true)
 		repeat.damage *= stats.echo
@@ -510,6 +520,7 @@ func _shoot_bolt() -> void:
 	Net.hero_does("bolt", stats, _aim)
 	_raise_hand("bolt", stats.color, stats.time)
 	_throw_fireballs(stats)
+	Passives.attacked()
 
 
 func _throw_fireballs(stats: Dictionary) -> void:
@@ -530,7 +541,11 @@ func take_hit(damage: float) -> void:
 	if is_dead() or _roll_left > 0.0 or _safe_left > 0.0:
 		return
 	damage *= 1.0 - blocked()
-	health = maxf(health - damage, 0.0)
+	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
+	mana -= from_mana
+	health = maxf(health - (damage - from_mana), 0.0)
+	if is_dead() and Passives.has("second") and Time.get_ticks_msec() > _second_life_at:
+		_second_life()
 	get_parent().add_child(DamageNumber.new().setup(
 			damage, global_position + Vector3.UP * 2.0, Color(1.0, 0.35, 0.3)))
 	Sound.play("hero_death" if is_dead() else "hurt")
@@ -545,9 +560,21 @@ func take_hit(damage: float) -> void:
 				.tween_property(_model, "rotation:x", PI / 2.0, 0.3)
 
 
+## A node of the skill tree: a deadly hit leaves half of the health.
+func _second_life() -> void:
+	_second_life_at = Time.get_ticks_msec() + int(Tuning.tree_second_life_wait * 1000)
+	health = roundf(max_health() * 0.5)
+	_safe_left = 1.2
+	Gems.message.emit("Second Life!")
+	Sound.play("level_up")
+	Effects.wave(get_parent(), global_position, 3.5, Color(1.6, 0.6, 0.6, 0.95), 0.5)
+	Effects.burst(get_parent(), global_position + Vector3.UP * 0.5, Color(1.0, 0.7, 0.7), Color(1.0, 0.3, 0.3, 0.0), 30, 6.0, 0.17, 0.9, 2.0)
+
+
 ## Rolls where you walk, or where you aim when standing still.
 ## It cancels a swing, and passes through monsters so you never get trapped.
 func _start_roll() -> void:
+	Passives.rolled_at = Time.get_ticks_msec()
 	Sound.play("roll")
 	Effects.dust(get_parent(), global_position, 10)
 	_roll_press_left = 0.0
@@ -571,7 +598,7 @@ func _roll(delta: float) -> void:
 	# Fast at the start, slower at the end.
 	var done := clampf(1.0 - _roll_left / Tuning.roll_time, 0.0, 1.0)
 	var pace := lerpf(1.35, 0.65, done)
-	velocity = _roll_way * pace * Tuning.roll_distance / Tuning.roll_time
+	velocity = _roll_way * pace * Tuning.roll_distance * (1.0 + Gear.total("roll") / 100.0) / Tuning.roll_time
 	move_and_slide()
 	global_position.y = 0.0
 
@@ -667,6 +694,7 @@ func _land_attack() -> void:
 		var push := to_enemy.normalized() if distance > 0.01 else _aim
 		enemy.take_hit(basic_damage(), push * Tuning.attack_knockback)
 		hit_something = true
+	Passives.attacked()
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
 

@@ -14,6 +14,8 @@ var map: Node3D
 var _health_bar: ProgressBar
 var _mana_bar: ProgressBar
 var _xp_bar: ProgressBar
+var _points: Label
+var _hint: Label
 var _hero_health: ProgressBar   # the small bars above the hero
 var _hero_mana: ProgressBar
 var _boss_bar: ProgressBar
@@ -60,12 +62,21 @@ func _ready() -> void:
 	add_child(windows)
 	add_child(tooltip)
 
-	var hint := _label("F  pick up, open, travel      G  gems      C  equipment      Esc  menu", 17)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	hint.offset_top = 14
-	hint.offset_bottom = 40
-	hint.modulate.a = 0.6
-	add_child(hint)
+	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      Esc  menu", 17)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_hint.offset_top = 14
+	_hint.offset_bottom = 40
+	_hint.modulate.a = 0.6
+	add_child(_hint)
+	# Reminds of points that are not used yet.
+	_points = _label("", 19)
+	_points.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_points.offset_left = -230
+	_points.offset_right = 230
+	_points.offset_top = -178
+	_points.offset_bottom = -152
+	_points.add_theme_color_override("font_color", Color(0.65, 1.0, 0.65))
+	add_child(_points)
 	_message = _label("", 24)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_message.offset_top = 46
@@ -96,6 +107,10 @@ func _process(_delta: float) -> void:
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)
 	_death_screen.visible = hero.is_dead()
+	_hint.visible = Net.menu_open == ""
+	var left := Passives.points_left()
+	_points.visible = left > 0 and Net.menu_open == ""
+	_points.text = "%d skill point%s   [P]" % [left, "" if left == 1 else "s"]
 	_place_small_bars()
 	var boss := get_tree().get_first_node_in_group("boss")
 	_boss_bar.visible = boss != null and boss.is_awake()

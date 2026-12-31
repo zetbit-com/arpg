@@ -5,6 +5,8 @@ extends Node
 
 const HEROES := 60
 var _kills := 0
+## The order in which the simulated Mage takes the big nodes. Empty it to see heroes without a tree.
+var goals := ["might", "life", "embers", "glass", "searing", "quick", "well", "wide", "phantom", "cruel", "dance", "wildfire", "speed", "potion", "hunter"]
 const LEVELS := [1, 10, 20, 30, 40, 50, 60]
 
 
@@ -23,6 +25,8 @@ func _ready() -> void:
 		Gear.worn = {}
 		Gear._give_first_weapon()
 		Progress.level = 1
+		Passives.taken = {}
+		_spend()
 		Gems.skill_slots[0] = {"id": "fireball", "level": 1, "supports": ["", "", ""], "tiers": [0, 0, 0]}
 		while true:
 			var level: int = Progress.level
@@ -38,6 +42,7 @@ func _ready() -> void:
 				break
 			_play(hero, int(Progress.needed()))
 			Progress.level += 1
+			_spend()
 	print("level  toughness  basic/s  fireball/s  items worn")
 	for level: int in LEVELS:
 		print("%5d %9d %9d %9d %9.1f" % [level, health[level], sword[level], spell[level], worn[level]])
@@ -51,6 +56,20 @@ func _ready() -> void:
 	print("monster_damage := ", dmg)
 	hero.free()
 	get_tree().quit()
+
+
+func _spend() -> void:
+	for goal: String in goals:
+		var way := Passives.way_to(goal)
+		if way.is_empty():
+			continue
+		for id in way:
+			if Passives.points_left() <= 0:
+				break
+			Passives.taken[id] = true
+		if Passives.points_left() <= 0:
+			break
+	Passives._add_up()
 
 
 func _score(hero) -> float:

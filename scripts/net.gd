@@ -395,14 +395,14 @@ func _monster_event(id: int, event: String, details: Array) -> void:
 
 
 ## A player who is not the host hit a monster.
-func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, power: float) -> void:
-	_hit.rpc_id(1, map_seed, monster.net_id, damage, push, element, power)
+func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, power: float, boost: float) -> void:
+	_hit.rpc_id(1, map_seed, monster.net_id, damage, push, element, power, boost)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float) -> void:
+func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float, boost: float) -> void:
 	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
-		monsters[id].take_hit(damage, push, true, element, power)
+		monsters[id].take_hit(damage, push, true, element, power, boost)
 
 
 # --- Danger circles and orbs: every player checks only his own hero ---

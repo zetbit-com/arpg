@@ -476,7 +476,7 @@ func note_element(spell: String) -> void:
 	_elements[SKILLS[spell].element] = Time.get_ticks_msec()
 
 
-func _elements_used(own: String) -> int:
+func elements_used(own: String) -> int:
 	var count := 1
 	for element: String in _elements:
 		if element != own and Time.get_ticks_msec() - _elements[element] < Tuning.support_storm_time * 1000:
@@ -488,7 +488,7 @@ func spell_stats(spell: String) -> Dictionary:
 	var stats := {
 		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
 		"blast": Tuning.fireball_blast, "jumps": 0, "echo": 0.0, "projectiles": 1, "pierce": 0, "homing": 0.0,
-		"burn": 0.0, "cascade": false, "element": SKILLS[spell].element, "power": Tuning.ailment_power[spell],
+		"burn": 0.0, "cascade": false, "element": SKILLS[spell].element, "power": Tuning.ailment_power[spell], "boost": 1.0, "fall": 1.0,
 		"color": Color(1.0, 0.5, 0.12), "catch": Tuning.fireball_catch, "knockback": Tuning.fireball_knockback,
 		"chased": [],   # shared by all balls of one cast
 	}
@@ -533,7 +533,7 @@ func spell_stats(spell: String) -> Dictionary:
 			"zenith":
 				if mind_full:
 					more *= 1.0 + part
-			"storm": more *= 1.0 + part * _elements_used(element)
+			"storm": more *= 1.0 + part * elements_used(element)
 			"haste": stats.time /= 1.0 + part
 			"cheap": stats.mana *= 1.0 - part
 			"blast": stats.blast *= 1.0 + part
@@ -552,6 +552,18 @@ func spell_stats(spell: String) -> Dictionary:
 			"homing": stats.homing = value
 			"burn": stats.burn = part
 			"chain": stats.jumps += int(value)
+	more *= Passives.damage_factor(true, element)
+	stats.blast *= 1.0 + Gear.total("area") / 100.0
+	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
+	stats.power *= 1.0 + Gear.total("build_" + element) / 100.0
+	stats.boost = Passives.ailment_strength(element)
+	match spell:
+		"fireball": stats.projectiles += int(Gear.total("projectiles"))
+		"lightning": stats.jumps += int(Gear.total("chain"))
+		"comet":
+			if Passives.has("deep"):
+				stats.fall = 0.5
+				stats.blast *= 1.25
 	stats.percent *= more
 	stats.damage *= more
 	return stats
@@ -559,7 +571,7 @@ func spell_stats(spell: String) -> Dictionary:
 
 ## The free basic attack of a staff: one small bolt.
 func bolt_stats(damage: float, time: float) -> Dictionary:
-	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0, "element": "", "power": 0.0,
+	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0, "element": "", "power": 0.0, "boost": 1.0,
 			"color": Color(0.75, 0.5, 1.0), "catch": 0.85, "knockback": Tuning.bolt_knockback, "chased": []}
 
 

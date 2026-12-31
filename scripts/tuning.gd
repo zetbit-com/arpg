@@ -144,6 +144,25 @@ var gear_stats := {
 			"tiers": [[4, 6], [7, 9], [10, 13], [14, 17], [18, 21], [22, 25], [26, 30]]},
 }
 
+# --- Special nodes of the skill tree (the nodes themselves are in passives.gd) ---
+var sword_bonus_per_level := 0.02     # only until the sword has its own zone in the tree
+var tree_glass_damage := 0.4         # Glass Soul
+var tree_glass_health := 0.35
+var tree_skin_part := 0.4            # Mana Skin: this part of the damage is paid with mana
+var tree_second_life_wait := 60.0
+var tree_potion_damage := 0.25       # Alchemist
+var tree_potion_time := 6.0
+var tree_phantom_damage := 0.7       # Phantom Step
+var tree_phantom_time := 3.0
+var tree_dance_damage := 0.14        # Elemental Dance
+var tree_twin_every := 4             # Twin Cast
+var tree_spark_damage := 0.4         # Living Storm
+var tree_spark_range := 6.0
+var tree_shatter_damage := 0.25      # Shatter, part of the full health of the monster
+var tree_shatter_range := 3.8
+var tree_wildfire_damage := 0.8      # Wildfire, part of the weapon damage
+var tree_wildfire_range := 4.0
+
 # --- Ailments, like Path of Exile 2 ---
 # Hits fill a bar. It is full after this part of the health of the monster in that element.
 var ailment_threshold := {"fire": 0.35, "cold": 0.6, "shock": 0.5}
@@ -213,7 +232,8 @@ var easy_damage := 0.75
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
-var monster_health := [30.0, 94.0, 216.0, 431.0, 823.0, 1525.0, 2876.0]
+# With the skill tree a hero gets 2 to 3 times stronger, so from level 20 they have about twice the health they need without it.
+var monster_health := [30.0, 118.0, 365.0, 820.0, 1650.0, 3050.0, 5750.0]
 var monster_damage := [8.0, 25.5, 37.0, 53.0, 75.0, 101.0, 138.5]
 var monster_speed := 4.6
 var monster_attack_range := 1.7      # starts its attack this close

@@ -1,6 +1,7 @@
 extends Control
-## The menus. G: skill gems and bag. C: equipment and bag. The game is paused while they are open.
+## The menus. G: skill gems and bag. C: equipment and bag. P: skill tree. The game is paused while they are open.
 
+const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
 const CELL := 48.0
 const COLUMNS := 10
@@ -19,6 +20,7 @@ var _craft_place := 0
 var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
 var _recycling := false       # choosing what to recycle
 var _marked := {}             # bag slots chosen for it
+var _tree: Control
 var _left: PanelContainer
 var _right: PanelContainer
 var _hover: PanelContainer     # details of the item under the mouse
@@ -38,6 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	match event.physical_keycode:
 		KEY_G: _open("" if _page == "gems" else "gems")
 		KEY_C: _open("" if _page == "gear" else "gear")
+		KEY_P: _open("" if _page == "tree" else "tree")
 		KEY_ESCAPE:
 			if is_open():
 				_open("")
@@ -62,7 +65,7 @@ func _open(page: String) -> void:
 
 
 func _refresh_later() -> void:
-	if _page != "":
+	if _page != "" and _page != "tree":
 		_rebuild.call_deferred()
 
 
@@ -75,7 +78,16 @@ func _rebuild() -> void:
 	_pin = null
 	_unhover()
 	tooltip.hide_for()
+	if _tree:
+		_tree.queue_free()
+		_tree = null
 	if _page == "":
+		return
+	if _page == "tree":
+		_tree = TreeView.new()
+		_tree.tooltip = tooltip
+		_tree.close = func() -> void: _open("")
+		add_child(_tree)
 		return
 	if _selected_item().is_empty():
 		_selected = null
@@ -129,7 +141,14 @@ func _fill_gear(list: VBoxContainer) -> void:
 		else:
 			row.add_child(_square(64))
 			row.add_child(_text(Gear.SLOT_NAMES[slot], 18, Color(0.45, 0.45, 0.5)))
-	list.add_child(_text("Level %d       Skill points: %d (we will use them later)" % [Progress.level, Progress.skill_points], 20, Color(1.0, 0.85, 0.5)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 24)
+	list.add_child(row)
+	row.add_child(_text("Level %d" % Progress.level, 20, Color(1.0, 0.85, 0.5)))
+	var points := Passives.points_left()
+	_action(row, "Skill tree (P)" + ("   %d point%s left" % [points, "" if points == 1 else "s"] if points > 0 else ""), _open.bind("tree"))
+	if points > 0:
+		row.get_child(1).add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
 	var stats := GridContainer.new()
 	stats.columns = 2
 	stats.add_theme_constant_override("h_separation", 40)

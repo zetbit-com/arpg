@@ -100,8 +100,9 @@ func _save() -> void:
 
 
 ## The sum of one stat over everything the hero wears.
+## Of all worn gear and the skill tree together.
 func total(stat: String) -> float:
-	var sum := 0.0
+	var sum: float = Passives.total(stat)
 	for item: Dictionary in worn.values():
 		sum += item.base.get(stat, 0.0)
 		for roll: Dictionary in item.stats:

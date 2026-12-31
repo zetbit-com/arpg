@@ -96,6 +96,7 @@ func choose(id: String) -> void:
 	Gear.load_character()
 	Gems.load_character()
 	Skills.load_character()
+	Passives.load_character()
 
 
 func delete(id: String) -> void:

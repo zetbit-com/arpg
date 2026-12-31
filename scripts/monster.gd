@@ -307,16 +307,20 @@ func _update_color() -> void:
 
 
 ## element: "fire", "cold", "shock" or "" for none. power: how well it builds up the ailment.
-func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0) -> void:
+func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0, boost := 1.0) -> void:
 	if _dead:
 		return
+	if not from_other:
+		if rank == "rare" or is_in_group("boss"):
+			damage *= 1.0 + Gear.total("elite") / 100.0
+		_spark(damage, element)
 	var real: float = damage * ailments.damage_factor()
 	if not from_other:
 		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size))
 		Sound.play("hit")
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
 	if Net.is_client():
-		Net.send_hit(self, damage, push, element, power)
+		Net.send_hit(self, damage, push, element, power, boost)
 		return
 	wake()
 	_health -= real
@@ -327,7 +331,61 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 	if _health <= 0.0:
 		_die(push)
 	elif element != "":
-		ailments.add(element, damage, _max_health, _toughness(), power)
+		ailments.add(element, damage, _max_health, _toughness(), power, boost)
+
+
+static var _sparking := false   # a spark does not make more sparks
+
+
+## Living Storm: hitting a shocked monster sends a spark to another one.
+func _spark(damage: float, element: String) -> void:
+	if _sparking or element == "" or not Passives.has("living") or not ailments.is_shocked():
+		return
+	var best: Node3D = null
+	var best_gap: float = Tuning.tree_spark_range
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position.distance_to(global_position)
+		if enemy != self and gap < best_gap and _path_clear(enemy.global_position - global_position):
+			best_gap = gap
+			best = enemy
+	if best == null:
+		return
+	Effects.spark(get_parent(), global_position + Vector3.UP * 0.9, best.global_position + Vector3.UP * 0.9)
+	_sparking = true
+	best.take_hit(damage * Tuning.tree_spark_damage, Vector3.ZERO, false, "shock", 0.5)
+	_sparking = false
+
+
+## Wildfire and Shatter. Every player counts his own, for monsters that die close to him.
+func _last_effects() -> void:
+	if not is_instance_valid(Net.local_hero) or Net.local_hero.global_position.distance_to(global_position) > 18.0:
+		return
+	var burst: bool = Passives.has("shatter") and _frozen_left > 0.0
+	var fire: bool = Passives.has("wildfire") and ailments.is_burning()
+	if not burst and not fire:
+		return
+	var world := get_parent()
+	var here := global_position
+	if burst:
+		Effects.spikes(world, here, Tuning.tree_shatter_range * 0.7, 9, 0.6)
+		Effects.burst(world, here + Vector3.UP * 0.8, Color(0.85, 0.97, 1.0), Color(0.5, 0.8, 1.0, 0.3), 24, 9.0, 0.22, 0.6, 14.0, "cone")
+		Effects.wave(world, here, Tuning.tree_shatter_range, Color(0.8, 1.2, 1.5, 0.95), 0.3)
+		Sound.play("frost")
+	if fire:
+		Effects.wave(world, here, Tuning.tree_wildfire_range, Color(1.6, 0.8, 0.25, 0.95), 0.35)
+		Effects.scorch(world, here, Tuning.tree_wildfire_range * 0.6)
+	var full := _max_health * Tuning.tree_shatter_damage
+	# A moment later, so a chain of bursts can be seen.
+	get_tree().create_timer(0.1, false).timeout.connect(func() -> void:
+		if not is_instance_valid(world) or not world.is_inside_tree():
+			return
+		for enemy: Node3D in world.get_tree().get_nodes_in_group("enemies"):
+			var gap := enemy.global_position.distance_to(here)
+			if burst and gap < Tuning.tree_shatter_range + enemy.body_radius():
+				enemy.take_hit(full, (enemy.global_position - here).normalized() * 4.0, false, "cold", 0.6, Passives.ailment_strength("cold"))
+			if fire and gap < Tuning.tree_wildfire_range + enemy.body_radius() and enemy.is_in_group("enemies"):
+				var hot: float = Gear.weapon_damage() * Tuning.tree_wildfire_damage * (1.0 + (Gear.total("spell") + Gear.total("fire")) / 100.0)
+				enemy.take_hit(hot, Vector3.ZERO, false, "fire", 1000.0, Passives.ailment_strength("fire")))
 
 
 func _show_health() -> void:
@@ -417,7 +475,7 @@ func _drop_level() -> int:
 
 
 func _drops() -> Array:
-	var luck: float = Tuning.monster_ranks[rank].luck
+	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0)
 	return [Gems.roll_drop(_drop_level(), luck), Gear.roll_drop(_drop_level(), luck), Gems.roll_shards(luck)].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
 
@@ -440,6 +498,7 @@ func _die_here(push: Vector3) -> void:
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
+	_last_effects()
 	ailments.show_flags(0, 0.0)
 	Sound.play("kill")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
