@@ -1,6 +1,6 @@
 extends CharacterBody3D
-## The player: WASD to move, mouse to aim, left click to swing,
-## right click for a fireball, space to roll, 1 and 2 to drink potions.
+## The player: WASD to move, mouse to aim, space to roll,
+## 1 and 2 to drink potions. Skills come from the ability bar (see skills.gd).
 
 const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
@@ -13,7 +13,6 @@ var mana_potions: float = Tuning.potion_uses
 var no_mana_left := 0.0       # above 0 while the mana bar should flash
 var _healing := 0.0           # health still to come from a potion
 var _mana_coming := 0.0
-var _cast_click_left := 0.0
 
 var _aim := Vector3.FORWARD
 var _model: Node3D
@@ -22,7 +21,11 @@ var _slash: MeshInstance3D
 var _slash_material: StandardMaterial3D
 var _attack_left := 0.0       # time until the next swing is allowed
 var _windup_left := -1.0      # time until the current swing lands, -1 = none
-var _click_left := 0.0        # remembers a click made slightly too early
+# One entry per ability bar slot:
+var _click_left: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]   # remembers a press made slightly too early
+var _held: Array[bool] = [false, false, false, false, false]
+var _press_order: Array[int] = [0, 1, 2, 3, 4]              # newest press has the highest number
+var _presses := 5
 var _swing_side := 1.0
 var _swing_tween: Tween
 var _roll_left := 0.0         # time left in the current roll
@@ -41,10 +44,12 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_click_left = Tuning.attack_click_memory
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		_cast_click_left = Tuning.attack_click_memory
+	var slot: int = Skills.slot_of(event)
+	if slot >= 0 and event.is_pressed() and not event.is_echo():
+		_click_left[slot] = Tuning.attack_click_memory
+		_held[slot] = true
+		_press_order[slot] = _presses
+		_presses += 1
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_SPACE: _roll_press_left = 0.2
@@ -57,8 +62,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_recover(delta)
 	_attack_left -= delta
-	_cast_click_left -= delta
-	_click_left -= delta
+	for slot in _held.size():
+		_click_left[slot] -= delta
+		_held[slot] = _held[slot] and Skills.is_down(slot)
 	_roll_press_left -= delta
 	_roll_pause_left -= delta
 	if _roll_left <= 0.0 and _roll_press_left > 0.0 and _roll_pause_left <= 0.0:
@@ -70,16 +76,7 @@ func _physics_process(delta: float) -> void:
 
 	if _attack_left <= 0.0:
 		_update_aim()
-		var wants_cast := _cast_click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		if wants_cast and mana >= Tuning.fireball_mana:
-			_cast_fireball()
-		elif wants_cast:
-			no_mana_left = 0.25
-			_cast_click_left = 0.0
-		if _attack_left > 0.0:
-			pass
-		elif _click_left > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			_start_attack()
+		_use_skills()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
@@ -89,6 +86,25 @@ func _physics_process(delta: float) -> void:
 
 func is_dead() -> bool:
 	return health <= 0.0
+
+
+## Uses the skill pressed last. Without enough mana, tries the next held one.
+func _use_skills() -> void:
+	var order := range(_held.size())
+	order.sort_custom(func(a: int, b: int) -> bool: return _press_order[a] > _press_order[b])
+	for slot: int in order:
+		var skill: String = Skills.slots[slot]
+		if skill == "" or not (_held[slot] or _click_left[slot] > 0.0):
+			continue
+		_click_left[slot] = 0.0
+		if mana < Skills.mana_cost(skill):
+			no_mana_left = 0.25
+			continue
+		mana -= Skills.mana_cost(skill)
+		match skill:
+			"sword": _start_attack()
+			"fireball": _cast_fireball()
+		return
 
 
 func on_kill() -> void:
@@ -127,8 +143,6 @@ func _recover(delta: float) -> void:
 
 
 func _cast_fireball() -> void:
-	_cast_click_left = 0.0
-	mana -= Tuning.fireball_mana
 	_attack_left = Tuning.fireball_time
 	var ball := Fireball.new()
 	ball.way = _aim
@@ -228,7 +242,6 @@ func _update_aim() -> void:
 
 
 func _start_attack() -> void:
-	_click_left = 0.0
 	_attack_left = Tuning.attack_time
 	_windup_left = Tuning.attack_windup
 	_swing_side = -_swing_side

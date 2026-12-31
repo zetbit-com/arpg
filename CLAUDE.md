@@ -21,6 +21,7 @@ First playable version only:
 - [x] Space dodge roll, like Path of Exile 2: rolls where you walk, no cooldown, cancels a swing, cannot be hurt
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time
+- [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -28,7 +29,10 @@ more skills and modifiers; levels and small passive tree; more monsters and a bo
 better graphics and sound.
 
 ## What the owner wants in the later steps (do not build before they say so)
-- Skills: gem system like Path of Exile 2, skill gems changed by support gems.
+- Skills: gem system like Path of Exile 2.
+  - Monsters drop raw skill gems. The player turns one into an actual spell and sockets it in a menu opened with G.
+  - Monsters also drop raw support gems, used to craft supports. Each spell has some generic supports to choose from.
+  - Socketed spells are then put on the ability bar.
 - Crafting: simple, like Torchlight Infinite. Spend a currency and roll the stat you want.
   Show every prefix and suffix, the range it can roll, and its chance.
 - Items: borrow Torchlight Infinite's system, basic stats only at first, no advanced stats.
@@ -42,6 +46,7 @@ better graphics and sound.
 ## Decisions
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
 - All tunable numbers are in `scripts/tuning.gd` (autoload `Tuning`).
+- A new skill: add it to `NAMES` and `mana_cost` in `scripts/skills.gd`, to `_use_skills` in `hero.gd`, and an icon in `ability_bar.gd`.
 - Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.
 - Use `preload`, not `class_name`: the game must run without opening the editor first.
 - Physics layers: 1 walls, 2 hero, 3 monsters (bit value 4). Things that can be hit are in group `enemies` and have `take_hit(damage, push)`.

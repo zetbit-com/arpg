@@ -1,6 +1,8 @@
 extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
+const AbilityBar := preload("res://scripts/ability_bar.gd")
+
 var hero: Node3D
 var _health_bar: ProgressBar
 var _mana_bar: ProgressBar
@@ -16,6 +18,10 @@ func _ready() -> void:
 	_mana_bar = _bar(blue, Control.PRESET_BOTTOM_RIGHT, Rect2(-400, -76, 360, 36))
 	_health_potion = _potion(red, "1", -74)
 	_mana_potion = _potion(blue, "2", 10)
+
+	var ability_bar := AbilityBar.new()
+	ability_bar.hero = hero
+	add_child(ability_bar)
 
 	_death_screen = ColorRect.new()
 	_death_screen.color = Color(0.08, 0.0, 0.0, 0.65)
