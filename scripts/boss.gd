@@ -78,7 +78,7 @@ func _physics_process(delta: float) -> void:
 func _start_special() -> void:
 	_special_left = Tuning.boss_special_every
 	_attack = _next_special
-	_next_special = {"circles": "orbs", "orbs": "own", "own": "circles"}[_attack]
+	_next_special = {"circles": "own", "own": "orbs", "orbs": "circles"}[_attack]
 	var to_hero := hero.global_position - global_position
 	to_hero.y = 0.0
 	_facing = to_hero.normalized()
@@ -176,11 +176,11 @@ func _do_own(delta: float) -> void:
 				_orb(_own_turn + TAU * i / 12.0, orb, 0.9)
 		"trail":
 			_own_wait = 0.24
-			Net.add_circle(hero.global_position, 1.7, 0.75, _hit_damage() * Tuning.boss_circle_damage * 0.7)
+			Net.add_circle(hero.global_position, 1.7, 0.75, _hit_damage() * Tuning.boss_circle_damage * 0.5)
 		"meteors":
 			_own_wait = 0.13
 			var spot := hero.global_position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(0.0, 6.5)
-			Net.add_circle(spot, 1.9, 1.05, _hit_damage() * Tuning.boss_circle_damage * 0.8)
+			Net.add_circle(spot, 1.9, 1.05, _hit_damage() * Tuning.boss_circle_damage * 0.45)   # they overlap
 		"charge":
 			_own_wait = 1.25
 			var way := hero.global_position - global_position
