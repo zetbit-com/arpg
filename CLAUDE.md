@@ -22,6 +22,7 @@ First playable version only:
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time
 - [x] Ability bar like Path of Exile 2: slots Left, Middle, Right, Q, E; click a slot to choose its skill
+- [x] Gems: raw gems drop, F picks up, G gem menu, I bag. Fireball with 3 support sockets and 6 supports
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -46,7 +47,9 @@ better graphics and sound.
 ## Decisions
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
 - All tunable numbers are in `scripts/tuning.gd` (autoload `Tuning`).
-- A new skill: add it to `NAMES` and `mana_cost` in `scripts/skills.gd`, to `_use_skills` in `hero.gd`, and an icon in `ability_bar.gd`.
+- Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
+- As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
+- A new skill: add it to `SKILLS` in `gems.gd` with its own stats, to `NAMES` and `mana_cost` in `scripts/skills.gd`, to `_use_skills` in `hero.gd`, and an icon in `ability_bar.gd`.
 - Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.
 - Use `preload`, not `class_name`: the game must run without opening the editor first.
 - Physics layers: 1 walls, 2 hero, 3 monsters (bit value 4). Things that can be hit are in group `enemies` and have `take_hit(damage, push)`.

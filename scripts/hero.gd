@@ -55,6 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_SPACE: _roll_press_left = 0.2
 			KEY_1: _drink_health()
 			KEY_2: _drink_mana()
+			KEY_F: _pick_up()
 
 
 func _physics_process(delta: float) -> void:
@@ -116,6 +117,15 @@ func _fill_potions(amount: float) -> void:
 	mana_potions = minf(mana_potions + amount, Tuning.potion_uses)
 
 
+## Pulls in every gem close enough.
+func _pick_up() -> void:
+	if is_dead():
+		return
+	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
+		if loot.global_position.distance_to(global_position) <= Tuning.pickup_range:
+			loot.fly_to(self)
+
+
 ## A potion is never wasted when the bar is already full.
 func _drink_health() -> void:
 	if is_dead() or health_potions < 1.0 or health + _healing >= Tuning.hero_health:
@@ -143,11 +153,15 @@ func _recover(delta: float) -> void:
 
 
 func _cast_fireball() -> void:
-	_attack_left = Tuning.fireball_time
-	var ball := Fireball.new()
-	ball.way = _aim
-	ball.position = global_position + Vector3.UP * CHEST_HEIGHT
-	get_parent().add_child(ball)
+	var stats := Gems.fireball_stats()
+	_attack_left = stats.time
+	for i: int in stats.projectiles:
+		var turn: float = (i - (stats.projectiles - 1) / 2.0) * Tuning.support_projectile_spread
+		var ball := Fireball.new()
+		ball.stats = stats
+		ball.way = _aim.rotated(Vector3.UP, deg_to_rad(turn))
+		ball.position = global_position + Vector3.UP * CHEST_HEIGHT
+		get_parent().add_child(ball)
 
 
 func take_hit(damage: float) -> void:

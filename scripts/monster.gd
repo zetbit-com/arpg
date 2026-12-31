@@ -2,6 +2,7 @@ extends CharacterBody3D
 ## Chases the hero, warns by glowing orange, then strikes. Can be killed.
 
 const DamageNumber := preload("res://scripts/damage_number.gd")
+const Loot := preload("res://scripts/loot.gd")
 const BODY_COLOR := Color(0.75, 0.25, 0.22)
 const BAR_WIDTH := 1.1
 
@@ -104,6 +105,12 @@ func _die(push: Vector3) -> void:
 	collision_layer = 0
 	_bar.visible = false
 	hero.on_kill()
+	var drop := Gems.roll_drop()
+	if not drop.is_empty():
+		var loot := Loot.new()
+		loot.item = drop
+		loot.position = global_position
+		get_parent().add_child(loot)
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_parallel()
 	tween.tween_property(self, "position", position + push * 0.12, 0.25) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

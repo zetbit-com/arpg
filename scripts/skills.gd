@@ -6,20 +6,46 @@ const SAVE_PATH := "user://ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
 const NAMES := {"sword": "Sword swing", "fireball": "Fireball"}
 
-var slots: Array[String] = ["sword", "", "fireball", "", ""]
+signal changed
+
+var slots: Array[String] = ["sword", "", "", "", ""]
+var _seen: Array[String] = ["sword"]   # spells already given a slot once
 
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) != OK:
-		return
+	if file.load(SAVE_PATH) == OK:
+		for i in slots.size():
+			slots[i] = str(file.get_value("slots", str(i), slots[i]))
+	Gems.changed.connect(_match_gems)
+	_match_gems()
+
+
+## The sword is always there. Spells must be socketed in the gem menu.
+func is_known(skill: String) -> bool:
+	return skill == "sword" or not Gems.socketed_skill(skill).is_empty()
+
+
+## A newly socketed spell takes a free slot (right click first). A removed one leaves the bar.
+func _match_gems() -> void:
 	for i in slots.size():
-		var skill := str(file.get_value("slots", str(i), slots[i]))
-		slots[i] = skill if NAMES.has(skill) else ""
+		if slots[i] != "" and not is_known(slots[i]):
+			slots[i] = ""
+	for skill: String in NAMES:
+		if is_known(skill) and not _seen.has(skill):
+			if not slots.has(skill):
+				for i: int in [2, 1, 3, 4, 0]:
+					if slots[i] == "":
+						assign(i, skill)
+						break
+			_seen.append(skill)
+		elif not is_known(skill):
+			_seen.erase(skill)
+	changed.emit()
 
 
 func mana_cost(skill: String) -> float:
-	return Tuning.fireball_mana if skill == "fireball" else 0.0
+	return Gems.fireball_stats().mana if skill == "fireball" else 0.0
 
 
 ## If the skill is already in another slot, the two slots swap.
@@ -32,6 +58,7 @@ func assign(slot: int, skill: String) -> void:
 	for i in slots.size():
 		file.set_value("slots", str(i), slots[i])
 	file.save(SAVE_PATH)
+	changed.emit()
 
 
 ## Which slot a key or mouse button belongs to, -1 = none.

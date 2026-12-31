@@ -21,6 +21,7 @@ func _ready() -> void:
 		slot.draw.connect(_draw_slot.bind(slot, i))
 		add_child(slot)
 		_slots.append(slot)
+	Skills.changed.connect(_redraw)
 
 
 func _process(_delta: float) -> void:
@@ -41,10 +42,12 @@ func _open_menu(slot: int) -> void:
 	var list := VBoxContainer.new()
 	_menu.add_child(list)
 	for skill: String in Skills.NAMES:
+		if not Skills.is_known(skill):
+			continue
 		var cost := Skills.mana_cost(skill)
 		var text: String = Skills.NAMES[skill]
 		if cost > 0.0:
-			text += "  (%d mana)" % roundi(cost)
+			text += "  (%d mana)" % ceili(cost)
 		_add_choice(list, text, slot, skill)
 	_add_choice(list, "Empty", slot, "")
 	add_child(_menu)
@@ -67,6 +70,9 @@ func _add_choice(list: VBoxContainer, text: String, slot: int, skill: String) ->
 func _choose(slot: int, skill: String) -> void:
 	Skills.assign(slot, skill)
 	_close_menu()
+
+
+func _redraw() -> void:
 	for button in _slots:
 		button.queue_redraw()
 

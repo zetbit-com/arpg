@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
+const Windows := preload("res://scripts/windows.gd")
 const AbilityBar := preload("res://scripts/ability_bar.gd")
 
 var hero: Node3D
@@ -9,9 +10,12 @@ var _mana_bar: ProgressBar
 var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
+var _message: Label
+var _message_tween: Tween
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # the menus work while the game is paused
 	var red := Color(0.75, 0.12, 0.14)
 	var blue := Color(0.16, 0.34, 0.85)
 	_health_bar = _bar(red, Control.PRESET_BOTTOM_LEFT, Rect2(40, -76, 360, 36))
@@ -22,6 +26,23 @@ func _ready() -> void:
 	var ability_bar := AbilityBar.new()
 	ability_bar.hero = hero
 	add_child(ability_bar)
+
+	var windows := Windows.new()
+	windows.hero = hero
+	add_child(windows)
+
+	var hint := _label("F  pick up      G  gems      I  bag", 17)
+	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	hint.offset_top = 14
+	hint.offset_bottom = 40
+	hint.modulate.a = 0.6
+	add_child(hint)
+	_message = _label("", 24)
+	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_message.offset_top = 46
+	_message.offset_bottom = 82
+	add_child(_message)
+	Gems.message.connect(_show_message)
 
 	_death_screen = ColorRect.new()
 	_death_screen.color = Color(0.08, 0.0, 0.0, 0.65)
@@ -44,6 +65,15 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
+
+
+func _show_message(text: String) -> void:
+	_message.text = text
+	_message.modulate.a = 1.0
+	if _message_tween:
+		_message_tween.kill()
+	_message_tween = create_tween()
+	_message_tween.tween_property(_message, "modulate:a", 0.0, 0.5).set_delay(1.6)
 
 
 func _fill(bar: ProgressBar, value: float, most: float) -> void:

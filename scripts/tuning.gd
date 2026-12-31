@@ -24,6 +24,26 @@ var fireball_range := 16.0
 var fireball_knockback := 8.0
 var fireball_time := 0.4             # time between casts
 
+# --- Gems ---
+var damage_per_gem_level := 0.12     # 0.12 = 12% more damage for each spell level
+var drop_support_gem := 0.15         # chance for each dead monster
+var drop_skill_gem := 0.08
+var drop_level_up_chance := 0.4      # chance that a dropped skill gem is one level higher, again and again
+var pickup_range := 8.0              # how far F reaches
+
+# --- Supports ---
+var support_extra_projectiles := 2
+var support_multi_damage := 0.7      # each projectile deals this part of the damage
+var support_projectile_spread := 13.0  # degrees between projectiles
+var support_cast_speed := 1.4
+var support_more_damage := 1.35
+var support_blast_size := 1.5
+var support_pierce := 2
+var support_homing_turn := 200.0     # degrees per second
+var support_mana_cost := {           # 1.2 = the spell costs 20% more mana
+	"multi": 1.2, "haste": 1.1, "damage": 1.2, "blast": 1.1, "pierce": 1.1, "homing": 1.1,
+}
+
 # --- Dodge roll (space) ---
 var roll_distance := 4.6
 var roll_time := 0.34                # nothing can hurt you during the roll

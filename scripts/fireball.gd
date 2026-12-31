@@ -2,10 +2,15 @@ extends Node3D
 ## Flies straight, explodes on the first monster or wall, and burns everything close by.
 
 var way := Vector3.FORWARD
+var stats := {}               # damage, blast size, supports: see gems.gd
 var _flown := 0.0
+var _pierce_left := 0
+var _target: Node3D           # the monster a homing ball follows
+var _burned: Array[Node3D] = []   # each ball hurts a monster only once
 
 
 func _ready() -> void:
+	_pierce_left = stats.pierce
 	add_child(_ball(0.28, Color(1.0, 0.55, 0.12), 1.0))
 	add_child(_ball(0.42, Color(1.0, 0.3, 0.05), 0.35))
 	var light := OmniLight3D.new()
@@ -16,6 +21,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if stats.homing:
+		_steer(delta)
 	var step: Vector3 = way * Tuning.fireball_speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1)
 	var wall := get_world_3d().direct_space_state.intersect_ray(query)
@@ -23,22 +30,59 @@ func _physics_process(delta: float) -> void:
 		# Stay just outside the wall, so the blast is not blocked by it.
 		global_position = wall.position - way * 0.1
 		_explode()
+		queue_free()
 		return
 	global_position += step
 	_flown += step.length()
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if _flat_distance(enemy) < Tuning.fireball_catch:
+		if _flat_distance(enemy) < Tuning.fireball_catch and not _burned.has(enemy):
 			_explode()
-			return
+			if _pierce_left <= 0:
+				queue_free()
+				return
+			_pierce_left -= 1
+			break
 	if _flown > Tuning.fireball_range:
 		_explode()
+		queue_free()
+
+
+## Turns towards a monster in front. Balls from the same cast prefer different monsters.
+func _steer(delta: float) -> void:
+	if not is_instance_valid(_target) or not _target.is_in_group("enemies") or _burned.has(_target):
+		_target = _pick_target()
+	if _target == null:
+		return
+	var gap := _target.global_position - global_position
+	gap.y = 0.0
+	var most := deg_to_rad(Tuning.support_homing_turn) * delta
+	way = way.rotated(Vector3.UP, clampf(way.signed_angle_to(gap, Vector3.UP), -most, most))
+
+
+func _pick_target() -> Node3D:
+	var best: Node3D = null
+	var best_score := INF
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position - global_position
+		gap.y = 0.0
+		var angle := way.angle_to(gap)
+		if gap.length() > 9.0 or angle > 1.2 or _burned.has(enemy):
+			continue
+		var score := gap.length() + angle * 6.0
+		if stats.chased.has(enemy.get_instance_id()):
+			score += 100.0
+		if score < best_score:
+			best_score = score
+			best = enemy
+	if best:
+		stats.chased.append(best.get_instance_id())
+	return best
 
 
 func _explode() -> void:
-	set_physics_process(false)
 	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if _flat_distance(enemy) > Tuning.fireball_blast + 0.45:
+		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + 0.45:
 			continue
 		var target := enemy.global_position
 		target.y = global_position.y
@@ -47,7 +91,8 @@ func _explode() -> void:
 			continue
 		var push := target - global_position
 		push = (push.normalized() + way).normalized()
-		enemy.take_hit(Tuning.fireball_damage, push * Tuning.fireball_knockback)
+		_burned.append(enemy)
+		enemy.take_hit(stats.damage, push * Tuning.fireball_knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
@@ -58,11 +103,10 @@ func _explode() -> void:
 	get_parent().add_child(blast)
 	blast.global_position = global_position
 	var tween := blast.create_tween().set_parallel()
-	tween.tween_property(blast, "scale", Vector3.ONE * Tuning.fireball_blast, 0.22) \
+	tween.tween_property(blast, "scale", Vector3.ONE * stats.blast, 0.22) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tween.tween_property(blast.material_override, "albedo_color:a", 0.0, 0.25)
 	tween.chain().tween_callback(blast.queue_free)
-	queue_free()
 
 
 func _flat_distance(enemy: Node3D) -> float:
