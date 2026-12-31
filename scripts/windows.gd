@@ -432,7 +432,12 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 		middle.add_child(_text(title, 22))
 		var free: int = skill.supports.count("")
 		if not pick:
-			middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
+			# Never wider than this, or the window slides under the bag.
+			for line: String in _stats_text(skill.id).split("\n"):
+				var stats := _text(line, 16, Color(0.75, 0.75, 0.8) if not line.begins_with("+") else Color(1.0, 0.82, 0.55))
+				stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				stats.custom_minimum_size.x = 480
+				middle.add_child(stats)
 		elif free > 0:
 			middle.add_child(_text("%d empty socket%s" % [free, "" if free == 1 else "s"], 16, Color(0.35, 0.95, 0.4)))
 		else:
@@ -485,8 +490,6 @@ func _stats_text(id: String) -> String:
 		var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
 		var times: int = maxi(stats.projectiles, stats.ticks) if stats.jumps == 0 else stats.jumps + 1
 		parts.append(text + (" x %d" % times if times > 1 else ""))
-		if not stats.extra.is_empty():
-			parts.append(Gems.extra_text(stats))
 	parts.append("%d mana" % ceili(stats.mana))
 	if stats.form == "minion":
 		parts.append("at most %d" % stats.most)
@@ -494,7 +497,8 @@ func _stats_text(id: String) -> String:
 		parts.append("every %.1f s" % stats.wait)
 	else:
 		parts.append("%.1f per second" % (1.0 / stats.time))
-	return ", ".join(parts)
+	var added := Gems.extra_text(stats)
+	return ", ".join(parts) + ("\n" + added + " damage" if added != "" else "")
 
 
 # --- Left side: cutting a raw gem ---
