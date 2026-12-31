@@ -155,9 +155,7 @@ func _decorate(spot: Vector3) -> void:
 	match theme:
 		"meadow":
 			if roll < 0.7:
-				for i in 3:
-					var tilt := Basis(Vector3.BACK, (i - 1) * 0.4)
-					_put(_small, "cone", spot + Vector3((i - 1) * 0.09, 0.14, 0), Vector3(0.05, 0.16, 0.05), Color(0.30, 0.52, 0.20), tilt)
+				pass   # the grass is in grass.gd
 			elif roll < 0.92:
 				var color: Color = [Color(1.0, 0.95, 0.9), Color(1.0, 0.8, 0.25), Color(0.95, 0.5, 0.6), Color(0.6, 0.55, 0.95)][_dice.randi() % 4]
 				for i in 3:

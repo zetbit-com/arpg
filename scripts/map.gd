@@ -17,7 +17,14 @@ const SHARED := """
 uniform sampler2D guide : filter_linear, repeat_disable;   // red: walked trail, green: walls, blue: land
 uniform vec4 guide_area;
 varying vec3 world;
-float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
+// Whole numbers only: with sin() some graphics cards round differently in every square, and the pattern breaks.
+float dice(vec2 p) {
+	uvec2 n = uvec2(ivec2(round(p))) * uvec2(1597334673u, 3812015801u);
+	uint h = (n.x ^ n.y) * 1597334673u;
+	h = (h ^ (h >> 15u)) * 2246822519u;
+	h ^= h >> 13u;
+	return float(h >> 8u) / 16777216.0;
+}
 float soft(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = smoothstep(0.0, 1.0, fract(p));
