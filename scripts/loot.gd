@@ -74,11 +74,13 @@ func _process(delta: float) -> void:
 			_hero = null
 
 
-func fly_to(hero: Node3D) -> void:
+## Returns false when it stays on the ground because the bag is full.
+func fly_to(hero: Node3D) -> bool:
 	if _hero:
-		return
+		return true
 	if not Gems.has_room(item):
 		Gems.message.emit("Your bag is full")
-		return
+		return false
 	_speed = 6.0
 	_hero = hero
+	return true

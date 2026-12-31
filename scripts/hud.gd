@@ -54,7 +54,7 @@ func _ready() -> void:
 	add_child(windows)
 	add_child(tooltip)
 
-	var hint := _label("F  pick up, open      G  gems      C  equipment      Esc  menu", 17)
+	var hint := _label("F  pick up, open, travel      G  gems      C  equipment      Esc  menu", 17)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hint.offset_top = 14
 	hint.offset_bottom = 40

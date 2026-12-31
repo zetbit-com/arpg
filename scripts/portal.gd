@@ -1,5 +1,6 @@
 extends Node3D
-## The end of the map. Walk into it to start a new map.
+## The end of the map. Press F close to it to travel to a new map.
+## With friends, everybody has to press F and stay close.
 
 const Effects := preload("res://scripts/effects.gd")
 
@@ -7,8 +8,8 @@ var hero: Node3D
 var _time := 0.0
 var _ring: MeshInstance3D
 var _used := false
-var _stepped_out := {}   # heroes who were outside since it opened
-var _told := false
+var _warned := false     # told that loot stays behind
+var _label := Label3D.new()
 
 
 func _ready() -> void:
@@ -58,6 +59,13 @@ void fragment() {
 	light.omni_range = 9.0
 	light.position.y = 1.5
 	add_child(light)
+	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_label.no_depth_test = true
+	_label.font_size = 48
+	_label.outline_size = 14
+	_label.pixel_size = 0.007
+	_label.position.y = 2.3
+	add_child(_label)
 
 
 func _process(delta: float) -> void:
@@ -65,24 +73,45 @@ func _process(delta: float) -> void:
 	_ring.scale = Vector3.ONE * (1.0 + sin(_time * 3.0) * 0.06)
 	if _used:
 		return
-	# Everybody has to stand in it. A hero who was here when it opened has to step out first.
-	var inside := 0
 	var all := Net.heroes()
-	for one in all:
-		var distance := one.global_position.distance_to(global_position)
-		if distance > 2.2:
-			_stepped_out[one] = true
-		elif distance < 1.5 and _stepped_out.has(one) and not one.is_dead():
-			inside += 1
-			if one == Net.local_hero and all.size() > 1 and not _told:
-				_told = true
-				Gems.message.emit("Waiting for everybody to enter the portal")
-	if inside < all.size() or Net.is_client():
+	var mine := Net.local_hero
+	if not is_instance_valid(mine) or all.is_empty():
+		return
+	var close := _is_close(mine)
+	if not close:
+		mine.wants_to_leave = false   # walking away cancels it
+		_warned = false
+	var ready_heroes := all.filter(func(one: Node3D) -> bool: return one.wants_to_leave and _is_close(one)).size()
+	_label.modulate = Color(0.75, 1.0, 0.9) if close else Color(0.75, 1.0, 0.9, 0.55)
+	if mine.wants_to_leave and all.size() > 1:
+		_label.text = "Waiting for the others  %d/%d\n[F]  Cancel" % [ready_heroes, all.size()]
+	elif ready_heroes > 0:
+		_label.text = "[F]  Next zone\n%d/%d ready" % [ready_heroes, all.size()]
+	else:
+		_label.text = "[F]  Next zone"
+	if ready_heroes < all.size() or Net.is_client():
 		return
 	_used = true
 	Sound.play("cut")
 	Gems.message.emit("A new map")
 	Net.next_map()
+
+
+func _is_close(one: Node3D) -> bool:
+	return one.global_position.distance_to(global_position) < Tuning.portal_range and not one.is_dead()
+
+
+## The own hero pressed F. loot_left: something is still lying here because the bag is full.
+func use(loot_left: bool) -> void:
+	var mine := Net.local_hero
+	if _used or not _is_close(mine):
+		return
+	if loot_left and not _warned and not mine.wants_to_leave:
+		_warned = true
+		Gems.message.emit("Your bag is full. Press F again to leave the loot behind")
+		return
+	mine.wants_to_leave = not mine.wants_to_leave
+	Sound.play("socket")
 
 
 func _glow(color: Color, alpha: float) -> StandardMaterial3D:

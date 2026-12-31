@@ -53,6 +53,8 @@ var _body_material: StandardMaterial3D
 var _hurt_tween: Tween
 var _last_print := Vector3.INF
 var _left_foot := false
+var wants_to_leave := false   # pressed F at the portal
+var _took_at := -10000        # when F last picked something up
 
 
 func _ready() -> void:
@@ -155,13 +157,14 @@ func walk_speed() -> float:
 
 ## What the others need to know about the own hero, many times a second.
 func net_state() -> Array:
-	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name, Save.info()["class"]]
+	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name, Save.info()["class"], wants_to_leave]
 
 
 func apply_state(state: Array) -> void:
 	var was_dead := is_dead()
 	var old_level: int = _net[5] if not _net.is_empty() else -1
 	_net = state
+	wants_to_leave = state[8]
 	health = state[2]
 	_wear_class(state[7])
 	_hold(state[4])
@@ -313,15 +316,28 @@ func _fill_potions(amount: float) -> void:
 
 
 ## Pulls in everything close enough.
+## F takes loot first, then opens chests. Only when there is nothing to take it uses the portal,
+## so nobody leaves by accident.
 func _pick_up() -> void:
 	if is_dead():
 		return
+	var took := false
+	var left_behind := false
 	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
 		if loot.global_position.distance_to(global_position) <= Tuning.pickup_range:
-			loot.fly_to(self)
+			if loot.fly_to(self):
+				took = true
+			else:
+				left_behind = true
 	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
 		if chest.global_position.distance_to(global_position) <= Tuning.chest_range:
 			chest.open()
+			took = true
+	if took:
+		_took_at = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - _took_at > Tuning.portal_pause * 1000:
+		for portal: Node3D in get_tree().get_nodes_in_group("portal"):
+			portal.use(left_behind)
 
 
 ## A potion is never wasted when the bar is already full.

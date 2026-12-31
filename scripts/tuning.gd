@@ -69,6 +69,8 @@ var gem_level_every := 3.2           # dropped skill gems are one level higher f
 var drop_support_gem := 0.03         # chance for each dead monster, 0.03 = 3 in 100
 var drop_skill_gem := 0.015
 var pickup_range := 8.0              # how far F reaches
+var portal_range := 3.0              # how close you must be to leave through the portal
+var portal_pause := 0.6              # F does not use the portal this soon after picking something up
 var chest_range := 7.0               # how close you must be to open a chest
 
 # --- Gear ---

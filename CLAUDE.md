@@ -99,6 +99,7 @@ better graphics and sound.
 - Releases: `.github/workflows/release.yml` runs on every push to `main` (owner wants this) or by hand on GitHub, builds Windows with `export_presets.cfg` and makes release `v0.1.<run number>`. Version in the menu: `config/version`, "dev" when started from source.
 - Friends clone or download the repo once and start `Start Game.bat`. `launcher.ps1` gets the newest release into `game/` (not in git), checks its SHA-256, and keeps the old version if anything fails. `play.bat` is only for the owner (needs Godot).
 - Shaders: random numbers only from the whole-number `dice()`. The usual `fract(sin(...))` broke the ground pattern into squares on the graphics card of the owner, and the test driver did not show it.
+- Portal: nobody leaves by accident. F close to it (after loot and chests) means ready; everybody has to press F and stay close (`wants_to_leave`, sent with `net_state`). Walking away cancels.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
