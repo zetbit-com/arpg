@@ -196,14 +196,14 @@ func _place_rocks() -> void:
 
 
 func _place_packs() -> void:
-	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Progress.level))
-	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Progress.level))
+	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Net.map_level))
+	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Net.map_level))
 	for line: PackedVector3Array in [path] + branches:
 		var i := int(Tuning.first_pack_distance / CELL) if line == path else 6
 		while i < line.size() - 4:
 			if line[i].distance_to(end_point()) > 22.0:   # the last part belongs to the boss
 				_add_pack(line[i], randi_range(smallest, biggest))
-			i += int(Tuning.at_level(Tuning.pack_spacing, Progress.level) * randf_range(0.75, 1.25) / CELL)
+			i += int(Tuning.at_level(Tuning.pack_spacing, Net.map_level) * randf_range(0.75, 1.25) / CELL)
 
 
 func _place_chests() -> void:

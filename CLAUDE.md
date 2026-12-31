@@ -52,12 +52,13 @@ better graphics and sound.
 - Loot: pick up items from a distance with F.
 - Levelling: no campaign. Level up in an endless-monsters mode like Diablo 4's Helltide.
   Levels 1-60 are the main progression (owner lowered it from 100); the endgame starts after 60.
-- Multiplayer (being considered, not started). The owner wants: "Host" in the menu gives a unique code, "Join" asks for that code.
-  The host is the server: it runs monsters and gives loot. Every player sees only his own loot.
-  Plan: 1) make the game work for several heroes with Godot's own multiplayer, tested on one PC or home network;
-  2) personal loot, death, portal and no pausing in menus; 3) Epic Online Services for the code and the connection
-  (free; plugin EOSG has a MultiplayerPeer, so step 1 stays the same; needs the owner's own Epic developer account and product).
-  Until then, avoid new code that assumes there is only one hero.
+- Multiplayer: "Host" in the menu gives a unique code, "Join" asks for that code. The host is the server. Every player sees only his own loot.
+  Characters are saved on each player's own PC, like Valheim (the owner knows this can be cheated and accepts it).
+  Step 1 (done): works on one PC and in the home network. All of it is in `scripts/net.gd`: the host runs monsters, every player runs his own hero, spells and loot.
+  Step 2: play it, then polish (dying, rewards, difficulty for more players). Step 3: Epic Online Services for the code and the connection
+  (free; plugin EOSG has a MultiplayerPeer, so only the part "Connecting" in `net.gd` changes; needs the owner's own Epic developer account and product).
+  Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
+  To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
 - Classes (later): the class decides the weapon type the hero starts with. More weapon types and skills for them come with it.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
@@ -78,6 +79,7 @@ better graphics and sound.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
 - Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
+- Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
 - The camera looks ahead: towards attacking monsters, otherwise towards where the hero walks, so the hero stands on the opposite side of the screen (owner asked for this).
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.

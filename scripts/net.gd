@@ -1,0 +1,470 @@
+extends Node
+## Playing together. The host is the server: it runs all monsters. Every player moves his own
+## hero, hits with his own spells, and rolls his own loot when a monster dies.
+## All messages between players go through this file. To use another service later
+## (Epic Online Services), only the part "Connecting" has to change.
+
+signal status(text: String)
+
+const PORT := 24555
+const FIND_PORT := 24556
+const MAX_PLAYERS := 4
+const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const Hero := preload("res://scripts/hero.gd")
+const DangerCircle := preload("res://scripts/danger_circle.gd")
+const Orb := preload("res://scripts/enemy_orb.gd")
+
+var online := false
+var hosting := false
+var code := ""
+var map_seed := 0
+var map_level := 1
+var world: Node3D
+var local_hero: Node3D
+var others := {}               # player number -> the copy of his hero
+var monsters := {}             # number -> monster, the same numbers for everybody
+var menu_open := ""            # "menu", "window" or "" when the player is only playing
+var _next_id := 0
+var _circles := {}
+var _next_circle := 0
+var _ready_players := {}       # who has loaded the current map (only the host uses it)
+var _finder: PacketPeerUDP
+var _tick := 0
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	randomize()
+	map_seed = randi()
+	map_level = Progress.level
+	multiplayer.peer_connected.connect(_on_joined)
+	multiplayer.peer_disconnected.connect(_on_left)
+	multiplayer.server_disconnected.connect(func() -> void:
+		leave()
+		Gems.message.emit("The host has left the game"))
+
+
+func is_client() -> bool:
+	return online and not hosting
+
+
+func player_count() -> int:
+	return 1 + others.size()
+
+
+# --- Connecting ---
+
+func host() -> bool:
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(PORT, MAX_PLAYERS - 1) != OK:
+		status.emit("Could not host. Is another copy already hosting on this PC?")
+		return false
+	multiplayer.multiplayer_peer = peer
+	online = true
+	hosting = true
+	code = ""
+	for i in 4:
+		code += CODE_LETTERS[randi() % CODE_LETTERS.length()]
+	_finder = PacketPeerUDP.new()
+	_finder.bind(FIND_PORT)
+	return true
+
+
+## Finds the game with this code in the home network (or on this PC) and joins it.
+func join(typed: String) -> bool:
+	typed = typed.strip_edges().to_upper()
+	if typed == "":
+		status.emit("Type the code of the host first")
+		return false
+	status.emit("Looking for the game ...")
+	var address := typed if "." in typed else await _find(typed)
+	if address == "":
+		status.emit("No game with this code was found in your network")
+		return false
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_client(address, PORT) != OK:
+		status.emit("Could not connect")
+		return false
+	multiplayer.multiplayer_peer = peer
+	for i in 50:
+		await get_tree().create_timer(0.1).timeout
+		if peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED:
+			online = true
+			hosting = false
+			status.emit("Connected, loading the map ...")
+			return true
+	peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	status.emit("The host does not answer. A firewall may block the game")
+	return false
+
+
+func _find(wanted: String) -> String:
+	var socket := PacketPeerUDP.new()
+	socket.set_broadcast_enabled(true)
+	socket.bind(0)
+	var places := ["127.0.0.1", "255.255.255.255"]
+	for own: String in IP.get_local_addresses():
+		if own.count(".") == 3 and not own.begins_with("127."):
+			places.append(own.get_slice(".", 0) + "." + own.get_slice(".", 1) + "." + own.get_slice(".", 2) + ".255")
+	for i in 20:
+		if i % 4 == 0:
+			for place: String in places:
+				socket.set_dest_address(place, FIND_PORT)
+				socket.put_packet(("INFINITE PATH? " + wanted).to_utf8_buffer())
+		await get_tree().create_timer(0.15).timeout
+		while socket.get_available_packet_count() > 0:
+			if socket.get_packet().get_string_from_utf8() == "INFINITE PATH! " + wanted:
+				return socket.get_packet_ip()
+	return ""
+
+
+func leave() -> void:
+	if not online:
+		return
+	multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	online = false
+	hosting = false
+	code = ""
+	_ready_players.clear()
+	if _finder:
+		_finder.close()
+		_finder = null
+	next_map()
+
+
+func _process(_delta: float) -> void:
+	while _finder and _finder.get_available_packet_count() > 0:
+		if _finder.get_packet().get_string_from_utf8() == "INFINITE PATH? " + code:
+			_finder.set_dest_address(_finder.get_packet_ip(), _finder.get_packet_port())
+			_finder.put_packet(("INFINITE PATH! " + code).to_utf8_buffer())
+
+
+func _on_joined(id: int) -> void:
+	if hosting:
+		_load_map.rpc_id(id, map_seed, map_level)
+		Gems.message.emit("A player is joining")
+
+
+func _on_left(id: int) -> void:
+	_ready_players.erase(id)
+	if others.has(id):
+		if is_instance_valid(others[id]):
+			others[id].queue_free()
+		others.erase(id)
+		Gems.message.emit("A player has left")
+
+
+# --- Maps ---
+
+## A new map for everybody. Only the host decides that.
+func next_map() -> void:
+	if is_client():
+		return
+	map_seed = randi()
+	map_level = Progress.level
+	if online:
+		_load_map.rpc(map_seed, map_level)
+	_reload()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _load_map(new_seed: int, new_level: int) -> void:
+	online = true   # this can arrive before join() has noticed the connection
+	hosting = false
+	map_seed = new_seed
+	map_level = new_level
+	_reload()
+
+
+func _reload() -> void:
+	_ready_players.clear()
+	world = null
+	menu_open = ""
+	get_tree().paused = false
+	get_tree().reload_current_scene.call_deferred()
+
+
+## Called first when a map is built. The seed makes the map the same for everybody.
+func enter_world(new_world: Node3D) -> void:
+	world = new_world
+	monsters.clear()
+	others.clear()
+	_circles.clear()
+	_next_id = 0
+	seed(map_seed)
+
+
+func finish_world(hero: Node3D) -> void:
+	local_hero = hero
+	randomize()
+	if is_client():
+		_world_loaded.rpc_id(1, map_seed)
+
+
+## A player has built the map and now needs to know what is still alive in it.
+@rpc("any_peer", "call_remote", "reliable")
+func _world_loaded(his_seed: int) -> void:
+	if not hosting or his_seed != map_seed or world == null:
+		return
+	var alive := []
+	for id: int in monsters:
+		var monster: Node3D = monsters[id]
+		if is_instance_valid(monster) and monster.is_in_group("enemies"):
+			alive.append([id, monster.kind, monster.rank, monster.abilities, monster.global_position, monster.size, monster.net_news()])
+	var id := multiplayer.get_remote_sender_id()
+	_ready_players[id] = true
+	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _snapshot(alive: Array, portal_open: bool) -> void:
+	var known := {}
+	for entry: Array in alive:
+		known[entry[0]] = true
+		if not monsters.has(entry[0]):
+			_spawn(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5])
+		monsters[entry[0]].apply_news(entry[4], entry[6])
+	for id: int in monsters.keys():
+		if not known.has(id):
+			monsters[id].remove_from_group("enemies")
+			monsters[id].remove_from_group("boss")
+			monsters[id].queue_free()
+	if portal_open:
+		world.open_portal()
+
+
+## Sends something to every player who has loaded the map.
+func _tell(method: StringName, arguments: Array) -> void:
+	if not hosting:
+		return
+	for id: int in _ready_players:
+		callv("rpc_id", [id, method] + arguments)
+
+
+# --- Heroes ---
+
+## All heroes in the map, the own one first.
+func heroes() -> Array[Node3D]:
+	var all: Array[Node3D] = []
+	if is_instance_valid(local_hero):
+		all.append(local_hero)
+	for id: int in others:
+		if is_instance_valid(others[id]):
+			all.append(others[id])
+	return all
+
+
+func nearest_hero(spot: Vector3) -> Node3D:
+	var best: Node3D = local_hero
+	var best_distance := INF
+	for hero in heroes():
+		var distance := hero.global_position.distance_to(spot)
+		if not hero.is_dead() and distance < best_distance:
+			best_distance = distance
+			best = hero
+	return best
+
+
+func _physics_process(_delta: float) -> void:
+	if not online or world == null or not is_instance_valid(local_hero):
+		return
+	_tick += 1
+	if _tick % 2 == 0:
+		_hero_state.rpc(map_seed, local_hero.net_state())
+	if hosting and _tick % 3 == 0:
+		_send_monsters()
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered", 1)
+func _hero_state(his_seed: int, state: Array) -> void:
+	if world == null or his_seed != map_seed or not is_instance_valid(local_hero):
+		return
+	var id := multiplayer.get_remote_sender_id()
+	if not others.has(id):
+		var copy := Hero.new()
+		copy.player = id
+		copy.position = state[0]
+		others[id] = copy
+		world.add_child(copy)
+	others[id].apply_state(state)
+
+
+## Tells the others what the own hero does, so they see it: a spell, a swing or a roll.
+func hero_does(action: String, stats: Dictionary, way: Vector3) -> void:
+	if online:
+		_hero_did.rpc(map_seed, action, stats, way)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hero_did(his_seed: int, action: String, stats: Dictionary, way: Vector3) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if his_seed == map_seed and others.has(id):
+		others[id].show_action(action, stats, way)
+
+
+## The host found that a monster hit the hero of another player.
+func hurt_player(id: int, damage: float) -> void:
+	if hosting and _ready_players.has(id):
+		_hurt.rpc_id(id, damage)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _hurt(damage: float) -> void:
+	if is_instance_valid(local_hero):
+		local_hero.take_hit(damage)
+
+
+# --- Monsters ---
+
+func register(monster: Node3D) -> void:
+	if monster.net_id < 0:
+		monster.net_id = _next_id
+		_next_id += 1
+	monsters[monster.net_id] = monster
+	monster.tree_exiting.connect(func() -> void:
+		if monsters.has(monster.net_id) and is_same(monsters[monster.net_id], monster):
+			monsters.erase(monster.net_id))
+
+
+## A new monster during the game: helpers of a boss, or the halves of a splitting one.
+func spawn_monster(kind: String, spot: Vector3, size := 0.0) -> void:
+	var monster := _make_monster(-1, kind, "normal", [], spot, size)
+	_tell(&"_spawn", [monster.net_id, kind, "normal", [], spot, size])
+	monster.wake()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _spawn(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float) -> void:
+	if world:
+		_make_monster(id, kind, rank, abilities, spot, size)
+
+
+func _make_monster(id: int, kind: String, rank: String, abilities: Array, spot: Vector3, size: float) -> Node3D:
+	var monster: Node3D = load("res://scripts/monster.gd").new()
+	monster.net_id = id
+	monster.set_kind(kind)
+	monster.set_rank(rank, abilities)
+	if size > 0.0:
+		monster.size = size
+	monster.hero = local_hero
+	monster.map = world.get_map()
+	monster.position = spot
+	world.add_child(monster)
+	return monster
+
+
+func _send_monsters() -> void:
+	if _ready_players.is_empty():
+		return
+	var ids := PackedInt32Array()
+	var data := PackedFloat32Array()
+	for id: int in monsters:
+		var monster: Node3D = monsters[id]
+		if not is_instance_valid(monster) or not monster.is_chasing():
+			continue
+		ids.append(id)
+		data.append_array(monster.net_numbers())
+		if ids.size() >= 40:
+			_tell(&"_monster_states", [map_seed, ids, data])
+			ids = PackedInt32Array()
+			data = PackedFloat32Array()
+	if not ids.is_empty():
+		_tell(&"_monster_states", [map_seed, ids, data])
+
+
+@rpc("authority", "call_remote", "unreliable", 2)
+func _monster_states(his_seed: int, ids: PackedInt32Array, data: PackedFloat32Array) -> void:
+	if his_seed != map_seed or world == null:
+		return
+	for i in ids.size():
+		if monsters.has(ids[i]) and is_instance_valid(monsters[ids[i]]):
+			monsters[ids[i]].apply_numbers(data.slice(i * 5, i * 5 + 5))
+
+
+## Something happened to a monster on the host: "woke", "windup" or "died".
+func monster_event(monster: Node3D, event: String, details: Array) -> void:
+	_tell(&"_monster_event", [monster.net_id, event, details])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _monster_event(id: int, event: String, details: Array) -> void:
+	if monsters.has(id) and is_instance_valid(monsters[id]):
+		monsters[id].on_event(event, details)
+
+
+## A player who is not the host hit a monster.
+func send_hit(monster: Node3D, damage: float, push: Vector3) -> void:
+	_hit.rpc_id(1, map_seed, monster.net_id, damage, push)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _hit(his_seed: int, id: int, damage: float, push: Vector3) -> void:
+	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
+		monsters[id].take_hit(damage, push, true)
+
+
+func send_chill(monster: Node3D, freeze_time: float, slow_time: float) -> void:
+	_chill.rpc_id(1, map_seed, monster.net_id, freeze_time, slow_time)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _chill(his_seed: int, id: int, freeze_time: float, slow_time: float) -> void:
+	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]) and monsters[id].is_in_group("enemies"):
+		monsters[id].wake()
+		monsters[id].chill(freeze_time, slow_time)
+
+
+# --- Danger circles and orbs: every player checks only his own hero ---
+
+func add_circle(spot: Vector3, radius: float, time: float, damage: float) -> int:
+	_next_circle += 1
+	_circle(_next_circle, spot, radius, time, damage)
+	_tell(&"_circle", [_next_circle, spot, radius, time, damage])
+	return _next_circle
+
+
+@rpc("authority", "call_remote", "reliable")
+func _circle(id: int, spot: Vector3, radius: float, time: float, damage: float) -> void:
+	if world == null:
+		return
+	var circle := DangerCircle.new()
+	circle.hero = local_hero
+	circle.radius = radius
+	circle.time = time
+	circle.damage = damage
+	circle.position = spot
+	_circles[id] = circle
+	world.add_child(circle)
+
+
+func remove_circle(id: int) -> void:
+	_uncircle(id)
+	_tell(&"_uncircle", [id])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _uncircle(id: int) -> void:
+	if _circles.has(id) and is_instance_valid(_circles[id]):
+		_circles[id].queue_free()
+	_circles.erase(id)
+
+
+func add_orb(spot: Vector3, way: Vector3, damage: float, color: Color) -> void:
+	_orb(spot, way, damage, color)
+	_tell(&"_orb", [spot, way, damage, color])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _orb(spot: Vector3, way: Vector3, damage: float, color: Color) -> void:
+	if world == null:
+		return
+	Sound.play("bolt")
+	var orb := Orb.new()
+	orb.hero = local_hero
+	orb.way = way
+	orb.damage = damage
+	orb.color = color
+	orb.position = spot
+	world.add_child(orb)

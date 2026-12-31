@@ -160,6 +160,9 @@ var roll_distance := 4.6
 var roll_time := 0.34                # nothing can hurt you during the roll
 var roll_pause := 0.06               # shortest wait before the next roll
 
+# --- Playing together ---
+var health_per_extra_player := 0.6   # monsters have 60% more health for every extra player
+
 # --- Difficulty ---
 # While levelling the game is a bit on the easy side: monsters have only this part of the
 # health and damage below. At the highest level they have all of it. 1.0 = no help.

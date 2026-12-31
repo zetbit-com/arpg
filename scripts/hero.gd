@@ -8,6 +8,8 @@ const FrostRing := preload("res://scripts/frost_ring.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
+var player := 0               # 0 = the own hero, otherwise the copy of another player
+var _net := []                # the last news about a copy, see net_state
 var health: float = max_health()
 var mana: float = max_mana()
 var health_potions: float = Tuning.potion_uses   # 1.5 = one ready, the next half full
@@ -45,10 +47,15 @@ func _ready() -> void:
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	_build_body()
+	if player != 0:
+		_become_copy()
+		return
 	Progress.leveled_up.connect(_on_level_up)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if Net.menu_open == "menu":
+		return
 	var slot: int = Skills.slot_of(event)
 	if slot >= 0 and event.is_pressed() and not event.is_echo():
 		_click_left[slot] = Tuning.attack_click_memory
@@ -64,6 +71,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if player != 0:
+		_follow_news(delta)
+		return
 	if is_dead():
 		return
 	_recover(delta)
@@ -82,7 +92,8 @@ func _physics_process(delta: float) -> void:
 
 	if _attack_left <= 0.0:
 		_update_aim()
-		_use_skills()
+		if Net.menu_open == "":
+			_use_skills()
 
 	if _windup_left >= 0.0:
 		_windup_left -= delta
@@ -93,6 +104,8 @@ func _physics_process(delta: float) -> void:
 # --- Stats, with gear counted in ---
 
 func max_health() -> float:
+	if player != 0:
+		return _net[3] if not _net.is_empty() else 1.0
 	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
 	return roundf((base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0))
 
@@ -121,6 +134,95 @@ func basic_time() -> float:
 
 func walk_speed() -> float:
 	return Tuning.hero_speed * (1.0 + Gear.total("move_speed") / 100.0)
+
+
+# --- Playing together ---
+
+## What the others need to know about the own hero, many times a second.
+func net_state() -> Array:
+	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level]
+
+
+func apply_state(state: Array) -> void:
+	var was_dead := is_dead()
+	var old_level: int = _net[5] if not _net.is_empty() else -1
+	_net = state
+	health = state[2]
+	_staff_look.visible = state[4] == "staff"
+	_sword_look.visible = state[4] != "staff"
+	if old_level != state[5]:
+		$Name.text = "Friend, level %d" % state[5]
+	if was_dead != is_dead():
+		_model.rotation.x = PI / 2.0 if is_dead() else 0.0
+		collision_layer = 0 if is_dead() else 2
+
+
+func _become_copy() -> void:
+	set_process_unhandled_input(false)
+	collision_mask = 0
+	(_model.get_child(0) as MeshInstance3D).mesh.material.albedo_color = Color(0.3, 0.75, 0.4)
+	var label := Label3D.new()
+	label.name = "Name"
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 44
+	label.outline_size = 14
+	label.pixel_size = 0.007
+	label.modulate = Color(0.6, 1.0, 0.65)
+	label.position.y = 2.4
+	add_child(label)
+
+
+func _follow_news(delta: float) -> void:
+	if _net.is_empty():
+		return
+	var spot: Vector3 = _net[0]
+	if global_position.distance_to(spot) > 6.0:
+		global_position = spot
+		reset_physics_interpolation()
+	velocity = (spot - global_position) * 10.0
+	global_position = global_position.lerp(spot, 1.0 - exp(-18.0 * delta))
+	if _windup_left >= 0.0:
+		_windup_left -= delta
+		if _windup_left < 0.0:
+			Sound.play("swing")
+			_show_slash()
+	if _roll_left > 0.0:
+		_roll_left -= delta
+		_tumble(clampf(1.0 - _roll_left / Tuning.roll_time, 0.0, 1.0))
+		if _roll_left <= 0.0:
+			_model.transform = Transform3D.IDENTITY
+	elif not is_dead():
+		_model.rotation.y = lerp_angle(_model.rotation.y, _net[1], 1.0 - exp(-20.0 * delta))
+
+
+## Another player did something: show it. The damage is counted on his side.
+func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
+	_aim = way
+	match action:
+		"roll":
+			_roll_way = way
+			_roll_left = Tuning.roll_time
+			Sound.play("roll")
+		"sword": _start_attack()
+		"bolt":
+			Sound.play("bolt")
+			_wave_weapon()
+			_throw_fireballs(stats)
+		_:
+			_wave_weapon()
+			_release(action, stats)
+
+
+## Back to life at the start of the map, only when playing together.
+func revive() -> void:
+	health = max_health()
+	mana = max_mana()
+	_healing = 0.0
+	_model.transform = Transform3D.IDENTITY
+	global_position = Vector3.ZERO
+	velocity = Vector3.ZERO
+	reset_physics_interpolation()
 
 
 func is_rolling() -> bool:
@@ -251,6 +353,8 @@ func _cast(spell: String) -> void:
 
 
 func _release(spell: String, stats: Dictionary) -> void:
+	if player == 0:
+		Net.hero_does(spell, stats, _aim)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
 	match spell:
 		"fireball":
@@ -259,11 +363,13 @@ func _release(spell: String, stats: Dictionary) -> void:
 		"frost":
 			var ring := FrostRing.new()
 			ring.stats = stats
+			ring.mine = player == 0
 			ring.position = chest
 			get_parent().add_child(ring)
 		"lightning":
 			var bolt := Lightning.new()
 			bolt.stats = stats
+			bolt.mine = player == 0
 			bolt.way = _aim
 			bolt.position = chest
 			get_parent().add_child(bolt)
@@ -273,7 +379,9 @@ func _shoot_bolt() -> void:
 	_attack_left = basic_time()
 	Sound.play("bolt")
 	_wave_weapon()
-	_throw_fireballs(Gems.bolt_stats(basic_damage(), basic_time()))
+	var stats := Gems.bolt_stats(basic_damage(), basic_time())
+	Net.hero_does("bolt", stats, _aim)
+	_throw_fireballs(stats)
 
 
 ## A short push forward with the staff.
@@ -291,12 +399,16 @@ func _throw_fireballs(stats: Dictionary) -> void:
 		var turn: float = (i - (stats.projectiles - 1) / 2.0) * Tuning.support_projectile_spread
 		var ball := Fireball.new()
 		ball.stats = stats
+		ball.mine = player == 0
 		ball.way = _aim.rotated(Vector3.UP, deg_to_rad(turn))
 		ball.position = global_position + Vector3.UP * CHEST_HEIGHT
 		get_parent().add_child(ball)
 
 
 func take_hit(damage: float) -> void:
+	if player != 0:
+		Net.hurt_player(player, damage)
+		return
 	if is_dead() or _roll_left > 0.0:
 		return
 	damage *= 1.0 - blocked()
@@ -332,6 +444,7 @@ func _start_roll() -> void:
 		_roll_way = _aim
 	collision_mask = 1
 	collision_layer = 0
+	Net.hero_does("roll", {}, _roll_way)
 
 
 func _roll(delta: float) -> void:
@@ -343,10 +456,7 @@ func _roll(delta: float) -> void:
 	move_and_slide()
 	global_position.y = 0.0
 
-	var turn := Basis(Vector3.UP, atan2(-_roll_way.x, -_roll_way.z)) * Basis(Vector3.RIGHT, -TAU * done)
-	var middle := Vector3.UP * CHEST_HEIGHT
-	_model.transform = Transform3D(turn, middle - turn * middle)
-
+	_tumble(done)
 	if _roll_left <= 0.0:
 		_model.transform = Transform3D.IDENTITY
 		_model.rotation.y = atan2(-_roll_way.x, -_roll_way.z)
@@ -356,8 +466,16 @@ func _roll(delta: float) -> void:
 		_roll_pause_left = Tuning.roll_pause
 
 
+func _tumble(done: float) -> void:
+	var turn := Basis(Vector3.UP, atan2(-_roll_way.x, -_roll_way.z)) * Basis(Vector3.RIGHT, -TAU * done)
+	var middle := Vector3.UP * CHEST_HEIGHT
+	_model.transform = Transform3D(turn, middle - turn * middle)
+
+
 func _walk_wish() -> Vector3:
 	var wish := Vector3.ZERO
+	if Net.menu_open == "menu":
+		return wish
 	if Input.is_physical_key_pressed(KEY_W): wish.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S): wish.z += 1.0
 	if Input.is_physical_key_pressed(KEY_A): wish.x -= 1.0
@@ -394,6 +512,8 @@ func _start_attack() -> void:
 	_attack_left = basic_time()
 	_windup_left = Tuning.attack_windup
 	_swing_side = -_swing_side
+	if player == 0:
+		Net.hero_does("sword", {}, _aim)
 
 	var half := deg_to_rad(Tuning.attack_angle) / 2.0
 	if _swing_tween:
@@ -487,7 +607,8 @@ func _build_body() -> void:
 	orb.height = 0.34
 	_add_part(_staff_look, orb, Vector3(0, 0, -1.95), Color(0.75, 0.5, 1.0))
 	_show_weapon()
-	Gems.changed.connect(_show_weapon)
+	if player == 0:
+		Gems.changed.connect(_show_weapon)
 
 	_slash_material = StandardMaterial3D.new()
 	_slash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

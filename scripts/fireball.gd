@@ -2,6 +2,7 @@ extends Node3D
 ## Flies straight, explodes on the first monster or wall, and burns everything close by.
 
 var way := Vector3.FORWARD
+var mine := true              # false: thrown by another player, it only looks real
 var stats := {}               # damage, blast size, supports: see gems.gd
 var _flown := 0.0
 var _pierce_left := 0
@@ -95,6 +96,8 @@ func _explode() -> void:
 		var push := target - global_position
 		push = (push.normalized() + way).normalized()
 		_burned.append(enemy)
+		if not mine:
+			continue
 		enemy.take_hit(stats.damage, push * stats.knockback)
 		hit_something = true
 	if hit_something:

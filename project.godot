@@ -11,12 +11,14 @@ config/features=PackedStringArray("4.8")
 [autoload]
 
 Tuning="*res://scripts/tuning.gd"
+Save="*res://scripts/save.gd"
 Settings="*res://scripts/settings.gd"
 Sound="*res://scripts/sound.gd"
 Progress="*res://scripts/progress.gd"
 Gear="*res://scripts/gear.gd"
 Gems="*res://scripts/gems.gd"
 Skills="*res://scripts/skills.gd"
+Net="*res://scripts/net.gd"
 
 [display]
 

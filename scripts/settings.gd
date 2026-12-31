@@ -1,7 +1,7 @@
 extends Node
 ## The player's options. Saved between games.
 
-const SAVE_PATH := "user://settings.cfg"
+const SAVE_FILE := "settings.cfg"
 
 var volume := 0.8
 var full_screen := true
@@ -13,14 +13,14 @@ var mana_above := false
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	if file.load(Save.path(SAVE_FILE)) == OK:
 		volume = file.get_value("options", "volume", volume)
 		full_screen = file.get_value("options", "full_screen", full_screen)
 		shake = file.get_value("options", "shake", shake)
 		damage_numbers = file.get_value("options", "damage_numbers", damage_numbers)
 		health_above = file.get_value("options", "health_above", health_above)
 		mana_above = file.get_value("options", "mana_above", mana_above)
-	if not full_screen:
+	if not full_screen and not Save.is_second():
 		_apply_screen()
 
 
@@ -32,7 +32,7 @@ func save() -> void:
 	file.set_value("options", "damage_numbers", damage_numbers)
 	file.set_value("options", "health_above", health_above)
 	file.set_value("options", "mana_above", mana_above)
-	file.save(SAVE_PATH)
+	file.save(Save.path(SAVE_FILE))
 
 
 func set_full_screen(on: bool) -> void:

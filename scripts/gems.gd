@@ -10,7 +10,7 @@ extends Node
 signal changed
 signal message(text: String)
 
-const SAVE_PATH := "user://gems.cfg"
+const SAVE_FILE := "gems.cfg"
 const BAG_SIZE := 40
 const SKILL_SLOTS := 5
 const SUPPORT_SOCKETS := 3
@@ -49,7 +49,7 @@ func _ready() -> void:
 	skill_slots.resize(SKILL_SLOTS)
 	skill_slots.fill({})
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	if file.load(Save.path(SAVE_FILE)) == OK:
 		# Shards from before one shard was one roll are worth less now.
 		shards = file.get_value("gems", "craft_shards", ceili(file.get_value("gems", "shards", 0) / 6.0))
 		var old_bag: Array = file.get_value("gems", "bag", [])
@@ -68,7 +68,7 @@ func _save() -> void:
 	file.set_value("gems", "bag", bag)
 	file.set_value("gems", "craft_shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
-	file.save(SAVE_PATH)
+	file.save(Save.path(SAVE_FILE))
 	changed.emit()
 
 

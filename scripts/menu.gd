@@ -5,6 +5,7 @@ var windows: Control
 var _list: VBoxContainer
 var _title: Label
 var _at_start := false
+var _joining := false
 
 
 func _ready() -> void:
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_list.custom_minimum_size.x = 420
 	_list.add_theme_constant_override("separation", 12)
 	column.add_child(_list)
+	Net.status.connect(_on_status)
 	visible = false
 	if not Gems.title_shown:
 		Gems.title_shown = true
@@ -50,13 +52,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open() -> void:
 	visible = true
-	get_tree().paused = true
+	Net.menu_open = "menu"
+	get_tree().paused = not Net.online
 	_show_main()
 
 
 func _close() -> void:
 	_at_start = false
 	visible = false
+	Net.menu_open = ""
 	get_tree().paused = false
 
 
@@ -69,10 +73,11 @@ func _clear() -> void:
 func _show_main() -> void:
 	_clear()
 	_button("Play" if _at_start else "Continue", _close)
-	if not _at_start:
+	_button("Play together", _show_together)
+	if not _at_start and not Net.is_client():
 		_button("New map", func() -> void:
 			_close()
-			get_tree().reload_current_scene())
+			Net.next_map())
 	_button("Options", _show_options)
 	_button("Exit game", func() -> void: get_tree().quit())
 
@@ -108,8 +113,64 @@ func _show_options() -> void:
 	_switch("Mana bar above the character", Settings.mana_above, func(on: bool) -> void:
 		Settings.mana_above = on
 		Settings.save())
-	_button("Start fresh from level 1", _ask_start_over)
+	if not Net.online:
+		_button("Start fresh from level 1", _ask_start_over)
 	_button("Back", _show_main)
+
+
+func _show_together() -> void:
+	_clear()
+	if Net.online:
+		if Net.hosting:
+			_line("Your code:", 22)
+			_line(Net.code, 60)
+			_line("Players: %d" % Net.player_count(), 22)
+		else:
+			_line("You are in the game of another player", 22)
+		_button("Continue", _close)
+		_button("Leave the game", Net.leave)
+		return
+	_button("Host", func() -> void:
+		if Net.host():
+			_at_start = false
+			_show_together())
+	_button("Join", _show_join)
+	_line("For now this works on one PC and in your home network.", 18)
+	_button("Back", _show_main)
+
+
+func _show_join() -> void:
+	_clear()
+	_line("Type the code of the host:", 22)
+	var box := LineEdit.new()
+	box.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.max_length = 15
+	box.add_theme_font_size_override("font_size", 40)
+	_list.add_child(box)
+	box.grab_focus.call_deferred()
+	var try := func() -> void:
+		if not _joining:
+			_joining = true
+			await Net.join(box.text)
+			_joining = false
+	box.text_submitted.connect(func(_text: String) -> void: try.call())
+	_button("Join", try)
+	_line("", 20)
+	_button("Back", _show_together)
+
+
+func _on_status(text: String) -> void:
+	var lines := _list.get_children().filter(func(child: Node) -> bool: return child is Label)
+	if visible and not lines.is_empty():
+		lines[-1].text = text
+
+
+func _line(text: String, font_size: int) -> void:
+	var label := Label.new()
+	label.text = text
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	_list.add_child(label)
 
 
 func _ask_start_over() -> void:
@@ -124,7 +185,7 @@ func _ask_start_over() -> void:
 		Gems.start_over()
 		Skills.start_over()
 		_close()
-		get_tree().reload_current_scene())
+		Net.next_map())
 	_button("No, go back", _show_options)
 
 

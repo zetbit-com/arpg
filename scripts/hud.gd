@@ -103,7 +103,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
 		Settings.set_full_screen(not Settings.full_screen)
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
-		get_tree().reload_current_scene()
+		if Net.online:
+			hero.revive()
+		else:
+			Net.next_map()
 
 
 func _small_bar(color: Color) -> ProgressBar:

@@ -15,6 +15,7 @@ var _map: Node3D
 
 
 func _ready() -> void:
+	Net.enter_world(self)
 	Gems.gem_dropped = false
 	_build_light()
 	_map = Map.new()
@@ -36,7 +37,7 @@ func _ready() -> void:
 	boss.hero = _hero
 	boss.map = _map
 	boss.position = _map.end_point()
-	boss.defeated.connect(_open_portal)
+	boss.defeated.connect(open_portal)
 	add_child(boss)
 
 	for spot: Vector3 in _map.chests:
@@ -48,9 +49,9 @@ func _ready() -> void:
 
 	# Some groups are magic, and some have a rare monster in them.
 	var ranks: Array[String] = []
-	for i in roundi(Tuning.at_level(Tuning.magic_groups, Progress.level)):
+	for i in roundi(Tuning.at_level(Tuning.magic_groups, Net.map_level)):
 		ranks.append("magic")
-	for i in roundi(Tuning.at_level(Tuning.rare_monsters, Progress.level)):
+	for i in roundi(Tuning.at_level(Tuning.rare_monsters, Net.map_level)):
 		ranks.append("rare")
 	while ranks.size() < _map.packs.size():
 		ranks.append("normal")
@@ -75,11 +76,12 @@ func _ready() -> void:
 			monster.pack = friends
 			friends.append(monster)
 			add_child(monster)
+	Net.finish_world(_hero)
 
 
 func _pick_kind() -> String:
 	var kinds: Array = Tuning.monster_kinds.keys().filter(func(kind: String) -> bool:
-		return Progress.level >= Tuning.monster_kinds[kind].from_level)
+		return Net.map_level >= Tuning.monster_kinds[kind].from_level)
 	var sum := 0.0
 	for kind: String in kinds:
 		sum += Tuning.monster_kinds[kind].weight
@@ -91,7 +93,11 @@ func _pick_kind() -> String:
 	return "brute"
 
 
-func _open_portal() -> void:
+func get_map() -> Node3D:
+	return _map
+
+
+func open_portal() -> void:
 	var portal := Portal.new()
 	portal.hero = _hero
 	portal.position = _map.end_point()

@@ -28,7 +28,7 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = not get_tree().paused
+	visible = Net.menu_open == ""
 	if not visible:
 		return
 	var cell: Vector2i = map.cell_of(hero.global_position)
@@ -67,6 +67,9 @@ func _draw() -> void:
 		_dot(enemy.global_position, shift, Color(1.0, 0.3, 0.25), big, false)
 	for portal: Node3D in get_tree().get_nodes_in_group("portal"):
 		_dot(portal.global_position, shift, Color(0.35, 0.95, 0.75), 6.0, false)
+	for friend in Net.heroes():
+		if friend != hero:
+			_dot(friend.global_position, shift, Color(0.45, 1.0, 0.45), 4.5, false)
 	draw_circle(size / 2.0, 4.0, Color(0.4, 0.75, 1.0))
 	draw_arc(size / 2.0, 5.0, 0.0, TAU, 16, Color.WHITE, 1.5, true)
 	draw_rect(Rect2(Vector2.ONE, size - Vector2.ONE * 2.0), Color(0.45, 0.4, 0.3), false, 2.0)

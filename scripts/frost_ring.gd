@@ -2,13 +2,14 @@ extends Node3D
 ## A ring of ice around the hero. Hurts and freezes monsters close by, then slows them.
 
 var stats := {}
+var mine := true   # false: made by another player, it only looks real
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	Sound.play("frost")
 	var hit_something := false
-	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies") if mine else []:
 		var gap := enemy.global_position - global_position
 		gap.y = 0.0
 		if gap.length() > stats.blast + enemy.body_radius():

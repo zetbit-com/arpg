@@ -2,12 +2,12 @@ extends CharacterBody3D
 ## Waits until the hero comes close, then chases, warns by glowing orange, then strikes. Can be killed.
 
 const DamageNumber := preload("res://scripts/damage_number.gd")
-const DangerCircle := preload("res://scripts/danger_circle.gd")
-const Orb := preload("res://scripts/enemy_orb.gd")
 const Loot := preload("res://scripts/loot.gd")
 const BAR_WIDTH := 1.1
 
-var hero: Node3D
+var net_id := -1                   # its number, the same for all players
+var has_bar := true
+var hero: Node3D                   # the hero it goes for
 var map: Node3D
 var pack: Array[Node3D] = []       # the group it stands with, they wake up together
 const ABILITIES := ["Swift", "Sturdy", "Savage", "Volatile", "Splitting", "Regenerating"]
@@ -41,7 +41,10 @@ var _frozen_left := 0.0
 var _slow_left := 0.0
 var _windup_tween: Tween
 var _charging := false
-var _circle: Node3D                # the danger circle of a bomber
+var _circle := 0                   # the number of the danger circle of a bomber
+var _choose_left := 0.0            # time until it looks which hero is closest
+var _net_spot := Vector3.ZERO      # for players who are not the host: where it is
+var _net_turn := 0.0
 
 var _model: Node3D
 var _material: StandardMaterial3D
@@ -79,6 +82,8 @@ func body_radius() -> float:
 
 func _ready() -> void:
 	add_to_group("enemies")
+	Net.register(self)
+	_net_spot = position
 	collision_layer = 4
 	collision_mask = 1 | 2 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -91,6 +96,13 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	if Net.is_client():
+		_follow_host(delta)
+		return
+	_choose_left -= delta
+	if _choose_left <= 0.0 or not is_instance_valid(hero):
+		_choose_left = 0.4
+		hero = Net.nearest_hero(global_position)
 	if not _awake:
 		_look_for_hero(delta)
 		return
@@ -156,9 +168,12 @@ func _look_for_hero(delta: float) -> void:
 	if _look_left > 0.0:
 		return
 	_look_left = 0.2
-	var to_hero := hero.global_position - global_position
-	if to_hero.length() < Tuning.monster_wake_range and not hero.is_dead() and _path_clear(to_hero):
-		wake()
+	for one in Net.heroes():
+		var to_hero := one.global_position - global_position
+		if to_hero.length() < Tuning.monster_wake_range and not one.is_dead() and _path_clear(to_hero):
+			hero = one
+			wake()
+			return
 
 
 func is_chasing() -> bool:
@@ -176,14 +191,81 @@ func wake() -> void:
 		_max_health *= Tuning.sturdy_health
 	if _level < Tuning.max_level:
 		_max_health *= Tuning.easy_health
+	_max_health *= 1.0 + Tuning.health_per_extra_player * (Net.player_count() - 1)
+	_max_health *= _health_factor()
 	_health = _max_health
+	Net.monster_event(self, "woke", net_news())
 	for friend in pack:
 		if is_instance_valid(friend):
 			friend.wake()
 
 
+## Bosses have more.
+func _health_factor() -> float:
+	return 1.0
+
+
+# --- For players who are not the host ---
+
+## Everything about its state: [awake, level, most health, health].
+func net_news() -> Array:
+	return [_awake, _level, _max_health, _health]
+
+
+func apply_news(spot: Vector3, news: Array) -> void:
+	_net_spot = spot
+	global_position = spot
+	reset_physics_interpolation()
+	if news[0]:
+		_wake_as_copy(news)
+
+
+func _wake_as_copy(news: Array) -> void:
+	_awake = true
+	_level = news[1]
+	_max_health = news[2]
+	_health = news[3]
+
+
+## Where it is and how it feels, sent about 20 times a second.
+func net_numbers() -> PackedFloat32Array:
+	var mood := 1.0 if _frozen_left > 0.0 else (2.0 if _slow_left > 0.0 else 0.0)
+	return PackedFloat32Array([global_position.x, global_position.z, _model.rotation.y, _health, mood])
+
+
+func apply_numbers(numbers: PackedFloat32Array) -> void:
+	if _dead:
+		return
+	_net_spot = Vector3(numbers[0], 0, numbers[1])
+	_net_turn = numbers[2]
+	_health = numbers[3]
+	_frozen_left = 1.0 if numbers[4] == 1.0 else 0.0
+	_slow_left = 1.0 if numbers[4] == 2.0 else 0.0
+	if has_bar and _health < _max_health:
+		_bar.visible = true
+		_show_health()
+
+
+func _follow_host(delta: float) -> void:
+	if not _awake:
+		return
+	_update_color()
+	global_position = global_position.lerp(_net_spot, 1.0 - exp(-15.0 * delta))
+	_model.rotation.y = lerp_angle(_model.rotation.y, _net_turn, 1.0 - exp(-15.0 * delta))
+
+
+func on_event(event: String, details: Array) -> void:
+	match event:
+		"woke": _wake_as_copy(details)
+		"windup": _show_windup(details[0], details[1])
+		"died": _die_here(details[0])
+
+
 ## Freezes at once, which also stops an attack, and slows afterwards.
 func chill(freeze_time: float, slow_time: float) -> void:
+	if Net.is_client():
+		Net.send_chill(self, freeze_time, slow_time)
+		return
 	_frozen_left = maxf(_frozen_left, freeze_time)
 	_slow_left = slow_time
 	_windup_left = -1.0
@@ -204,17 +286,21 @@ func _update_color() -> void:
 		_material.albedo_color = body_color
 
 
-func take_hit(damage: float, push: Vector3) -> void:
+func take_hit(damage: float, push: Vector3, from_other := false) -> void:
 	if _dead:
+		return
+	if not from_other:
+		get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0 * size))
+		Sound.play("hit")
+	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
+	if Net.is_client():
+		Net.send_hit(self, damage, push)
 		return
 	wake()
 	_health -= damage
 	_push = push
-	get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0 * size))
-	_bar.visible = true
+	_bar.visible = has_bar
 	_show_health()
-	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
-	Sound.play("kill" if _health <= 0.0 else "hit")
 	if _health <= 0.0:
 		_die(push)
 
@@ -228,11 +314,19 @@ func _show_health() -> void:
 func _start_windup() -> void:
 	_windup_left = windup_time
 	if kind == "bomber":
-		_circle = _add_circle(global_position, Tuning.bomb_size, windup_time)
+		_circle = Net.add_circle(global_position, Tuning.bomb_size, windup_time, _strike_damage())
 	elif kind == "caster":
-		_add_circle(hero.global_position, Tuning.caster_circle_size, windup_time + 0.1)
+		Net.add_circle(hero.global_position, Tuning.caster_circle_size, windup_time + 0.1, _strike_damage())
+	_show_windup(windup_time, true)
+	Net.monster_event(self, "windup", [windup_time, true])
+
+
+## The warning before an attack.
+func _show_windup(time: float, lean: bool) -> void:
 	Sound.play("warning")
-	_glow(Color(1.0, 0.45, 0.0), 1.6, windup_time)
+	_glow(Color(1.0, 0.45, 0.0), 1.6, time)
+	if not lean:
+		return
 	# Lean back, then snap forward: the warning to roll away.
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_windup_tween = tween
@@ -243,36 +337,18 @@ func _start_windup() -> void:
 	tween.tween_property(_model, "rotation:x", 0.0, 0.2)
 
 
-func _add_circle(spot: Vector3, radius: float, time: float) -> Node3D:
-	var circle := DangerCircle.new()
-	circle.hero = hero
-	circle.radius = radius
-	circle.time = time
-	circle.damage = _strike_damage()
-	circle.position = spot
-	get_parent().add_child(circle)
-	return circle
-
-
 ## A bomber that dies or freezes in time does not explode.
 func _remove_circle() -> void:
-	if is_instance_valid(_circle):
-		_circle.queue_free()
-	_circle = null
+	if _circle != 0:
+		Net.remove_circle(_circle)
+	_circle = 0
 
 
 func _strike() -> void:
 	_rest_left = rest_time
 	match kind:
 		"spitter":
-			Sound.play("bolt")
-			var orb := Orb.new()
-			orb.hero = hero
-			orb.way = _facing
-			orb.damage = _strike_damage()
-			orb.color = Color(0.5, 1.0, 0.3)
-			orb.position = global_position + Vector3.UP * 0.9 + _facing * 0.6
-			get_parent().add_child(orb)
+			Net.add_orb(global_position + Vector3.UP * 0.9 + _facing * 0.6, _facing, _strike_damage(), Color(0.5, 1.0, 0.3))
 			return
 		"charger":
 			_charging = true
@@ -280,7 +356,7 @@ func _strike() -> void:
 			Sound.play("roll")
 			return
 		"bomber":
-			_circle = null   # it explodes now by itself
+			_circle = 0   # it explodes now by itself
 			_die(Vector3.ZERO)
 			return
 		"caster":
@@ -310,36 +386,37 @@ func _worth() -> float:
 	return Tuning.monster_ranks[rank].worth
 
 
+## A player never gets items above his own level from the monsters of a stronger friend.
+func _drop_level() -> int:
+	return mini(_level, Progress.level)
+
+
 func _drops() -> Array:
 	var luck: float = Tuning.monster_ranks[rank].luck
-	return [Gems.roll_drop(_level, luck), Gear.roll_drop(_level, luck), Gems.roll_shards(luck)].filter(
+	return [Gems.roll_drop(_drop_level(), luck), Gear.roll_drop(_drop_level(), luck), Gems.roll_shards(luck)].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
 
 
-## Two small brutes jump out. They are worth nothing extra special.
-func _split(spot: Vector3) -> void:
-	for side: float in [-0.7, 0.7]:
-		var small: Node3D = load("res://scripts/monster.gd").new()
-		small.set_kind("brute")
-		small.size = 0.7
-		small.hero = hero
-		small.map = map
-		small.position = spot + Vector3(side, 0, 0)
-		hero.get_parent().add_child(small)
-		small.wake()
-
-
+## Only the host decides that a monster dies.
 func _die(push: Vector3) -> void:
-	_dead = true
 	_remove_circle()
+	if abilities.has("Volatile"):
+		Net.add_circle(global_position, Tuning.volatile_size, 0.9, _strike_damage())
+	if abilities.has("Splitting"):
+		for side: float in [-0.7, 0.7]:
+			Net.spawn_monster.call_deferred("brute", global_position + Vector3(side, 0, 0), 0.7)
+	Net.monster_event(self, "died", [push])
+	_die_here(push)
+
+
+## What every player sees and gets: experience and his own loot.
+func _die_here(push: Vector3) -> void:
+	_dead = true
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
-	hero.on_kill(_worth())
-	if abilities.has("Volatile"):
-		_add_circle(global_position, Tuning.volatile_size, 0.9)
-	if abilities.has("Splitting"):
-		_split.call_deferred(global_position)
+	Sound.play("kill")
+	Net.local_hero.on_kill(_worth())
 	var drops := _drops()
 	for i in drops.size():
 		var loot := Loot.new()

@@ -3,6 +3,7 @@ extends Node3D
 
 var stats := {}
 var way := Vector3.FORWARD
+var mine := true   # false: made by another player, it only looks real
 
 
 func _ready() -> void:
@@ -17,6 +18,9 @@ func _ready() -> void:
 		target = _next_target(target, struck)
 	if struck.is_empty():
 		points.append(_open_end())
+	if not mine:
+		_show_bolt(points)
+		return
 	for i in struck.size():
 		var push := (points[i + 1] - points[i]).normalized()
 		struck[i].take_hit(stats.damage, push * Tuning.lightning_knockback)

@@ -5,7 +5,7 @@ extends Node
 ## `level` is the item level: the level of the monster that dropped it. It decides which tiers can appear.
 ## `stats` are the random prefixes and suffixes.
 
-const SAVE_PATH := "user://gear.cfg"
+const SAVE_FILE := "gear.cfg"
 const SLOTS := ["weapon", "helmet", "amulet", "chest", "ring", "gloves", "belt", "boots"]
 const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
 		"ring": "Ring", "gloves": "Gloves", "belt": "Belt", "boots": "Boots"}
@@ -36,7 +36,7 @@ var worn := {}
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	if file.load(Save.path(SAVE_FILE)) == OK:
 		worn = file.get_value("gear", "worn", {})
 	for item: Dictionary in worn.values():
 		update_old(item)
@@ -91,7 +91,7 @@ func start_over() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("gear", "worn", worn)
-	file.save(SAVE_PATH)
+	file.save(Save.path(SAVE_FILE))
 
 
 ## The sum of one stat over everything the hero wears.

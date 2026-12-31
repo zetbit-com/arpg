@@ -4,7 +4,7 @@ extends Node
 signal leveled_up
 signal changed
 
-const SAVE_PATH := "user://progress.cfg"
+const SAVE_FILE := "progress.cfg"
 
 var level := 1
 var xp := 0.0            # counted in kills
@@ -13,7 +13,7 @@ var skill_points := 0    # one for each level, nothing to spend them on yet
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	if file.load(Save.path(SAVE_FILE)) == OK:
 		level = file.get_value("hero", "level", 1)
 		xp = file.get_value("hero", "xp", 0.0)
 		skill_points = file.get_value("hero", "skill_points", 0)
@@ -24,7 +24,7 @@ func _save() -> void:
 	file.set_value("hero", "level", level)
 	file.set_value("hero", "xp", xp)
 	file.set_value("hero", "skill_points", skill_points)
-	file.save(SAVE_PATH)
+	file.save(Save.path(SAVE_FILE))
 
 
 func needed() -> float:

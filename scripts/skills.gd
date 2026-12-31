@@ -2,7 +2,7 @@ extends Node
 ## The list of skills, and which skill sits in which slot of the ability bar.
 ## The choice is remembered between games.
 
-const SAVE_PATH := "user://ability_bar.cfg"
+const SAVE_FILE := "ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
 ## The weapon each skill needs.
 const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff"}
@@ -27,7 +27,7 @@ var _seen: Array[String] = ["sword", "bolt"]   # spells already given a slot onc
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(SAVE_PATH) == OK:
+	if file.load(Save.path(SAVE_FILE)) == OK:
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
 	Gems.changed.connect(_match_gems)
@@ -87,7 +87,7 @@ func assign(slot: int, skill: String) -> void:
 	var file := ConfigFile.new()
 	for i in slots.size():
 		file.set_value("slots", str(i), slots[i])
-	file.save(SAVE_PATH)
+	file.save(Save.path(SAVE_FILE))
 	changed.emit()
 
 

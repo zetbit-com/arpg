@@ -3,7 +3,7 @@ extends Control
 
 const CELL := 48.0
 const COLUMNS := 10
-const BAG_WIDTH := COLUMNS * (CELL + 6) - 6
+const BAG_WIDTH := 590.0
 const GREY := Color(0.62, 0.62, 0.67)
 
 var hero: Node3D
@@ -49,7 +49,8 @@ func _open(page: String) -> void:
 	_page = page
 	_cutting = -1
 	_cut_for = ""
-	get_tree().paused = page != ""
+	Net.menu_open = "window" if page != "" else ""
+	get_tree().paused = page != "" and not Net.online
 	_rebuild()
 
 
@@ -167,11 +168,11 @@ func _fill_crafting(list: VBoxContainer) -> void:
 	halves.add_theme_constant_override("separation", 26)
 	list.add_child(halves)
 	var item_side := VBoxContainer.new()
-	item_side.custom_minimum_size.x = 440
+	item_side.custom_minimum_size.x = 425
 	item_side.add_theme_constant_override("separation", 6)
 	halves.add_child(item_side)
 	var pool_side := VBoxContainer.new()
-	pool_side.custom_minimum_size.x = 420
+	pool_side.custom_minimum_size.x = 385
 	pool_side.add_theme_constant_override("separation", 4)
 	halves.add_child(pool_side)
 
@@ -191,7 +192,7 @@ func _fill_crafting(list: VBoxContainer) -> void:
 		item_side.add_child(_text("Prefixes" if kind == "prefix" else "Suffixes", 18, Gear.KIND_COLORS[kind]))
 		for place in Gear.PLACES:
 			var roll := Gear.stat_in(_craft_item, kind, place)
-			var button := _wide_button("+  empty" if roll.is_empty() else Gear.stat_line(roll), 440)
+			var button := _wide_button("+  empty" if roll.is_empty() else Gear.stat_line(roll), 425)
 			_slot_look(button, kind == _craft_kind and place == _craft_place)
 			button.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55) if roll.is_empty() else Gear.KIND_COLORS[kind])
 			button.disabled = not _craft_result.is_empty()
@@ -241,7 +242,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 	side.add_child(craft)
 	if craft.disabled:
 		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
-	var back := _wide_button("Back to equipment", 420)
+	var back := _wide_button("Back to equipment", 385)
 	back.pressed.connect(func() -> void:
 		_craft_item = {}
 		_rebuild.call_deferred())
@@ -283,7 +284,7 @@ func _fill_result(side: VBoxContainer) -> void:
 
 
 func _big_button(text: String) -> Button:
-	var button := _wide_button(text, 420)
+	var button := _wide_button(text, 385)
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.custom_minimum_size.y = 52
 	button.add_theme_font_size_override("font_size", 21)
@@ -489,41 +490,64 @@ func _describe(item: Dictionary) -> void:
 		_show_comparison(item, worn)
 
 
-## Two items side by side. The same stat is always on the same line, with an arrow.
+## Two items side by side, always with the same layout: names, base stats,
+## 3 prefix lines and 3 suffix lines. The same stat is on the same line, with an arrow.
 func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
 	if _info == null:
 		return
 	_clear_info()
 	var table := GridContainer.new()
-	table.columns = 3
+	table.columns = 4
 	table.add_theme_constant_override("h_separation", 6)
 	table.add_theme_constant_override("v_separation", 0)
 	_info.add_child(table)
 	var a := Gear.describe(item)
 	var b := Gear.describe(worn)
-	_add_line(table, "", GREY, 0, "You are wearing", GREY)
-	_add_line(table, a[0][0], a[0][1], 0, b[0][0], b[0][1])
-	_add_line(table, a[1][0], a[1][1], 0, b[1][0], b[1][1])
+	_add_line(table, "", a[0][0], a[0][1], 0, b[0][0] + " (equipped)", b[0][1])
+	_add_line(table, "", a[1][0], a[1][1], 0, b[1][0], b[1][1])
 	var plain := Color(0.92, 0.92, 0.92)
 	for stat: String in _union(item.base.keys(), worn.base.keys()):
 		var mine: Variant = item.base.get(stat)
 		var other: Variant = worn.base.get(stat)
-		_add_line(table, "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
+		_add_line(table, "", "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
 				"" if other == null else Gear.STAT_TEXT[stat] % other, plain)
 	for kind: String in ["prefix", "suffix"]:
-		var mine := _rolls_of(item, kind)
-		var other := _rolls_of(worn, kind)
-		for id: String in _union(mine.keys(), other.keys()):
-			var left: Variant = mine[id].value if mine.has(id) else null
-			var right: Variant = other[id].value if other.has(id) else null
-			_add_line(table, Gear.short_line(mine[id]) if mine.has(id) else "", Gear.KIND_COLORS[kind], _arrow(left, right),
-					Gear.short_line(other[id]) if other.has(id) else "", Gear.KIND_COLORS[kind])
+		var color: Color = Gear.KIND_COLORS[kind]
+		var pairs := _pair_up(_rolls_of(item, kind), _rolls_of(worn, kind))
+		for i in Gear.PLACES:
+			var left: Dictionary = pairs[i][0]
+			var right: Dictionary = pairs[i][1]
+			var arrow := 0
+			if not left.is_empty() and not right.is_empty() and left.id == right.id:
+				arrow = _arrow(left.value, right.value)
+			var title := "" if i > 0 else ("Prefixes" if kind == "prefix" else "Suffixes")
+			_add_line(table, title, "" if left.is_empty() else Gear.short_line(left), color, arrow,
+					"" if right.is_empty() else Gear.short_line(right), color)
 
 
-## Stats both items have come first, then those of only one of them.
+## Three lines of [mine, other]. Shared stats come first, the rest fills the free places.
+func _pair_up(mine: Dictionary, other: Dictionary) -> Array:
+	var pairs := []
+	for id: String in mine:
+		if other.has(id):
+			pairs.append([mine[id], other[id]])
+	while pairs.size() < Gear.PLACES:
+		pairs.append([{}, {}])
+	for side in 2:
+		var own: Dictionary = [mine, other][side]
+		var against: Dictionary = [other, mine][side]
+		for id: String in own:
+			if against.has(id):
+				continue
+			for pair: Array in pairs:
+				if pair[side].is_empty():
+					pair[side] = own[id]
+					break
+	return pairs
+
+
 func _union(a: Array, b: Array) -> Array:
-	var both := a.filter(func(id: String) -> bool: return b.has(id))
-	return both + a.filter(func(id: String) -> bool: return not b.has(id)) + b.filter(func(id: String) -> bool: return not a.has(id))
+	return a + b.filter(func(id: String) -> bool: return not a.has(id))
 
 
 func _rolls_of(item: Dictionary, kind: String) -> Dictionary:
@@ -539,7 +563,10 @@ func _arrow(mine: Variant, other: Variant) -> int:
 	return 0 if mine == null or other == null else signi(int(mine) - int(other))
 
 
-func _add_line(table: GridContainer, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+func _add_line(table: GridContainer, title: String, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+	var head := _text(title, 15, GREY)
+	head.custom_minimum_size = Vector2(66, 21)
+	table.add_child(head)
 	var sign := Control.new()
 	sign.custom_minimum_size = Vector2(16, 21)
 	if arrow != 0:
@@ -550,7 +577,7 @@ func _add_line(table: GridContainer, left: String, left_color: Color, arrow: int
 	table.add_child(sign)
 	for side: Array in [[left, left_color], [right, right_color]]:
 		var label := _text(side[0], 15, side[1])
-		label.custom_minimum_size = Vector2((BAG_WIDTH - 28) / 2.0, 21)
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 100) / 2.0, 21)
 		label.clip_text = true
 		table.add_child(label)
 

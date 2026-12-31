@@ -5,7 +5,8 @@ var hero: Node3D
 var _time := 0.0
 var _ring: MeshInstance3D
 var _used := false
-var _ready_to_use := false   # not while the hero already stands in it
+var _stepped_out := {}   # heroes who were outside since it opened
+var _told := false
 
 
 func _ready() -> void:
@@ -41,15 +42,26 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_ring.scale = Vector3.ONE * (1.0 + sin(_time * 3.0) * 0.06)
-	var distance := hero.global_position.distance_to(global_position)
-	if distance > 2.2:
-		_ready_to_use = true
-	if _used or not _ready_to_use or hero.is_dead() or distance > 1.1:
+	if _used:
+		return
+	# Everybody has to stand in it. A hero who was here when it opened has to step out first.
+	var inside := 0
+	var all := Net.heroes()
+	for one in all:
+		var distance := one.global_position.distance_to(global_position)
+		if distance > 2.2:
+			_stepped_out[one] = true
+		elif distance < 1.5 and _stepped_out.has(one) and not one.is_dead():
+			inside += 1
+			if one == Net.local_hero and all.size() > 1 and not _told:
+				_told = true
+				Gems.message.emit("Waiting for everybody to enter the portal")
+	if inside < all.size() or Net.is_client():
 		return
 	_used = true
 	Sound.play("cut")
 	Gems.message.emit("A new map")
-	get_tree().reload_current_scene.call_deferred()
+	Net.next_map()
 
 
 func _glow(color: Color, alpha: float) -> StandardMaterial3D:
