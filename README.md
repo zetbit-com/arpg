@@ -8,7 +8,9 @@ A small 3D action RPG. Kill monsters, find gems and gear, and build your own spe
    or press the green **Code** button and **Download ZIP**, and unpack it.
 2. Double click **Start Game.bat**.
 
-It gets the game the first time, and every newer version by itself when you start it.
+Or get `InfinitePath-windows.zip` from **Releases**, unpack it and start `InfinitePath.exe`.
+
+Both ways, the game gets newer versions by itself when it starts.
 To play together, everybody needs the same version: just start the game again.
 Your characters are saved separately, so updates never touch them.
 

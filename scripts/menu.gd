@@ -1,6 +1,8 @@
 extends ColorRect
 ## The game menu: shown at the start, and with Escape. The game is paused meanwhile.
 
+const Updater := preload("res://scripts/updater.gd")
+
 var windows: Control
 var _list: VBoxContainer
 var _title: Label
@@ -41,6 +43,9 @@ func _ready() -> void:
 		Gems.title_shown = true
 		_at_start = true
 		_open()
+	var updater := Updater.new()
+	updater.at_start = func() -> bool: return _at_start and visible
+	add_child(updater)
 
 
 func _unhandled_input(event: InputEvent) -> void:
