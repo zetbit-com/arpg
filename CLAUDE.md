@@ -26,7 +26,7 @@ First playable version only:
 - [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
 - [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
-- [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear with Ctrl + click): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
+- [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
 - [x] Levels 1-60, one skill point each (no use yet), monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
@@ -70,6 +70,7 @@ better graphics and sound.
 - Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
+- Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
 - The camera looks ahead: towards attacking monsters, otherwise towards where the hero walks, so the hero stands on the opposite side of the screen (owner asked for this).
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.

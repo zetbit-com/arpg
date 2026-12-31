@@ -67,7 +67,7 @@ var gem_level_every := 3.2           # dropped skill gems are one level higher f
 var drop_support_gem := 0.03         # chance for each dead monster, 0.03 = 3 in 100
 var drop_skill_gem := 0.015
 var pickup_range := 8.0              # how far F reaches
-var chest_range := 4.5               # how close you must be to open a chest
+var chest_range := 7.0               # how close you must be to open a chest
 
 # --- Gear ---
 var drop_gear := 0.04                # chance for each dead monster

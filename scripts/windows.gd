@@ -1,7 +1,7 @@
 extends Control
 ## The menus. G: skill gems and bag. C: equipment and bag. The game is paused while they are open.
 
-const CELL := 54.0
+const CELL := 52.0
 const GREY := Color(0.62, 0.62, 0.67)
 
 var hero: Node3D
@@ -9,6 +9,7 @@ var _page := ""               # "gems", "gear" or "" when closed
 var _cutting := -1            # bag slot of the raw gem being cut, -1 = none
 var _cut_for := ""            # the spell a new support is for
 var _craft_item := {}         # the gear being crafted, {} = none
+var _selected: Variant = null  # a bag slot (number), a worn slot (text), or null for nothing
 var _craft_kind := "prefix"
 var _craft_place := 0
 var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
@@ -39,6 +40,7 @@ func is_open() -> bool:
 
 
 func _open(page: String) -> void:
+	_selected = null
 	_craft_item = {}
 	_craft_result = {}
 	_page = page
@@ -62,18 +64,20 @@ func _rebuild() -> void:
 	_info = null
 	if _page == "":
 		return
+	if _selected_item().is_empty():
+		_selected = null
 	if _cutting >= 0 and not Gems.bag[_cutting].is_empty():
 		_fill_cutting()
 	elif not _craft_item.is_empty():
-		_left = _panel(Vector2(40, 90), "Crafting")
+		_left = _panel(Vector2(40, 60), "Crafting")
 		_fill_crafting(_left.get_child(0))
 	elif _page == "gems":
-		_left = _panel(Vector2(60, 90), "Skill gems")
+		_left = _panel(Vector2(60, 60), "Skill gems")
 		_fill_skills(_left.get_child(0))
 	else:
-		_left = _panel(Vector2(60, 90), "Equipment")
+		_left = _panel(Vector2(60, 60), "Equipment")
 		_fill_gear(_left.get_child(0))
-	_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 90), "Bag")
+	_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 60), "Bag")
 	var shards := _text("%d shard%s" % [Gems.shards, "" if Gems.shards == 1 else "s"], 20, Color(1.0, 0.6, 0.4))
 	shards.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_right.get_child(0).get_child(0).add_child(shards)
@@ -98,9 +102,12 @@ func _fill_gear(list: VBoxContainer) -> void:
 		if Gear.worn.has(slot):
 			var item: Dictionary = Gear.worn[slot]
 			var button := _item_button(item, 64)
-			button.pressed.connect(Gear.take_off.bind(slot))
-			button.gui_input.connect(_right_click_crafts.bind(item))
-			button.mouse_entered.connect(func() -> void: _show_info([Gear.describe(item) + [["Click to take it off. Right click to craft.", GREY]]]))
+			button.pressed.connect(_select.bind(slot))
+			button.gui_input.connect(_on_right_click.bind(Gear.take_off.bind(slot)))
+			button.mouse_entered.connect(_describe.bind(item))
+			button.mouse_exited.connect(_describe_selected)
+			if _selected is String and _selected == slot:
+				_gold_border(button)
 			row.add_child(button)
 			row.add_child(_text(item.name, 18, Gear.RARITY_COLORS[item.rarity]))
 		else:
@@ -126,9 +133,9 @@ func _fill_gear(list: VBoxContainer) -> void:
 
 # --- Left side: crafting ---
 
-func _right_click_crafts(event: InputEvent, item: Dictionary) -> void:
+func _on_right_click(event: InputEvent, action: Callable) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
-		_choose_craft_item(item)
+		action.call_deferred()
 
 
 func _choose_craft_item(item: Dictionary) -> void:
@@ -343,7 +350,7 @@ func _fill_skills(list: VBoxContainer) -> void:
 				if i == Gems.chosen:
 					_gold_border(button)
 			row.add_child(button)
-	list.add_child(_text("Click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports from the bag go into the spell with the gold sockets. Click an empty socket to choose another spell.", 16, GREY))
+	list.add_child(_text("Right click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports from the bag go into the spell with the gold sockets. Click an empty socket to choose another spell.", 16, GREY))
 
 
 func _stats_text(id: String) -> String:
@@ -361,13 +368,13 @@ func _stats_text(id: String) -> String:
 func _fill_cutting() -> void:
 	var raw: Dictionary = Gems.bag[_cutting]
 	if raw.kind == "raw_skill":
-		_left = _panel(Vector2(60, 90), "What should this gem become?")
+		_left = _panel(Vector2(60, 60), "What should this gem become?")
 		_list_skills(_left.get_child(0), raw)
 	elif _cut_for == "":
-		_left = _panel(Vector2(60, 90), "Which spell is this support for?")
+		_left = _panel(Vector2(60, 60), "Which spell is this support for?")
 		_list_spells_to_support(_left.get_child(0))
 	else:
-		_left = _panel(Vector2(60, 90), "Supports for " + Gems.SKILLS[_cut_for].name)
+		_left = _panel(Vector2(60, 60), "Supports for " + Gems.SKILLS[_cut_for].name)
 		_list_supports(_left.get_child(0))
 
 
@@ -443,7 +450,8 @@ func _fill_bag(list: VBoxContainer) -> void:
 	_info.custom_minimum_size = Vector2(8 * (CELL + 6) - 6, 225)
 	_info.add_theme_constant_override("separation", 14)
 	list.add_child(_info)
-	_show_info([[["Point at something to see what it does.", GREY]]])
+	_describe_selected()
+	_add_actions(list)
 	for i in Gems.bag.size():
 		var item: Dictionary = Gems.bag[i]
 		if item.is_empty():
@@ -452,12 +460,12 @@ func _fill_bag(list: VBoxContainer) -> void:
 		var button := _item_button(item, CELL)
 		if item.count > 1:
 			button.text = str(item.count)
-		if item.kind == "gear":
-			button.gui_input.connect(_right_click_crafts.bind(item))
-		else:
-			button.button_mask = MOUSE_BUTTON_MASK_LEFT | MOUSE_BUTTON_MASK_RIGHT
+		button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
 		button.mouse_entered.connect(_describe.bind(item))
-		button.pressed.connect(_use_item.bind(i))
+		button.mouse_exited.connect(_describe_selected)
+		button.pressed.connect(_select.bind(i))
+		if _selected is int and _selected == i:
+			_gold_border(button)
 		grid.add_child(button)
 
 
@@ -465,8 +473,8 @@ func _describe(item: Dictionary) -> void:
 	if item.kind != "gear":
 		_show_info([[[Gems.item_name(item), Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), Color.WHITE]]])
 		return
-	var columns := [Gear.describe(item) + [["Click: wear. Right click: craft.\nCtrl + click: " + ("break into 1 shard." if item.rarity == 2 else "destroy."), GREY]]]
-	if Gear.worn.has(item.id):
+	var columns := [Gear.describe(item)]
+	if Gear.worn.has(item.id) and not is_same(Gear.worn[item.id], item):
 		columns.append([["You are wearing:", GREY]] + Gear.describe(Gear.worn[item.id]))
 	_show_info(columns)
 
@@ -489,27 +497,89 @@ func _show_info(columns: Array) -> void:
 			column.add_child(label)
 
 
+# --- Selecting (left click) and using (right click) ---
+
+func _selected_item() -> Dictionary:
+	if _selected is int:
+		return Gems.bag[_selected]
+	if _selected is String:
+		return Gear.worn.get(_selected, {})
+	return {}
+
+
+func _select(slot: Variant) -> void:
+	_selected = slot
+	var item := _selected_item()
+	if slot is int and item.kind == "gear" and Input.is_key_pressed(KEY_CTRL):
+		_break_selected()
+		return
+	# With the crafting page open, selecting another item puts it there.
+	if not _craft_item.is_empty() and item.kind == "gear":
+		_choose_craft_item(item)
+	_rebuild.call_deferred()
+
+
+func _describe_selected() -> void:
+	var item := _selected_item()
+	if item.is_empty():
+		_show_info([[["Left click selects, right click uses or wears.", GREY]]])
+	else:
+		_describe(item)
+
+
+## Buttons for what can be done with the selected item.
+func _add_actions(list: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.custom_minimum_size.y = 40
+	row.add_theme_constant_override("separation", 8)
+	list.add_child(row)
+	var item := _selected_item()
+	if item.is_empty():
+		return
+	if item.kind == "gear":
+		if _selected is int:
+			_action(row, "Wear", _use_item.bind(_selected))
+		else:
+			_action(row, "Take off", Gear.take_off.bind(_selected))
+		_action(row, "Craft", _choose_craft_item.bind(item))
+		if _selected is int:
+			_action(row, "Break (1 shard)" if item.rarity == 2 else "Destroy", _break_selected)
+	else:
+		_action(row, "Cut" if item.kind.begins_with("raw") else "Socket", _use_item.bind(_selected))
+
+
+func _action(row: HBoxContainer, text: String, action: Callable) -> void:
+	var button := _square(40)
+	button.text = "  %s  " % text
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.pressed.connect(func() -> void: action.call_deferred())
+	row.add_child(button)
+
+
+func _break_selected() -> void:
+	if is_same(_selected_item(), _craft_item):
+		_craft_item = {}
+	var slot: int = _selected
+	_selected = null
+	Gems.break_gear(slot)
+
+
+## Right click: wears gear, cuts raw gems, sockets cut gems.
 func _use_item(slot: int) -> void:
 	var item: Dictionary = Gems.bag[slot]
+	if item.is_empty():
+		return
+	_selected = null
+	_craft_item = {}
+	_cutting = -1
 	if item.kind == "gear":
-		if Input.is_key_pressed(KEY_CTRL):
-			if is_same(item, _craft_item):
-				_craft_item = {}
-			Gems.break_gear(slot)
-		else:
-			if not _craft_item.is_empty():
-				_choose_craft_item(item)
-				return
-			_page = "gear"
-			Gear.wear(slot)
+		_page = "gear"
+		Gear.wear(slot)
 	elif item.kind.begins_with("raw"):
 		_cutting = slot
 		_cut_for = ""
-		_craft_item = {}
 	else:
-		_craft_item = {}
 		_page = "gems"
-		_cutting = -1
 		Gems.socket_from_bag(slot)
 	_rebuild.call_deferred()
 

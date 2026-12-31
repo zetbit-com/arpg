@@ -86,10 +86,10 @@ func item_name(item: Dictionary) -> String:
 
 func item_text(item: Dictionary) -> String:
 	match item.kind:
-		"raw_skill": return "Click to cut it into a spell, or to raise the level of a spell you have."
-		"raw_support": return "Click to cut it into a support of your choice."
-		"skill": return "Click to socket it."
-	return support_text(item.id) + " Click to socket it."
+		"raw_skill": return "Right click to cut it into a spell, or to raise the level of a spell you have."
+		"raw_support": return "Right click to cut it into a support of your choice."
+		"skill": return "Right click to socket it."
+	return support_text(item.id) + " Right click to socket it."
 
 
 func item_color(item: Dictionary) -> Color:

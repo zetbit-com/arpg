@@ -1,5 +1,5 @@
 extends Node3D
-## A chest at the side of the path. F opens it when the hero is close.
+## A chest at the side of the path. F opens it when the hero is close. Then it disappears.
 
 const Loot := preload("res://scripts/loot.gd")
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 	light.position.y = 1.4
 	add_child(light)
 	var label := Label3D.new()
-	label.text = "Golden Chest" if golden else "Chest"
+	label.text = "[F]  Golden Chest" if golden else "[F]  Chest"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.font_size = 48
@@ -46,6 +46,10 @@ func open() -> void:
 	var tween := create_tween().set_parallel()
 	tween.tween_property(_lid, "rotation:x", -1.3, 0.25)
 	tween.tween_property(_lid, "position", Vector3(0, 0.95, -0.5), 0.25)
+	tween.chain().tween_interval(0.5)
+	tween.chain().tween_property(self, "scale", Vector3.ONE * 0.01, 0.25) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tween.chain().tween_callback(queue_free)
 	var drops := Gems.chest_drops(Progress.level, golden)
 	for i in drops.size():
 		var loot := Loot.new()
