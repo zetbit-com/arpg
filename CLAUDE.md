@@ -59,7 +59,7 @@ better graphics and sound.
   (free; plugin EOSG has a MultiplayerPeer, so only the part "Connecting" in `net.gd` changes; needs the owner's own Epic developer account and product).
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
-- Classes (later): the class decides the weapon type the hero starts with. More weapon types and skills for them come with it.
+- Classes: the class decides the first weapon (`classes` in `tuning.gd`): Mage has a staff, Warrior a sword but no skills of his own yet. More weapon types and skills come later.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
@@ -89,6 +89,7 @@ better graphics and sound.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import, hence `.gdignore`), made by `tools/make_sounds.py`.
 - A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
 - `scripts/map.gd` makes a new random map every time the scene loads (start, death, portal). Monsters are all placed at the start and do not respawn.
+- Characters: `scripts/save.gd` keeps the list; every character has a folder with his files. `Save.choose(id)` loads one.
 - The save folder is still named ARPG (`custom_user_dir_name` in project.godot), so renaming the game keeps the saved gems.
 - Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.
 - Use `preload`, not `class_name`: the game must run without opening the editor first.

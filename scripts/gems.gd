@@ -44,6 +44,12 @@ var chosen := 0   # supports from the bag go into the spell in this slot
 
 
 func _ready() -> void:
+	load_character()
+
+
+func load_character() -> void:
+	shards = 0
+	chosen = 0
 	bag.resize(BAG_SIZE)
 	bag.fill({})
 	skill_slots.resize(SKILL_SLOTS)
@@ -61,6 +67,7 @@ func _ready() -> void:
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
 	_choose_any()
+	changed.emit()
 
 
 func _save() -> void:

@@ -26,11 +26,17 @@ var _seen: Array[String] = ["sword", "bolt"]   # spells already given a slot onc
 
 
 func _ready() -> void:
+	Gems.changed.connect(_match_gems)
+	load_character()
+
+
+func load_character() -> void:
+	slots = ["bolt", "", "", "", ""]
+	_seen = ["sword", "bolt"]
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
-	Gems.changed.connect(_match_gems)
 	_match_gems()
 
 

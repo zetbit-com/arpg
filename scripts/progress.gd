@@ -12,6 +12,13 @@ var skill_points := 0    # one for each level, nothing to spend them on yet
 
 
 func _ready() -> void:
+	load_character()
+
+
+func load_character() -> void:
+	level = 1
+	xp = 0.0
+	skill_points = 0
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		level = file.get_value("hero", "level", 1)
@@ -25,6 +32,7 @@ func _save() -> void:
 	file.set_value("hero", "xp", xp)
 	file.set_value("hero", "skill_points", skill_points)
 	file.save(Save.path(SAVE_FILE))
+	Save.note_level(level)
 
 
 func needed() -> float:

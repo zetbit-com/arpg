@@ -7,7 +7,11 @@ var hero_mana := 60.0
 var hero_health_per_level := 8.0
 var hero_mana_per_level := 1.5
 var hero_damage_per_level := 0.03    # all damage grows 3% with every hero level
-var start_weapon := "staff"          # later this comes from the class
+## The class decides the first weapon.
+var classes := {
+	"mage": {"name": "Mage", "weapon": "staff", "about": "Starts with a staff. Uses all the spells: Fireball, Frost Ring, Leaping Lightning."},
+	"warrior": {"name": "Warrior", "weapon": "sword", "about": "Starts with a sword. Has only the sword swing for now, more skills come later."},
+}
 var start_weapon_damage := 10
 var weapon_drop_same := 0.8          # chance that a dropped weapon is the type you use
 

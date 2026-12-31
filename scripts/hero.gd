@@ -140,7 +140,7 @@ func walk_speed() -> float:
 
 ## What the others need to know about the own hero, many times a second.
 func net_state() -> Array:
-	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level]
+	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name]
 
 
 func apply_state(state: Array) -> void:
@@ -151,7 +151,7 @@ func apply_state(state: Array) -> void:
 	_staff_look.visible = state[4] == "staff"
 	_sword_look.visible = state[4] != "staff"
 	if old_level != state[5]:
-		$Name.text = "Friend, level %d" % state[5]
+		$Name.text = "%s, level %d" % [state[6], state[5]]
 	if was_dead != is_dead():
 		_model.rotation.x = PI / 2.0 if is_dead() else 0.0
 		collision_layer = 0 if is_dead() else 2

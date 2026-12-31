@@ -35,6 +35,11 @@ var worn := {}
 
 
 func _ready() -> void:
+	load_character()
+
+
+func load_character() -> void:
+	worn = {}
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		worn = file.get_value("gear", "worn", {})
@@ -46,7 +51,7 @@ func _ready() -> void:
 func _give_first_weapon() -> void:
 	if worn.has("weapon"):
 		return
-	worn["weapon"] = make("weapon", 0, 1, Tuning.start_weapon)
+	worn["weapon"] = make("weapon", 0, 1, Save.start_weapon())
 	worn["weapon"].base = {"damage": Tuning.start_weapon_damage}
 
 
