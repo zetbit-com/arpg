@@ -3,6 +3,7 @@ extends Camera3D
 
 var hero: Node3D
 var _focus := Vector3.ZERO
+var _shake_left := 0.0
 
 
 func _ready() -> void:
@@ -17,6 +18,14 @@ func _process(delta: float) -> void:
 	var goal := hero.get_global_transform_interpolated().origin
 	_focus = _focus.lerp(goal, 1.0 - exp(-Tuning.camera_follow_speed * delta))
 	_place()
+	if _shake_left > 0.0:
+		_shake_left -= delta
+		var power: float = Tuning.shake_strength * maxf(_shake_left / Tuning.shake_time, 0.0)
+		position += basis.x * randf_range(-power, power) + basis.y * randf_range(-power, power)
+
+
+func shake() -> void:
+	_shake_left = Tuning.shake_time
 
 
 func _place() -> void:

@@ -83,7 +83,7 @@ func _start_attack() -> void:
 	if _swing_tween:
 		_swing_tween.kill()
 	_sword_pivot.rotation.y = -half * _swing_side
-	_swing_tween = create_tween()
+	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_swing_tween.tween_property(_sword_pivot, "rotation:y", half * _swing_side, 0.15) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_swing_tween.tween_property(_sword_pivot, "rotation:y", -0.7, 0.18)
@@ -92,6 +92,7 @@ func _start_attack() -> void:
 func _land_attack() -> void:
 	_show_slash()
 	var half := deg_to_rad(Tuning.attack_angle) / 2.0
+	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		var to_enemy := enemy.global_position - global_position
 		to_enemy.y = 0.0
@@ -105,6 +106,9 @@ func _land_attack() -> void:
 			continue
 		var push := to_enemy.normalized() if distance > 0.01 else _aim
 		enemy.take_hit(Tuning.attack_damage, push * Tuning.attack_knockback)
+		hit_something = true
+	if hit_something:
+		get_viewport().get_camera_3d().shake()
 
 
 func _wall_between(enemy: Node3D) -> bool:

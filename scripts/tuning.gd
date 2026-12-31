@@ -19,6 +19,11 @@ var attack_click_memory := 0.2       # a click this early still counts
 var hit_flash_time := 0.12
 var knockback_slowdown := 35.0       # higher = targets stop sliding sooner
 
+var shake_strength := 0.12           # how far the camera jumps, 0 = off
+var shake_time := 0.14
+var number_size := 1.0               # damage numbers, 1 = normal
+var number_time := 0.7
+
 # --- Camera ---
 var camera_height := 13.0
 var camera_distance := 9.0           # how far behind the hero

@@ -1,6 +1,8 @@
 extends CharacterBody3D
 ## A target that stands still, flashes and slides when hit. It cannot die.
 
+const DamageNumber := preload("res://scripts/damage_number.gd")
+
 var _material: StandardMaterial3D
 var _flash_tween: Tween
 
@@ -40,7 +42,8 @@ func _physics_process(delta: float) -> void:
 	global_position.y = 0.0
 
 
-func take_hit(_damage: float, push: Vector3) -> void:
+func take_hit(damage: float, push: Vector3) -> void:
+	get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0))
 	velocity = push
 	if _flash_tween:
 		_flash_tween.kill()

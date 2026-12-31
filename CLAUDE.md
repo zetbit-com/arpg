@@ -15,7 +15,7 @@ Names, art and story must be original.
 ## Plan
 First playable version only:
 - [x] Arena, fixed camera, WASD, mouse aim, left click attack, practice targets
-- [ ] Damage numbers, camera shake
+- [x] Damage numbers, camera shake
 - [ ] Monster that chases, attacks, has health and dies
 - [ ] Health and mana on screen, death and instant restart
 - [ ] Right click skill, space dodge roll
@@ -23,6 +23,14 @@ First playable version only:
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
 more skills and modifiers; levels and small passive tree; more monsters and a boss; random maps;
 better graphics and sound.
+
+## What the owner wants in the later steps (do not build before they say so)
+- Skills: gem system like Path of Exile 2, skill gems changed by support gems.
+- Crafting: simple, like Torchlight Infinite. Spend a currency and roll the stat you want.
+  Show every prefix and suffix, the range it can roll, and its chance.
+- Loot: pick up items from a distance with a key. The owner said "A", but A is also walk left: ask which key.
+- Levelling: no campaign. Level up in an endless-monsters mode like Diablo 4's Helltide.
+- Inventory: every item takes exactly one slot.
 
 ## Decisions
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.
