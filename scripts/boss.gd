@@ -242,6 +242,6 @@ func _drops() -> Array:
 func _die_here(push: Vector3) -> void:
 	super(push)
 	remove_from_group("boss")
-	Sound.play("hero_death")
+	Sound.play("boss_down")
 	Gems.message.emit("%s is defeated.   Two portals are open" % title)
 	defeated.emit()

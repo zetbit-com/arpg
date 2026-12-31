@@ -467,6 +467,8 @@ func _cast(spell: String) -> void:
 func _release(skill: String, stats: Dictionary) -> void:
 	if player == 0:
 		Net.hero_does(skill, stats, _aim)
+	if SkillList.SOUNDS.has(skill):
+		Sound.play(SkillList.SOUNDS[skill])
 	var weapon: String = SkillList.SKILLS[skill].weapon if SkillList.SKILLS.has(skill) else SkillList.BASICS.find_key(skill)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
 	if stats.form == "strike":
@@ -562,7 +564,7 @@ func my_minions(look := "") -> Array:
 
 ## The oldest ones make room.
 func _call_minions(stats: Dictionary, spot: Vector3) -> void:
-	Sound.play("chest" if stats.look == "ballista" else "spirit")
+	Sound.play("build" if stats.look == "ballista" else "bones")
 	var have := my_minions(stats.look)
 	while have.size() > maxi(stats.most - stats.count, 0):
 		have.pop_front().go()
@@ -594,7 +596,6 @@ func _start_dash(stats: Dictionary) -> void:
 	elif stats.style in ["blink", "rocket"]:
 		_release_part(stats, "area", global_position)
 	Passives.rolled_at = Time.get_ticks_msec()
-	Sound.play("roll")
 	_dash = {"stats": stats, "from": global_position, "to": Vector3(goal.x, 0, goal.z), "left": maxf(stats.fly, 0.01), "time": maxf(stats.fly, 0.01)}
 	collision_layer = 0
 	if stats.fly > 0.0:
@@ -640,7 +641,6 @@ func _fly(delta: float) -> void:
 
 ## Shadow Step: everything between the start and the end is hit.
 func _cut_through(from: Vector3, stats: Dictionary) -> void:
-	Sound.play("swing")
 	var way := global_position - from
 	for i in 6:
 		var place := from + way * i / 5.0
@@ -668,7 +668,6 @@ func _hop(delta: float) -> void:
 
 func _show_shout(skill: String, stats: Dictionary) -> void:
 	var world := get_parent()
-	Sound.play("roar" if skill == "cry" else "level_up")
 	Effects.wave(world, global_position, 5.0 if skill == "cry" else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
 	Effects.burst(world, global_position + Vector3.UP * 0.4, stats.color.lightened(0.5), Color(stats.color, 0.0), 26, 5.0, 0.16, 0.8, -1.0)
 	Effects.flash(world, global_position + Vector3.UP, stats.color, 8.0)
@@ -782,7 +781,9 @@ func _before_wall(from: Vector3, step: Vector3) -> Vector3:
 
 func _throw(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D, mine: bool) -> void:
 	if stats.look != "ballista":
-		Sound.play({"ball": "fire_cast" if stats.blast > 1.0 else "bolt", "wisp": "bolt", "lance": "frost", "bone": "bolt", "rock": "bolt"}.get(stats.look, "arrow"))
+		if not SkillList.SOUNDS.has(stats.id) or stats.form != "shot":
+			Sound.play({"ball": "fire_cast" if stats.blast > 1.0 else "bolt", "wisp": "wisp", "lance": "lance", "bone": "bone", "rock": "fire_cast",
+					"quarrel": "crossbow", "knife": "knife"}.get(stats.look, "arrow"))
 	for i: int in stats.projectiles:
 		var turn: float = (i - (stats.projectiles - 1) / 2.0) * stats.fan
 		if stats.around:
@@ -1031,7 +1032,8 @@ func _wall_between(enemy: Node3D) -> bool:
 
 
 func _show_slash() -> void:
-	Sound.play("swing")
+	if not SkillList.SOUNDS.has(_swing.id):
+		Sound.play("swing")
 	var wide: float = _swing.angle / 130.0
 	_slash.scale = Vector3(_swing.reach / 2.8 * wide, 1.0, _swing.reach / 2.8)
 	_slash_material.albedo_color = Color(_swing.color.lightened(0.35), 0.75)

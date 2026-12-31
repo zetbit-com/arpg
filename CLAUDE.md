@@ -139,6 +139,7 @@ better graphics and sound.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
 - The game starts in full screen; F11 switches.
+- What a skill sounds like is in `SOUNDS` in `skill_list.gd`.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import; the small `.import` files with `importer="keep"` put them into the built game), made by `tools/make_sounds.py`.
 - A new skill: texts in `skill_list.gd`, numbers in `skills` in `tuning.gd` (all possible numbers: `EMPTY` in `gems.gd`), a picture in `_picture` in `icons.gd`. Usually no other code: `form` says how it works
   (shot = `fireball.gd`, area/line = `area_hit.gd`, strike, chain, ring, comet, minion = `minion.gd`, move, buff), `_make` in `hero.gd` builds it, also for the copies of other players.

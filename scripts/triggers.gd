@@ -44,6 +44,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	if lucky:
 		damage *= 1.0 + Tuning.crit_damage + Gear.total("crit_damage") / 100.0
 		number_color = GOLD
+		Sound.play("crit")
 		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.9, 0.4), Color(1.0, 0.6, 0.1, 0.0), 6, 6.0, 0.13, 0.3)
 	if Passives.has("assassin_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
 		damage = maxf(damage, enemy.full_health())

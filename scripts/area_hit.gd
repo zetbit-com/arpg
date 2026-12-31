@@ -146,6 +146,7 @@ func _show() -> void:
 				_falling_arrow(world, spot)
 		"cloud":
 			if _cloud == null:
+				Sound.play("glass")
 				Sound.play("poison")
 				_cloud = Effects.trail(self, Color(0.55, 0.95, 0.25, 0.32), Color(0.25, 0.5, 0.1, 0.0), int(14 * wide), 0.75, 1.3, 0.6)
 				_cloud.emission_sphere_radius = wide * 0.85

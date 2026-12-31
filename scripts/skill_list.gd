@@ -10,6 +10,11 @@ const MOVE := ["damage", "blast", "focus", "ready", "storm", "zenith", "cheap"]
 const BUFF := ["lasting", "ready", "cheap"]
 const MINION := ["damage", "haste", "horde", "lasting", "storm", "zenith", "cheap"]
 
+## What is heard when a skill starts. Skills that are not here have the sound of what they make (see _throw in hero.gd and area_hit.gd).
+const SOUNDS := {"quake": "heavy", "fissure": "heavy", "breaker": "heavy", "viper": "stab", "stab": "stab", "rain": "arrow", "grenade": "throw", "flask": "throw",
+	"snipe": "snipe", "siege": "siege", "surge": "buff", "cry": "roar", "wind": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
+	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "raise": "bones", "ballista": "build"}
+
 ## The free attack of each weapon.
 const BASICS := {"staff": "bolt", "sword": "sword", "bow": "arrow", "crossbow": "quarrel", "dagger": "stab", "sceptre": "wisp"}
 const BASIC_INFO := {

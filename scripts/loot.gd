@@ -47,7 +47,7 @@ func _ready() -> void:
 		material.emission_energy_multiplier = 1.6
 		_gem.mesh = orb
 		Effects.wave.call_deferred(get_parent(), position, 3.5, Color(Gems.LEGENDARY * 1.8, 0.95), 0.6)
-		Sound.play("level_up")
+		Sound.play("legendary")
 		var light := OmniLight3D.new()
 		light.light_color = color
 		light.light_energy = 3.0

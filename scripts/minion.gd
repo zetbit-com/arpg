@@ -55,6 +55,7 @@ func go() -> void:
 	if not is_in_group("minions"):
 		return
 	remove_from_group("minions")
+	Sound.play("bones" if kind == "skeleton" else "build")
 	set_physics_process(false)
 	health = 0.0
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.6, Color(0.95, 0.93, 0.85) if kind == "skeleton" else Color(0.6, 0.42, 0.25),
@@ -145,7 +146,7 @@ func _shoot() -> void:
 	if _wait > 0.0:
 		return
 	_wait = stats.every
-	Sound.play("arrow")
+	Sound.play("crossbow")
 	gap.y = 0.0
 	owner_hero._throw(stats, global_position + Vector3.UP * 0.9 + gap.normalized() * 0.6, gap.normalized(), null, mine)
 

@@ -395,7 +395,7 @@ func use_orb(bag_slot: int, id: String) -> bool:
 		return false
 	_grow(skill, goal)
 	_take_one(bag_slot)
-	Sound.play("level_up")
+	Sound.play("legendary")
 	message.emit("%s now has %d sockets" % [SKILLS[id].name, goal])
 	_save()
 	return true
