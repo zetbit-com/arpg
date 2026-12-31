@@ -5,6 +5,10 @@ const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 
 var item := {}
+var shared_id := -1       # thrown away by a player: everybody sees it, the first one to take it gets it
+var mine := false         # I threw it: F takes it back only from very close, so it is not picked up by accident
+var _asked := false
+var _ghost := false       # it flies to somebody else
 var _hero: Node3D
 var _speed := 6.0
 var _age := 0.0
@@ -57,6 +61,28 @@ func _ready() -> void:
 	add_child(label)
 
 
+## How close a hero must be to take it.
+func reach() -> float:
+	return Tuning.drop_take_back if mine else Tuning.pickup_range
+
+
+## Thrown from the hands of a hero.
+func throw_from(spot: Vector3) -> void:
+	var goal := position
+	position = spot
+	create_tween().tween_property(self, "position", goal, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The host gave it to somebody.
+func given_to(hero: Node3D, is_me: bool) -> void:
+	remove_from_group("loot")
+	_ghost = not is_me
+	_speed = 6.0
+	_hero = hero
+	if not is_instance_valid(hero):
+		queue_free()
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	_age += delta
@@ -66,13 +92,21 @@ func _process(delta: float) -> void:
 	_gem.rotation.y = _time * 1.5
 	if _hero == null:
 		return
+	if not is_instance_valid(_hero):
+		queue_free()
+		return
 	_speed += 60.0 * delta
 	var goal := _hero.get_global_transform_interpolated().origin
 	global_position = global_position.move_toward(goal, _speed * delta)
 	if global_position.distance_to(goal) < 0.4:
-		if Gems.add_item(item):
+		if _ghost:
+			queue_free()
+		elif Gems.add_item(item):
 			Gems.message.emit("Picked up: " + Gems.item_name(item))
 			Sound.play("pickup")
+			queue_free()
+		elif shared_id >= 0:   # the bag got full on the way: back to the ground
+			Net.drop_item(item, global_position)
 			queue_free()
 		else:
 			_hero = null
@@ -85,6 +119,12 @@ func fly_to(hero: Node3D) -> bool:
 	if not Gems.has_room(item):
 		Gems.message.emit("Your bag is full")
 		return false
+	if shared_id >= 0:
+		if not _asked:
+			_asked = true
+			get_tree().create_timer(1.0).timeout.connect(func() -> void: _asked = false)
+			Net.take_shared(shared_id)
+		return true
 	_speed = 6.0
 	_hero = hero
 	return true

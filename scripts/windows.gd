@@ -161,7 +161,7 @@ func _fill_gear(list: VBoxContainer) -> void:
 			"Health: %d" % hero.max_health(), "Mana: %d" % hero.max_mana(),
 			"Weapon damage: %d" % roundi(Gear.weapon_damage()),
 			"Basic attack: %d damage, %.1f per second" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()],
-			"Spell damage: +%d%%" % Gear.total("spell"), "Casting speed: +%d%%" % Gear.total("cast_speed"),
+			"Skill damage: +%d%%" % Gear.total("spell"), "Skill speed: +%d%%" % Gear.total("cast_speed"),
 			"Walking speed: +%d%%" % Gear.total("move_speed"),
 			"Armour: %d (blocks %d%%)" % [Gear.total("armour"), roundi(hero.blocked() * 100)],
 			"Regeneration: %d health, %d mana per second" % [int(Gear.total("health_regen")), Tuning.mana_regen + Gear.total("mana_regen")]]:
@@ -485,6 +485,8 @@ func _stats_text(id: String) -> String:
 		var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
 		var times: int = maxi(stats.projectiles, stats.ticks) if stats.jumps == 0 else stats.jumps + 1
 		parts.append(text + (" x %d" % times if times > 1 else ""))
+		if not stats.extra.is_empty():
+			parts.append(Gems.extra_text(stats))
 	parts.append("%d mana" % ceili(stats.mana))
 	if stats.form == "minion":
 		parts.append("at most %d" % stats.most)
@@ -668,7 +670,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
 	var gems := _bag_grid(list)
 	var hint := _text("Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
-			else "Left click: options and crafting.   Right click: use or wear.\n ", 16, GREY)
+			else "Left click: options and crafting.   Right click: use or wear.\nShift + left click: drop it on the ground.", 16, GREY)
 	hint.custom_minimum_size.x = BAG_WIDTH
 	list.add_child(hint)
 	for i in Gems.bag.size():
@@ -1064,6 +1066,9 @@ func _select(slot: Variant, button: Control = null) -> void:
 	if slot is int and item.kind == "gear" and Input.is_key_pressed(KEY_CTRL):
 		_break_selected()
 		return
+	if slot is int and Input.is_key_pressed(KEY_SHIFT):
+		_drop_selected()
+		return
 	# With the crafting page open, selecting another item puts it there.
 	if not _craft_item.is_empty() and item.kind == "gear":
 		_choose_craft_item(item)
@@ -1087,10 +1092,12 @@ func _add_actions(list: VBoxContainer) -> void:
 		_action(row, "Craft", _choose_craft_item.bind(item))
 		if _selected is int:
 			_action(row, "Break (1 shard)" if item.rarity == 2 else "Destroy", _break_selected)
+			_action(row, "Drop", _drop_selected)
 	else:
 		_action(row, "Cut" if item.kind.begins_with("raw") else "Socket", _use_item.bind(_selected))
 		if item.kind in ["skill", "raw_skill"]:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
+		_action(row, "Drop", _drop_selected)
 
 
 func _action(row: Control, text: String, action: Callable) -> void:
@@ -1099,6 +1106,17 @@ func _action(row: Control, text: String, action: Callable) -> void:
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.pressed.connect(func() -> void: action.call_deferred())
 	row.add_child(button)
+
+
+## On the ground, where friends can take it.
+func _drop_selected() -> void:
+	if is_same(_selected_item(), _craft_item):
+		_craft_item = {}
+	var slot: int = _selected
+	if Gems.bag[slot].count <= 1:
+		_selected = null
+	Gems.drop(slot)
+	_rebuild.call_deferred()
 
 
 func _break_selected() -> void:

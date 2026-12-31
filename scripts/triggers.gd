@@ -47,7 +47,14 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.9, 0.4), Color(1.0, 0.6, 0.1, 0.0), 6, 6.0, 0.13, 0.3)
 	if Passives.has("assassin_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
 		damage = maxf(damage, enemy.full_health())
-	enemy.take_hit(damage, push, false, stats.element, stats.power, stats.boost)
+	var extra := {}
+	var all := damage
+	for element: String in stats.extra:
+		var added: Array = stats.extra[element]
+		extra[element] = [damage * added[0], added[1], added[2]]
+		all += damage * added[0]
+	enemy.take_hit(damage, push, false, stats.element, stats.power, stats.boost, extra)
+	damage = all
 	number_color = PLAIN
 	var venom: float = stats.poison + (Gear.total("poison_hit") / 100.0 if stats.depth == 0 else 0.0)
 	if venom > 0.0:
@@ -119,7 +126,7 @@ func fire(event: String, spot: Vector3, enemy: Node3D, stats: Dictionary) -> voi
 
 func _fits(does: Dictionary, enemy: Node3D, stats: Dictionary) -> bool:
 	if does.has("of") and not does.of.any(func(tag: String) -> bool:
-			return tag != "" and tag in [stats.get("id", ""), stats.get("form", ""), stats.get("element", ""), stats.get("role", ""), "minion" if stats.get("form", "") == "minion" else ""]):
+			return stats.get("extra", {}).has(tag) or tag != "" and tag in [stats.get("id", ""), stats.get("form", ""), stats.get("element", ""), stats.get("role", ""), "minion" if stats.get("form", "") == "minion" else ""]):
 		return false
 	return _state(does.get("if", ""), enemy, stats) or (does.has("or") and _state(does.or, enemy, stats))
 
@@ -146,6 +153,7 @@ func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, _stats: Di
 			var made: Dictionary = Gems.trigger_stats(does)
 			if does.has("part"):   # a part of the full health of the dead monster
 				made.damage = enemy.full_health() * does.part
+				made.extra = {}
 			var way: Vector3 = hero.aim()
 			if made.around:
 				way = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)

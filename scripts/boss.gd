@@ -125,8 +125,8 @@ func _toughness() -> float:
 	return Tuning.boss_tough
 
 
-func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0, boost := 1.0) -> void:
-	super(damage, push if Net.is_client() else push * 0.12, from_other, element, power, boost)
+func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0, boost := 1.0, extra := {}) -> void:
+	super(damage, push if Net.is_client() else push * 0.12, from_other, element, power, boost, extra)
 	if _dead or Net.is_client():
 		return
 	if (_calls_done == 0 and health_part() < 0.66) or (_calls_done == 1 and health_part() < 0.33):

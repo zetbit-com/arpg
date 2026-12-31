@@ -112,6 +112,8 @@ better graphics and sound.
 - Item details float next to the bag (`_show_hover`, `_show_pin` in `windows.gd`), they are not part of the bag window: hover shows them, left click keeps them open with buttons, Craft shows the crafting menu inside (owner asked for this).
 - "Check for updates" in the menu asks GitHub at any time and offers "Update and restart" (owner asked for this).
 - The built game also updates itself (`updater.gd`, started by the menu): asks GitHub at the start, downloads, checks the SHA-256, and a PowerShell script swaps the files after the game has closed. "dev" never updates. An update that failed once is not tried again by itself.
+- Added fire, cold and lightning damage (weapon, gloves, ring): one stat for all skills and attacks, never separate ones for spells and attacks (owner decided this). It counts like weapon damage of that element (`_added` in `gems.gd`) and grows with the bonus of its element, of skills or of free attacks. All of one hit is one damage number.
+- Items and gems can be dropped (button, or Shift + left click in the bag). Everybody in the group can take them; the host decides who was first (`drop_item`, `take_shared` in `net.gd`). What you dropped yourself is only taken back from very close. Monster and chest loot stays private.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
   Round tree: a middle for everybody and six class zones with the same shape, all in `tree_zones.gd`.

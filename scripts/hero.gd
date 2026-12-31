@@ -186,6 +186,10 @@ func net_state() -> Array:
 	return [global_position, _model.rotation.y, health, max_health(), Gear.weapon_type(), Progress.level, Save.info().name, Save.info()["class"], wants_to_leave]
 
 
+func hero_name() -> String:
+	return _net[6] if not _net.is_empty() else str(Save.info().name)
+
+
 func apply_state(state: Array) -> void:
 	var was_dead := is_dead()
 	var old_level: int = _net[5] if not _net.is_empty() else -1
@@ -356,7 +360,7 @@ func _pick_up() -> void:
 	var took := false
 	var left_behind := false
 	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
-		if loot.global_position.distance_to(global_position) <= Tuning.pickup_range:
+		if loot.global_position.distance_to(global_position) <= loot.reach():
 			if loot.fly_to(self):
 				took = true
 			else:
@@ -373,6 +377,15 @@ func _pick_up() -> void:
 	elif Time.get_ticks_msec() - _took_at > Tuning.portal_pause * 1000:
 		for portal: Node3D in get_tree().get_nodes_in_group("portal"):
 			portal.use(left_behind)
+
+
+## Throws an item in front of him. Everybody in the group can take it.
+func throw_away(item: Dictionary) -> void:
+	var way := -_model.global_basis.z
+	way.y = 0.0
+	way = way.normalized().rotated(Vector3.UP, randf_range(-0.5, 0.5)) * randf_range(2.9, 3.7)
+	var spot := _before_wall(global_position, way)
+	Net.drop_item(item, Vector3(spot.x, 0, spot.z))
 
 
 ## A potion is never wasted when the bar is already full.

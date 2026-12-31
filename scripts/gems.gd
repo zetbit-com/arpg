@@ -241,6 +241,19 @@ func save_bag() -> void:
 	_save()
 
 
+## Throws one item on the ground.
+func drop(slot: int) -> void:
+	var hero: Node3D = Net.local_hero
+	if bag[slot].is_empty() or not is_instance_valid(hero) or hero.is_dead():
+		return
+	var item: Dictionary = bag[slot].duplicate(true)
+	item.count = 1
+	_take_one(slot)
+	Sound.play("roll")
+	_save()
+	hero.throw_away(item)
+
+
 ## Destroys a piece of gear. Rare ones leave a shard.
 func break_gear(slot: int) -> void:
 	var gain: int = Tuning.break_shards[bag[slot].rarity]
@@ -490,7 +503,8 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"pierce": 0, "homing": 0.0, "ricochet": 0, "fork": false, "back": false, "strikes": 0, "cold_bonus": 0.0,
 	"ticks": 1, "every": 0.5, "delay": 0.0, "again": 0.0, "again_wait": 0.6, "steps": 1, "ahead": 0.0, "ring_of": 0,
 	"reach": 2.8, "angle": 100.0, "targets": 99, "splash": 0.0, "windup": 0.07,
-	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0}
+	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0,
+	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
 func _fresh_stats(numbers: Dictionary) -> Dictionary:
@@ -559,6 +573,7 @@ func spell_stats(spell: String) -> Dictionary:
 			"horde":
 				stats.most += 1
 				more *= 1.0 - part
+	stats.extra = _added(1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0, "spell")
 	more *= Passives.damage_factor(true, element)
 	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
 	stats.wait /= 1.0 + Gear.total("ready") / 100.0
@@ -586,6 +601,29 @@ func spell_stats(spell: String) -> Dictionary:
 ## What gear and tree add to the damage of skills. Physical counts for skills without an element.
 func _gear_factor(element: String) -> float:
 	return 1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0
+
+
+## Added fire, cold and lightning damage of the gear. It counts like weapon damage of that element, so a skill with
+## 200% of the weapon damage also deals 200% of it. It grows with the bonus of its own element and with
+## that of skills ("spell") or free attacks ("sword"). Saved as a part of the main damage, so echoes and so on keep it in balance.
+func _added(main_factor: float, kind: String) -> Dictionary:
+	var extra := {}
+	for element: String in ["fire", "cold", "shock"]:
+		var flat := Gear.total("add_" + element)
+		if flat > 0.0:
+			var own: float = 1.0 + (Gear.total(kind) + Gear.total(element)) / 100.0
+			var level: float = 1.0 + Tuning.hero_damage_per_level * (Progress.level - 1)
+			extra[element] = [flat * level * own / (Gear.weapon_damage() * main_factor),
+					1.0 + Gear.total("build_" + element) / 100.0, Passives.ailment_strength(element)]
+	return extra
+
+
+## "+12 fire, +5 cold", or "" without added damage.
+func extra_text(stats: Dictionary) -> String:
+	var parts: Array[String] = []
+	for element: String in stats.extra:
+		parts.append("+%d %s" % [roundi(stats.damage * stats.extra[element][0]), "lightning" if element == "shock" else element])
+	return ", ".join(parts)
 
 
 ## The numbers of the skill tree that change how something works, for skills and free attacks.
@@ -619,6 +657,7 @@ func basic_stats(damage: float, time: float) -> Dictionary:
 	_add_tree(stats)
 	stats.damage = damage
 	stats.time = time
+	stats.extra = _added(1.0 + Gear.total("sword") / 100.0, "sword")
 	return stats
 
 
@@ -630,6 +669,7 @@ func trigger_stats(does: Dictionary) -> Dictionary:
 		stats.color = {"fire": Color(1.0, 0.5, 0.12), "cold": Color(0.6, 0.88, 1.0), "shock": Color(0.65, 0.62, 1.0)}.get(stats.element, Color(0.85, 0.7, 1.0))
 	stats.damage *= Gear.weapon_damage() * _gear_factor(stats.element) * Passives.damage_factor(true, stats.element) \
 			* (1.0 + Tuning.damage_per_gem_level * (best_gem() - 1))
+	stats.extra = _added(_gear_factor(stats.element), "spell")
 	stats.blast *= 1.0 + Gear.total("area") / 100.0
 	if stats.element != "":
 		stats.boost = Passives.ailment_strength(stats.element)

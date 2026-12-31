@@ -24,6 +24,7 @@ const STAT_TEXT := {
 	"move_speed": "%s%% faster walking", "health_regen": "+%s health per second", "mana_regen": "+%s mana per second",
 	"health_percent": "%s%% more health", "armour": "+%s armour",
 	"fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
+	"add_fire": "Adds %s fire damage to all hits", "add_cold": "Adds %s cold damage to all hits", "add_shock": "Adds %s lightning damage to all hits",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "potion": "Potions give %s%% more",
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
@@ -345,4 +346,4 @@ func short_line(roll: Dictionary) -> String:
 
 func stat_name(id: String) -> String:
 	var text: String = STAT_TEXT[Tuning.gear_stats[id].stat]
-	return text.replace("+%s ", "").replace("%s%% more", "more").replace("%s%% ", "").replace(" %s%%", "").capitalize()
+	return text.replace("Adds %s ", "added ").replace(" to all hits", "").replace("+%s ", "").replace("%s%% more", "more").replace("%s%% ", "").replace(" %s%%", "").capitalize()

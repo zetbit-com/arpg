@@ -12,6 +12,7 @@ const MAX_PLAYERS := 4
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const Hero := preload("res://scripts/hero.gd")
 const DangerCircle := preload("res://scripts/danger_circle.gd")
+const Loot := preload("res://scripts/loot.gd")
 const Orb := preload("res://scripts/enemy_orb.gd")
 
 var online := false
@@ -29,6 +30,8 @@ var monsters := {}             # number -> monster, the same numbers for everybo
 var menu_open := ""            # "menu", "window" or "" when the player is only playing
 var _next_id := 0
 var _circles := {}
+var _shared := {}              # things players threw on the ground: number -> loot
+var _next_shared := 0
 var _next_circle := 0
 var _ready_players := {}       # who has loaded the current map (only the host uses it)
 var _finder: PacketPeerUDP
@@ -197,6 +200,7 @@ func enter_world(new_world: Node3D) -> void:
 	monsters.clear()
 	others.clear()
 	_circles.clear()
+	_shared.clear()
 	events.clear()
 	next_challenge = 1
 	_next_id = 0
@@ -224,6 +228,9 @@ func _world_loaded(his_seed: int) -> void:
 	_ready_players[id] = true
 	_snapshot.rpc_id(id, alive, get_tree().get_first_node_in_group("portal") != null, _all_event_news())
 	_challenge_news.rpc_id(id, map_seed, next_challenge)
+	for number: int in _shared:
+		if is_instance_valid(_shared[number]):
+			_show_drop.rpc_id(id, map_seed, number, _shared[number].item, _shared[number].global_position, 0)
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -443,14 +450,97 @@ func _monster_event(id: int, event: String, details: Array) -> void:
 
 
 ## A player who is not the host hit a monster.
-func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, power: float, boost: float) -> void:
-	_hit.rpc_id(1, map_seed, monster.net_id, damage, push, element, power, boost)
+func send_hit(monster: Node3D, damage: float, push: Vector3, element: String, power: float, boost: float, extra: Dictionary) -> void:
+	_hit.rpc_id(1, map_seed, monster.net_id, damage, push, element, power, boost, extra)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float, boost: float) -> void:
+func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String, power: float, boost: float, extra: Dictionary) -> void:
 	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
-		monsters[id].take_hit(damage, push, true, element, power, boost)
+		monsters[id].take_hit(damage, push, true, element, power, boost, extra)
+
+
+# --- Things players throw on the ground. The host decides who gets them, so nothing is doubled ---
+
+func drop_item(item: Dictionary, spot: Vector3) -> void:
+	if is_client():
+		_drop_item.rpc_id(1, map_seed, item, spot)
+	else:
+		_share(item, spot, 1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _drop_item(his_seed: int, item: Dictionary, spot: Vector3) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if hosting and his_seed == map_seed and world:
+		_share(item, spot, id)
+	else:
+		_give_back.rpc_id(id, item)   # the map has just changed
+
+
+@rpc("authority", "call_remote", "reliable")
+func _give_back(item: Dictionary) -> void:
+	if not Gems.add_item(item) and is_instance_valid(local_hero):
+		local_hero.throw_away(item)
+
+
+func _share(item: Dictionary, spot: Vector3, from: int) -> void:
+	_next_shared += 1
+	_show_drop(map_seed, _next_shared, item, spot, from)
+	_tell(&"_show_drop", [map_seed, _next_shared, item, spot, from])
+
+
+## The hero of a player number, the own one too.
+func _hero_of(id: int) -> Node3D:
+	return local_hero if id == multiplayer.get_unique_id() else others.get(id, null)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _show_drop(his_seed: int, number: int, item: Dictionary, spot: Vector3, from: int) -> void:
+	if his_seed != map_seed or world == null:
+		return
+	var loot := Loot.new()
+	loot.item = item
+	loot.shared_id = number
+	loot.mine = from == multiplayer.get_unique_id()
+	loot.position = spot
+	_shared[number] = loot
+	world.add_child(loot)
+	var thrower := _hero_of(from)
+	if is_instance_valid(thrower):
+		loot.throw_from(thrower.global_position)
+		if not loot.mine:
+			Gems.message.emit("%s dropped: %s" % [thrower.hero_name(), Gems.item_name(item)])
+
+
+func take_shared(number: int) -> void:
+	if is_client():
+		_take_shared.rpc_id(1, map_seed, number)
+	else:
+		_give(number, 1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _take_shared(his_seed: int, number: int) -> void:
+	if hosting and his_seed == map_seed:
+		_give(number, multiplayer.get_remote_sender_id())
+
+
+## The first one who asks gets it.
+func _give(number: int, id: int) -> void:
+	if _shared.has(number):
+		_gone(map_seed, number, id)
+		_tell(&"_gone", [map_seed, number, id])
+
+
+@rpc("authority", "call_remote", "reliable")
+func _gone(his_seed: int, number: int, id: int) -> void:
+	if his_seed != map_seed or not _shared.has(number):
+		return
+	var loot: Node3D = _shared[number]
+	_shared.erase(number)
+	if is_instance_valid(loot):
+		loot.given_to(_hero_of(id), id == multiplayer.get_unique_id())
 
 
 # --- Events: the Rift, the Blood Circle, the Last Journey ---

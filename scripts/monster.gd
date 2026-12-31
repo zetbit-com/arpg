@@ -327,21 +327,25 @@ func _update_color() -> void:
 		_material.albedo_color = body_color
 
 
+## extra: added damage, element -> [damage, power, boost].
 ## element: "fire", "cold", "shock" or "" for none. power: how well it builds up the ailment.
-func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0, boost := 1.0) -> void:
+func take_hit(damage: float, push: Vector3, from_other := false, element := "", power := 1.0, boost := 1.0, extra := {}) -> void:
 	if _dead:
 		return
 	if not from_other:
 		if rank == "rare" or is_in_group("boss"):
-			damage *= 1.0 + Gear.total("elite") / 100.0
-		_spark(damage, element)
-	var real: float = damage * ailments.damage_factor()
+			var bonus: float = 1.0 + Gear.total("elite") / 100.0
+			damage *= bonus
+			for other: String in extra:
+				extra[other][0] *= bonus
+		_spark(_sum(damage, extra), element if element != "" or extra.is_empty() else extra.keys()[0])
+	var real: float = _sum(damage, extra) * ailments.damage_factor()
 	if not from_other:
 		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size, Triggers.number_color))
 		Sound.play("hit")
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
 	if Net.is_client():
-		Net.send_hit(self, damage, push, element, power, boost)
+		Net.send_hit(self, damage, push, element, power, boost, extra)
 		return
 	wake()
 	_health -= real
@@ -351,8 +355,18 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 	_show_health()
 	if _health <= 0.0:
 		_die(push)
-	elif element != "":
-		ailments.add(element, damage, _max_health, _toughness(), power, boost)
+	else:
+		if element != "":
+			ailments.add(element, damage, _max_health, _toughness(), power, boost)
+		for other: String in extra:
+			ailments.add(other, extra[other][0], _max_health, _toughness(), extra[other][1], extra[other][2])
+
+
+## The hit with the added damage of the elements.
+func _sum(damage: float, extra: Dictionary) -> float:
+	for other: String in extra:
+		damage += extra[other][0]
+	return damage
 
 
 static var _sparking := false   # a spark does not make more sparks

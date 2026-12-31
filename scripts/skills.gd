@@ -219,6 +219,9 @@ func describe(skill: String) -> Array:
 		var hero := get_tree().current_scene.get("_hero") as Node3D
 		if hero and fits_weapon(skill):
 			lines.append(["Damage: %d       Per second: %.1f" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()], white])
+			var added := Gems.extra_text(Gems.basic_stats(hero.basic_damage(), hero.basic_time()))
+			if added != "":
+				lines.append(["Added damage: " + added, Color(1.0, 0.82, 0.55)])
 	lines.append(["Needs a " + WEAPONS[skill], grey if fits_weapon(skill) else Color(1.0, 0.45, 0.4)])
 	return lines
 
@@ -231,6 +234,8 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		elif stats.ticks > 1:
 			damage += " x %d times" % stats.ticks
 		lines.append([damage + "   (%d%% of weapon damage)" % roundi(stats.percent * 100), white])
+		if not stats.extra.is_empty():
+			lines.append(["Added damage: " + Gems.extra_text(stats), Color(1.0, 0.82, 0.55)])
 	if stats.has("gives"):
 		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
 		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])

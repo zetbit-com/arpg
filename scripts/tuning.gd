@@ -126,6 +126,7 @@ var gem_level_every := 3.2           # dropped skill gems are one level higher f
 var drop_support_gem := 0.03         # chance for each dead monster, 0.03 = 3 in 100
 var drop_skill_gem := 0.015
 var pickup_range := 8.0              # how far F reaches
+var drop_take_back := 2.0            # F takes something you threw away yourself only from this close
 var respawn_back := 12.0             # after dying you stand up this far back on the path
 var respawn_safe := 2.5              # seconds without damage afterwards
 var portal_range := 3.0              # how close you must be to leave through the portal
@@ -183,6 +184,13 @@ var gear_stats := {
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"phys": {"kind": "prefix", "stat": "phys", "word": "Brutal", "slots": JEWEL_SLOTS,
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
+	# Added to every hit of every skill and attack, see _added in gems.gd.
+	"add_fire": {"kind": "prefix", "stat": "add_fire", "word": "Ember", "slots": ["weapon", "gloves", "ring"],
+			"tiers": [[1, 2], [2, 3], [4, 5], [6, 7], [8, 10], [11, 13], [14, 17]]},
+	"add_cold": {"kind": "prefix", "stat": "add_cold", "word": "Rimed", "slots": ["weapon", "gloves", "ring"],
+			"tiers": [[1, 2], [2, 3], [4, 5], [6, 7], [8, 10], [11, 13], [14, 17]]},
+	"add_shock": {"kind": "prefix", "stat": "add_shock", "word": "Charged", "slots": ["weapon", "gloves", "ring"],
+			"tiers": [[1, 2], [2, 3], [4, 5], [6, 7], [8, 10], [11, 13], [14, 17]]},
 	"weapon_percent": {"kind": "prefix", "stat": "weapon_percent", "word": "Heavy", "slots": ["weapon"],
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"attack_speed": {"kind": "suffix", "stat": "attack_speed", "word": "of Fury", "slots": ["weapon", "gloves", "ring"],
