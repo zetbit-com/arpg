@@ -74,11 +74,9 @@ var drop_gear := 0.04                # chance for each dead monster
 var gear_magic_chance := 0.38
 var gear_rare_chance := 0.12         # the rest is normal
 # --- Crafting ---
-var drop_shards := 0.05              # chance for each dead monster
-var shards_smallest := 1             # how many in one drop
-var shards_biggest := 3
-var break_shards := [1, 3, 6]        # for breaking a normal, magic or rare item
-var craft_costs := [1, 2, 3, 4, 6, 8, 8]   # shards for one roll, by how many stats the item already has
+# One shard is one roll. Shards must stay rare (about 4 in a map), or heroes get too strong.
+var drop_shards := 0.008             # chance for each dead monster, more for magic and rare ones
+var break_shards := [0, 0, 1]        # for breaking a normal, magic or rare item
 
 # --- Gear stats ---
 ## What every item of that type has at item level 1: [lowest, highest].
@@ -171,8 +169,8 @@ var easy_damage := 0.75
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
-var monster_health := [30.0, 89.0, 203.0, 399.0, 731.0, 1332.0, 2562.0]
-var monster_damage := [8.0, 23.5, 34.0, 49.0, 67.5, 90.5, 123.0]
+var monster_health := [30.0, 94.0, 216.0, 431.0, 823.0, 1525.0, 2876.0]
+var monster_damage := [8.0, 25.5, 37.0, 53.0, 75.0, 101.0, 138.5]
 var monster_speed := 4.6
 var monster_attack_range := 1.7      # starts its attack this close
 var monster_attack_reach := 2.3      # the strike can hit this far
@@ -230,7 +228,7 @@ var boss_orb_damage := 1.2
 var boss_worth_kills := 10.0         # experience and potion refill
 var boss_gear := 3                   # items it drops, the first one is always rare
 var boss_rare_chance := 0.3          # for the others, the rest is magic
-var boss_shards := [8, 14]
+var boss_shards := 1
 var boss_gem_chance := 0.35          # when a gem already dropped in this map, otherwise it is certain
 
 # --- Hero movement ---
@@ -266,7 +264,12 @@ var number_time := 0.7
 var camera_height := 13.0
 var camera_distance := 9.0           # how far behind the hero
 var camera_fov := 45.0
-var camera_look_ahead := 2.5         # higher = the hero stands lower on the screen
+# The camera looks ahead, so the hero stands on the opposite side of the screen.
+var camera_ahead_up := 2.5           # metres, when going up on the screen
+var camera_ahead_down := 3.2         # more, because the view is shorter that way
+var camera_ahead_side := 3.5
+var camera_ahead_speed := 1.8        # higher = the camera swings over faster
+var camera_fight_range := 13.0       # monsters this close count more than where you walk
 var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
 # --- Map ---
@@ -274,7 +277,7 @@ var chests := [2, 3]                 # how many in a map
 var chest_golden_chance := 0.12      # a golden chest has a rare item
 var chest_gear_chance := 0.5
 var chest_gem_chance := 0.08
-var chest_shards := [3, 6]
+var chest_extra_shard := 0.15        # a chest without gear always has a shard, one with gear sometimes
 var map_width := 13.0                # average width of the path
 var map_rocks := 0.16                # how often a big stone stands in the path
 var first_pack_distance := 24.0      # no monsters closer to the start than this

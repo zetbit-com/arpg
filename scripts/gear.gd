@@ -265,15 +265,11 @@ func pool(item: Dictionary, kind: String, place: int) -> Array[String]:
 	return ids
 
 
-func craft_cost(item: Dictionary) -> int:
-	return Tuning.craft_costs[item.stats.size()]
-
-
-## Pays and rolls. The result is not on the item yet, see put_in. {} = could not pay.
+## Pays one shard and rolls. The result is not on the item yet, see put_in. {} = could not pay.
 func roll_craft(item: Dictionary, kind: String, place: int) -> Dictionary:
-	if Gems.shards < craft_cost(item):
+	if Gems.shards < 1:
 		return {}
-	Gems.shards -= craft_cost(item)
+	Gems.shards -= 1
 	Sound.play("cut")
 	var result := _roll_stat(pool(item, kind, place).pick_random(), item.level)
 	Gems.save_bag()

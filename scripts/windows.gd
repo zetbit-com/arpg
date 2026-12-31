@@ -74,7 +74,7 @@ func _rebuild() -> void:
 		_left = _panel(Vector2(60, 90), "Equipment")
 		_fill_gear(_left.get_child(0))
 	_right = _panel(Vector2(size.x - 8 * (CELL + 6) - 90, 90), "Bag")
-	var shards := _text("%d shards" % Gems.shards, 20, Color(1.0, 0.6, 0.4))
+	var shards := _text("%d shard%s" % [Gems.shards, "" if Gems.shards == 1 else "s"], 20, Color(1.0, 0.6, 0.4))
 	shards.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_right.get_child(0).get_child(0).add_child(shards)
 	shards.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -224,13 +224,12 @@ func _fill_pool(side: VBoxContainer) -> void:
 	tier_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(tier_text)
 
-	var cost := Gear.craft_cost(_craft_item)
-	var craft := _big_button("Craft     %d shard%s" % [cost, "" if cost == 1 else "s"])
-	craft.disabled = Gems.shards < cost
+	var craft := _big_button("Craft     1 shard")
+	craft.disabled = Gems.shards < 1
 	craft.pressed.connect(_craft)
 	side.add_child(craft)
 	if craft.disabled:
-		side.add_child(_text("Not enough shards. Break gear with Ctrl + click.", 15, Color(1.0, 0.6, 0.4)))
+		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
 	var back := _wide_button("Back to equipment", 420)
 	back.pressed.connect(func() -> void:
 		_craft_item = {}
@@ -466,7 +465,7 @@ func _describe(item: Dictionary) -> void:
 	if item.kind != "gear":
 		_show_info([[[Gems.item_name(item), Gems.item_color(item).lightened(0.35)], [Gems.item_text(item), Color.WHITE]]])
 		return
-	var columns := [Gear.describe(item) + [["Click: wear. Right click: craft.\nCtrl + click: break into %d shards." % Tuning.break_shards[item.rarity], GREY]]]
+	var columns := [Gear.describe(item) + [["Click: wear. Right click: craft.\nCtrl + click: " + ("break into 1 shard." if item.rarity == 2 else "destroy."), GREY]]]
 	if Gear.worn.has(item.id):
 		columns.append([["You are wearing:", GREY]] + Gear.describe(Gear.worn[item.id]))
 	_show_info(columns)

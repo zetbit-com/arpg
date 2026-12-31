@@ -161,6 +161,10 @@ func _look_for_hero(delta: float) -> void:
 		wake()
 
 
+func is_chasing() -> bool:
+	return _awake and not _dead
+
+
 func wake() -> void:
 	if _awake:
 		return

@@ -80,6 +80,21 @@ func _play(hero, kills: int) -> void:
 				for drop: Dictionary in Gems.chest_drops(Progress.level, randf() < Tuning.chest_golden_chance):
 					_take(hero, drop)
 			Gems.gem_dropped = false
+			# About 4 shards in a map: try to improve worn items, keep what is better.
+			for shard in 4:
+				var item: Dictionary = Gear.worn.values().pick_random()
+				var kind := "prefix" if randf() < 0.6 else "suffix"
+				var place := mini(Gear._count(item, kind), Gear.PLACES - 1)
+				var before := _score(hero)
+				var old: Array = item.stats.duplicate()
+				var roll: Dictionary = Gear._roll_stat(Gear.pool(item, kind, place).pick_random(), item.level)
+				var there := Gear.stat_in(item, kind, place)
+				if there.is_empty():
+					item.stats.append(roll)
+				else:
+					item.stats[item.stats.find(there)] = roll
+				if _score(hero) < before:
+					item.stats = old
 
 
 func _take(hero, item: Dictionary) -> void:

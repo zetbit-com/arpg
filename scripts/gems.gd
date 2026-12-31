@@ -50,7 +50,8 @@ func _ready() -> void:
 	skill_slots.fill({})
 	var file := ConfigFile.new()
 	if file.load(SAVE_PATH) == OK:
-		shards = file.get_value("gems", "shards", 0)
+		# Shards from before one shard was one roll are worth less now.
+		shards = file.get_value("gems", "craft_shards", ceili(file.get_value("gems", "shards", 0) / 6.0))
 		var old_bag: Array = file.get_value("gems", "bag", [])
 		var old_slots: Array = file.get_value("gems", "skill_slots", [])
 		for i in mini(old_bag.size(), BAG_SIZE):
@@ -65,7 +66,7 @@ func _ready() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("gems", "bag", bag)
-	file.set_value("gems", "shards", shards)
+	file.set_value("gems", "craft_shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
 	file.save(SAVE_PATH)
 	changed.emit()
@@ -164,11 +165,11 @@ func save_bag() -> void:
 	_save()
 
 
-## Turns a piece of gear into shards.
+## Destroys a piece of gear. Rare ones leave a shard.
 func break_gear(slot: int) -> void:
 	var gain: int = Tuning.break_shards[bag[slot].rarity]
 	shards += gain
-	message.emit("+%d shards" % gain)
+	message.emit("+1 shard" if gain == 1 else "Destroyed")
 	bag[slot] = {}
 	Sound.play("cut")
 	_save()
@@ -396,7 +397,7 @@ func boss_drops(boss_level: int) -> Array:
 	for i in Tuning.boss_gear:
 		var rarity := 2 if i == 0 or randf() < Tuning.boss_rare_chance else 1
 		drops.append(Gear.make(Gear.SLOTS.pick_random(), rarity, boss_level))
-	drops.append({"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.boss_shards[0], Tuning.boss_shards[1])})
+	drops.append(_shards(Tuning.boss_shards))
 	if not gem_dropped or randf() < Tuning.boss_gem_chance:
 		if _has_no_spell() or randf() < 0.5:
 			drops.append(_raw_skill(boss_level))
@@ -407,11 +408,13 @@ func boss_drops(boss_level: int) -> Array:
 
 
 func chest_drops(level: int, golden: bool) -> Array:
-	var drops := [{"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.chest_shards[0], Tuning.chest_shards[1])}]
+	var drops := []
 	if golden:
 		drops.append(Gear.make(Gear.SLOTS.pick_random(), 2, level))
 	elif randf() < Tuning.chest_gear_chance:
 		drops.append(Gear.make(Gear.SLOTS.pick_random(), 1 if randf() < 0.75 else 2, level))
+	if drops.is_empty() or randf() < Tuning.chest_extra_shard:
+		drops.append(_shards(1))
 	if randf() < Tuning.chest_gem_chance:
 		gem_dropped = true
 		drops.append(_raw_skill(level) if randf() < 0.35 else {"kind": "raw_support", "id": "", "level": 1})
@@ -421,7 +424,11 @@ func chest_drops(level: int, golden: bool) -> Array:
 func roll_shards(luck := 1.0) -> Dictionary:
 	if randf() >= Tuning.drop_shards * luck:
 		return {}
-	return {"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.shards_smallest, Tuning.shards_biggest)}
+	return _shards(1)
+
+
+func _shards(count: int) -> Dictionary:
+	return {"kind": "shards", "id": "", "level": 1, "count": count}
 
 
 func _has_no_spell() -> bool:
