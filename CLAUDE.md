@@ -81,6 +81,7 @@ better graphics and sound.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - One shard is one crafting roll, always. Shards are rare on purpose (about 4 in a map): with more, the owner got too strong.
 - Everywhere (bag, equipment, G menu): left click selects, right click uses, wears or takes out. Spell tooltips come from `Skills.describe`.
+- The window for making a support has one row for each tier with round icons (`_draw_support`); each support stands in the row of its first tier (`from`), and rows too good for the gem are hidden.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

@@ -349,7 +349,7 @@ func _fill_skills(list: VBoxContainer) -> void:
 		middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
-			var button := _square(56) if id == "" else _gem_button(Gems.SUPPORTS[id].color, 56)
+			var button := _square(56) if id == "" else _support_button(id, 56)
 			button.pressed.connect(Gems.choose.bind(i))
 			if i == Gems.chosen:
 				_gold_border(button)
@@ -419,31 +419,84 @@ func _list_spells_to_support(list: VBoxContainer) -> void:
 	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
 
 
+## One row for each tier, with the supports that start to exist there.
+## Tiers that are too good for this gem are not shown.
 func _list_supports(list: VBoxContainer) -> void:
 	var tier: int = Gems.bag[_cutting].level
-	var skill := Gems.socketed_skill(_cut_for)
-	list.add_child(_text("This gem makes a tier %d support." % tier, 17, GREY))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 8)
-	list.add_child(grid)
-	for id: String in Gems.SKILLS[_cut_for].supports:
-		var note := ""
-		var result := Gems.cut_result(id, tier, _cut_for)
-		match result:
-			"upgrade": note = "   upgrade from T%d" % skill.tiers[skill.supports.find(id)]
-			"have": note = "   you have T%d" % skill.tiers[skill.supports.find(id)]
-			"low": note = "   exists from T%d" % Tuning.supports[id].from
-		var button := _make_choice(Gems.SUPPORTS[id].name + note + "\n" + Gems.support_text(id, mini(tier, Tuning.supports[id].from)),
-				Gems.SUPPORTS[id].color, result in ["have", "low"], _cut.bind(Gems.cut_support.bind(_cutting, id, _cut_for)))
-		button.custom_minimum_size = Vector2(415, 84)
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.add_theme_font_size_override("font_size", 16)
-		grid.add_child(button)
+	list.add_child(_text("Your gem is tier %d, so any of these becomes a T%d support." % [tier, tier], 17, GREY))
+	for row_tier in range(7, tier - 1, -1):
+		var ids: Array = Gems.SKILLS[_cut_for].supports.filter(func(id: String) -> bool:
+			return Tuning.supports[id].from == row_tier)
+		if ids.is_empty():
+			continue
+		var panel := PanelContainer.new()
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.14, 0.14, 0.17)
+		box.border_color = Color(0.3, 0.29, 0.26)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(4)
+		box.set_content_margin_all(8)
+		panel.add_theme_stylebox_override("panel", box)
+		list.add_child(panel)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		panel.add_child(row)
+		row.add_child(_tier_badge(row_tier))
+		for id: String in ids:
+			row.add_child(_support_tile(id, tier))
+	if Gems.SKILLS[_cut_for].supports.any(func(id: String) -> bool: return Tuning.supports[id].from < tier):
+		list.add_child(_text("Better gems unlock more supports.", 16, GREY))
 	_add_choice(list, "Back", Color.WHITE, false, func() -> void:
 		_cut_for = ""
 		_rebuild.call_deferred())
+
+
+func _tier_badge(tier: int) -> Label:
+	var badge := _text("T%d" % tier, 18, Color(0.15, 0.12, 0.05))
+	badge.custom_minimum_size = Vector2(42, 28)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gold := StyleBoxFlat.new()
+	gold.bg_color = Color(0.72, 0.6, 0.32)
+	gold.set_corner_radius_all(4)
+	badge.add_theme_stylebox_override("normal", gold)
+	return badge
+
+
+## A round picture with the name below it. What it does is in the tooltip.
+func _support_tile(id: String, tier: int) -> Button:
+	var skill := Gems.socketed_skill(_cut_for)
+	var place: int = skill.supports.find(id)
+	var result := Gems.cut_result(id, tier, _cut_for)
+	var tile := _square(104)
+	tile.custom_minimum_size.x = 140
+	var color: Color = Gems.SUPPORTS[id].color
+	tile.draw.connect(func() -> void: _draw_support(tile, id, Vector2(70, 34), 25.0))
+	var note := ""
+	var last := ["Click to make it.", GREY]
+	match result:
+		"upgrade":
+			note = "T%d  >  T%d" % [skill.tiers[place], tier]
+			last = ["Click to upgrade yours from T%d to T%d." % [skill.tiers[place], tier], Color(0.35, 0.95, 0.4)]
+		"have":
+			note = "you have T%d" % skill.tiers[place]
+			last = ["Yours is already T%d." % skill.tiers[place], GREY]
+	for line: Array in [[Gems.SUPPORTS[id].name, 15, Color(0.9, 0.88, 0.8), 62.0],
+			[note, 13, Color(0.35, 0.95, 0.4) if result == "upgrade" else GREY, 82.0]]:
+		var label := _text(line[0], line[1], line[2])
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.position = Vector2(0, line[3])
+		label.size = Vector2(140, 20)
+		tile.add_child(label)
+	if result == "have":
+		tile.modulate.a = 0.45
+	else:
+		tile.pressed.connect(_cut.bind(Gems.cut_support.bind(_cutting, id, _cut_for)))
+	tile.mouse_entered.connect(func() -> void: tooltip.show_for(tile, [
+			[Gems.support_name(id, tier), color.lightened(0.35)], [Gems.support_text(id, tier), Color.WHITE], last], _left))
+	tile.mouse_exited.connect(tooltip.hide_for)
+	return tile
 
 
 func _cut(action: Callable) -> void:
@@ -505,48 +558,64 @@ func _describe(item: Dictionary) -> void:
 		return
 	var worn: Dictionary = Gear.worn.get(item.id, {})
 	if worn.is_empty() or is_same(worn, item):
-		_show_info([Gear.describe(item)])
+		_show_gear(item)
 	else:
-		_show_comparison(item, worn)
+		_show_gear(item, worn)
 
 
-## Two items side by side, always with the same layout: names, base stats,
+## One item, or two side by side. Always the same layout: names, base stats,
 ## 3 prefix lines and 3 suffix lines. The same stat is on the same line, with an arrow.
-func _show_comparison(item: Dictionary, worn: Dictionary) -> void:
+func _show_gear(item: Dictionary, worn := {}) -> void:
 	if _info == null:
 		return
 	_clear_info()
+	var two := not worn.is_empty()
 	var groups := VBoxContainer.new()
 	groups.add_theme_constant_override("separation", 5)
 	_info.add_child(groups)
 	var table := _add_group(groups, Color(0.4, 0.38, 0.34))
 	var a := Gear.describe(item)
-	var b := Gear.describe(worn)
-	_add_line(table, "", a[0][0], a[0][1], 0, b[0][0] + " (equipped)", b[0][1])
-	# A smaller tier number is better.
-	_add_line(table, "", a[1][0], a[1][1], signi(Gear.best_tier(worn.level) - Gear.best_tier(item.level)), b[1][0], b[1][1])
-	_add_line(table, "", a[2][0], a[2][1], 0, b[2][0], b[2][1])
+	var b := Gear.describe(worn) if two else []
+	for i in 3:
+		var arrow := 0
+		if two and i == 1:
+			# A smaller tier number is better.
+			arrow = signi(Gear.best_tier(worn.level) - Gear.best_tier(item.level))
+		var right: Variant = null
+		if two:
+			right = b[i][0] + (" (equipped)" if i == 0 else "")
+		_add_line(table, "", a[i][0], a[i][1], arrow, right, b[i][1] if two else Color.WHITE)
 	var plain := Color(0.92, 0.92, 0.92)
 	# What every item of this type has. It is not a prefix or suffix, and crafting cannot change it.
 	table = _add_group(groups, Color(0.4, 0.38, 0.34))
-	for stat: String in _union(item.base.keys(), worn.base.keys()):
+	var worn_base: Dictionary = worn.get("base", {})
+	for stat: String in _union(item.base.keys(), worn_base.keys()):
 		var mine: Variant = item.base.get(stat)
-		var other: Variant = worn.base.get(stat)
-		_add_line(table, "Base" if table.get_child_count() == 0 else "", "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain, _arrow(mine, other),
-				"" if other == null else Gear.STAT_TEXT[stat] % other, plain)
+		var other: Variant = worn_base.get(stat)
+		var right: Variant = null
+		if two:
+			right = "" if other == null else Gear.STAT_TEXT[stat] % other
+		_add_line(table, "Base" if table.get_child_count() == 0 else "", "" if mine == null else Gear.STAT_TEXT[stat] % mine, plain,
+				_arrow(mine, other), right, plain)
 	for kind: String in ["prefix", "suffix"]:
 		var color: Color = Gear.KIND_COLORS[kind]
 		table = _add_group(groups, color.darkened(0.45))
-		var pairs := _pair_up(_rolls_of(item, kind), _rolls_of(worn, kind))
+		var pairs := _pair_up(_rolls_of(item, kind), _rolls_of(worn, kind) if two else {})
 		for i in Gear.PLACES:
 			var left: Dictionary = pairs[i][0]
-			var right: Dictionary = pairs[i][1]
+			var other: Dictionary = pairs[i][1]
 			var arrow := 0
-			if not left.is_empty() and not right.is_empty() and left.id == right.id:
-				arrow = _arrow(left.value, right.value)
+			if not left.is_empty() and not other.is_empty() and left.id == other.id:
+				arrow = _arrow(left.value, other.value)
 			var title := "" if i > 0 else ("Prefixes" if kind == "prefix" else "Suffixes")
-			_add_line(table, title, "" if left.is_empty() else Gear.short_line(left), color, arrow,
-					"" if right.is_empty() else Gear.short_line(right), color)
+			var text := ""
+			if not left.is_empty():
+				# One item has room for the range of each stat too.
+				text = Gear.short_line(left) if two else Gear.stat_line(left)
+			var right: Variant = null
+			if two:
+				right = "" if other.is_empty() else Gear.short_line(other)
+			_add_line(table, title, text, color, arrow, right, color)
 
 
 ## Three lines of [mine, other]. Shared stats come first, the rest fills the free places.
@@ -607,7 +676,8 @@ func _add_group(groups: VBoxContainer, color: Color) -> VBoxContainer:
 	return lines
 
 
-func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Color, arrow: int, right: String, right_color: Color) -> void:
+## With right = null there is only one wide column.
+func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Color, arrow: int, right: Variant, right_color: Color) -> void:
 	# A thin border above every line, except the first one of a group.
 	var frame := PanelContainer.new()
 	var thin := StyleBoxFlat.new()
@@ -630,9 +700,12 @@ func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Co
 			var down := PackedVector2Array([Vector2(2, 7), Vector2(14, 7), Vector2(8, 17)])
 			sign.draw_colored_polygon(up if arrow > 0 else down, Color(0.35, 0.95, 0.4) if arrow > 0 else Color(1.0, 0.35, 0.3)))
 	row.add_child(sign)
-	for side: Array in [[left, left_color], [right, right_color]]:
+	var sides := [[left, left_color]]
+	if right != null:
+		sides.append([right, right_color])
+	for side: Array in sides:
 		var label := _text(side[0], 15, side[1])
-		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0, 22)
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0 if sides.size() == 2 else BAG_WIDTH - 104, 22)
 		label.clip_text = true
 		row.add_child(label)
 
@@ -800,7 +873,15 @@ func _gold_border(button: Button) -> void:
 		box.set_border_width_all(2)
 
 
+func _support_button(id: String, side: float) -> Button:
+	var button := _square(side)
+	button.draw.connect(func() -> void: _draw_support(button, id, Vector2(side, side) / 2.0, side * 0.4))
+	return button
+
+
 func _item_button(item: Dictionary, side: float) -> Button:
+	if item.kind == "support":
+		return _support_button(item.id, side)
 	if item.kind != "gear":
 		return _gem_button(Gems.item_color(item), side, item.kind.begins_with("raw"))
 	var button := _square(side)
@@ -823,6 +904,78 @@ func _gem_button(color: Color, side: float, raw := false) -> Button:
 		button.draw_line(shape[1], c, color.lightened(0.3), 2.0, true)
 		button.draw_line(shape[3], c, color.lightened(0.3), 2.0, true))
 	return button
+
+
+## A round picture for each support, in its color.
+func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
+	var color: Color = Gems.SUPPORTS[id].color
+	var ink := color.lightened(0.75)
+	var wide := maxf(r * 0.13, 1.5)
+	on.draw_circle(c, r, color.darkened(0.55), true, -1.0, true)
+	on.draw_arc(c, r, 0.0, TAU, 40, color.lightened(0.15), wide, true)
+	var line := func(points: Array) -> void:
+		for i in points.size() - 1:
+			on.draw_line(c + points[i] * r, c + points[i + 1] * r, ink, wide, true)
+	var dot := func(x: float, y: float, big: float) -> void:
+		on.draw_circle(c + Vector2(x, y) * r, big * r, ink, true, -1.0, true)
+	var ring := func(x: float, y: float, big: float) -> void:
+		on.draw_arc(c + Vector2(x, y) * r, big * r, 0.0, TAU, 24, ink, wide, true)
+	match id:
+		"damage":   # a star
+			for i in 4:
+				var way := Vector2.UP.rotated(i * PI / 4.0) * (0.65 if i % 2 == 0 else 0.4)
+				line.call([way, -way])
+		"heavy":   # a hammer
+			line.call([Vector2(0, -0.2), Vector2(0, 0.65)])
+			on.draw_rect(Rect2(c + Vector2(-0.5, -0.55) * r, Vector2(1.0, 0.42) * r), ink)
+		"zenith":   # a full flask
+			ring.call(0.0, 0.1, 0.48)
+			dot.call(0.0, 0.1, 0.32)
+			line.call([Vector2(0, -0.38), Vector2(0, -0.65)])
+		"storm":   # three elements
+			dot.call(0.0, -0.4, 0.22)
+			dot.call(-0.38, 0.28, 0.22)
+			dot.call(0.38, 0.28, 0.22)
+		"haste":   # fast forward
+			for x: float in [-0.45, 0.05]:
+				line.call([Vector2(x, -0.4), Vector2(x + 0.4, 0), Vector2(x, 0.4)])
+		"cheap":   # a drop
+			dot.call(0.0, 0.2, 0.36)
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.65) * r, c + Vector2(0.33, 0.08) * r, c + Vector2(-0.33, 0.08) * r]), ink)
+		"blast":   # arrows to the outside
+			for i in 4:
+				var way := Vector2.UP.rotated(PI / 4.0 + i * PI / 2.0)
+				var side := way.orthogonal() * 0.2
+				line.call([way * 0.2, way * 0.68])
+				line.call([way * 0.45 + side, way * 0.68, way * 0.45 - side])
+		"focus":   # a target
+			ring.call(0.0, 0.0, 0.58)
+			dot.call(0.0, 0.0, 0.2)
+		"echo":   # one after the other
+			ring.call(-0.2, 0.0, 0.4)
+			ring.call(0.25, 0.0, 0.4)
+		"cascade":   # three blasts
+			dot.call(0.0, 0.0, 0.26)
+			ring.call(-0.52, 0.0, 0.2)
+			ring.call(0.52, 0.0, 0.2)
+		"multi":   # a fan
+			for x: float in [-0.5, 0.0, 0.5]:
+				line.call([Vector2(0, 0.6), Vector2(x, -0.4)])
+				dot.call(x, -0.42, 0.15)
+		"pierce":   # an arrow through a line
+			line.call([Vector2(-0.65, 0), Vector2(0.62, 0)])
+			line.call([Vector2(0.32, -0.28), Vector2(0.65, 0), Vector2(0.32, 0.28)])
+			line.call([Vector2(-0.1, -0.5), Vector2(-0.1, 0.5)])
+		"homing":   # a curve that ends in a dot
+			on.draw_arc(c + Vector2(0.1, 0.3) * r, 0.6 * r, PI, PI * 1.6, 20, ink, wide, true)
+			dot.call(0.35, -0.25, 0.2)
+		"burn":   # a flame
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -0.7) * r, c + Vector2(0.42, 0.0) * r, c + Vector2(0.36, 0.45) * r,
+					c + Vector2(0, 0.65) * r, c + Vector2(-0.38, 0.42) * r, c + Vector2(-0.42, -0.02) * r, c + Vector2(-0.14, -0.15) * r]), ink)
+		"chain":   # a bolt from one to the next
+			line.call([Vector2(-0.55, 0.4), Vector2(-0.15, -0.35), Vector2(0.15, 0.3), Vector2(0.55, -0.4)])
+			dot.call(-0.55, 0.4, 0.14)
+			dot.call(0.55, -0.4, 0.14)
 
 
 ## Simple pictures. Shapes are given in a square from -1 to 1.

@@ -145,22 +145,22 @@ var gear_stats := {
 # --- Supports ---
 # Based on the popular supports of Path of Exile 2. Its support levels 1-5 fit our tiers like this:
 # 1 = T7, 2 = T6, 3 = T4, 4 = T3, 5 = T2. T1 is better than anything there and only drops at level 60.
-## from: the worst tier it exists in. mana: 1.2 = the spell costs 20% more. values: T7 to T1.
+## from: the first tier it exists in, so new players see only a few at the start. mana: 1.2 = the spell costs 20% more. values: T7 to T1.
 var supports := {
 	"damage": {"from": 7, "mana": 1.1, "values": [14, 18, 22, 26, 30, 34, 40]},      # % more damage
 	"heavy": {"from": 6, "mana": 1.15, "values": [24, 28, 32, 35, 39, 43, 50]},      # % more damage, casts slower
-	"zenith": {"from": 7, "mana": 1.1, "values": [20, 24, 28, 32, 36, 40, 48]},      # % more damage with almost full mana
-	"storm": {"from": 6, "mana": 1.2, "values": [6, 7, 8, 9, 10, 12, 14]},           # % more damage for each element used
+	"zenith": {"from": 5, "mana": 1.1, "values": [20, 24, 28, 32, 36, 40, 48]},      # % more damage with almost full mana
+	"storm": {"from": 4, "mana": 1.2, "values": [6, 7, 8, 9, 10, 12, 14]},           # % more damage for each element used
 	"haste": {"from": 7, "mana": 1.0, "values": [12, 15, 18, 21, 24, 27, 32]},       # % faster casting
 	"cheap": {"from": 7, "mana": 1.0, "values": [20, 24, 28, 32, 36, 40, 45]},       # % less mana
 	"blast": {"from": 7, "mana": 1.2, "values": [15, 19, 23, 27, 31, 35, 40]},       # % wider
-	"focus": {"from": 7, "mana": 1.0, "values": [22, 25, 28, 31, 35, 39, 45]},       # % more damage, but 30% smaller
+	"focus": {"from": 6, "mana": 1.0, "values": [22, 25, 28, 31, 35, 39, 45]},       # % more damage, but 30% smaller
 	"echo": {"from": 6, "mana": 1.4, "values": [40, 46, 52, 58, 64, 70, 80]},        # % damage of the repeat
-	"cascade": {"from": 7, "mana": 1.2, "values": [45, 42, 39, 35, 31, 27, 22]},     # % less damage, but 3 blasts
+	"cascade": {"from": 6, "mana": 1.2, "values": [45, 42, 39, 35, 31, 27, 22]},     # % less damage, but 3 blasts
 	"multi": {"from": 7, "mana": 1.15, "values": [38, 35, 32, 29, 26, 23, 20]},      # % less damage, 2 extra projectiles
-	"pierce": {"from": 7, "mana": 1.1, "values": [1, 1, 2, 2, 3, 3, 4]},             # groups it flies through
-	"homing": {"from": 7, "mana": 1.1, "values": [110, 140, 170, 200, 230, 260, 300]},   # degrees per second
-	"burn": {"from": 7, "mana": 1.1, "values": [25, 30, 35, 41, 48, 56, 66]},        # % of the damage again in 3 seconds
+	"pierce": {"from": 6, "mana": 1.1, "values": [1, 1, 2, 2, 3, 3, 4]},             # groups it flies through
+	"homing": {"from": 5, "mana": 1.1, "values": [110, 140, 170, 200, 230, 260, 300]},   # degrees per second
+	"burn": {"from": 6, "mana": 1.1, "values": [25, 30, 35, 41, 48, 56, 66]},        # % of the damage again in 3 seconds
 	"chain": {"from": 7, "mana": 1.1, "values": [1, 2, 2, 3, 3, 4, 5]},              # more monsters
 }
 var support_heavy_slower := 0.85     # casting speed with Heavy Casting
