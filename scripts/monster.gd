@@ -188,7 +188,7 @@ func _die(push: Vector3) -> void:
 	_bar.visible = false
 	hero.on_kill()
 	var spot := global_position
-	for drop: Dictionary in [Gems.roll_drop(), Gear.roll_drop()]:
+	for drop: Dictionary in [Gems.roll_drop(), Gear.roll_drop(), Gems.roll_shards()]:
 		if not drop.is_empty():
 			var loot := Loot.new()
 			loot.item = drop

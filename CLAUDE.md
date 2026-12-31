@@ -26,6 +26,8 @@ First playable version only:
 - [x] Frost Ring (freeze, slow) and Leaping Lightning; Echo and More Leaps supports; sounds
 - [x] Random linear map with monster packs that wake when the hero is near, and a portal to a new map
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
+- [x] Crafting with shards (drop from monsters, or break gear with Ctrl + click): choose a place and a stat, the value is random with shown chances
+- [x] Game menu (start and Esc) with options and exit
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -53,6 +55,8 @@ better graphics and sound.
 - Gem rules, bag, saving and support effects are in `scripts/gems.gd`; the menus are in `scripts/windows.gd`. The game pauses while they are open.
 - As in Path of Exile 2: raw skill gems drop with a level and a higher one raises a socketed spell; the same support can be in several spells but not twice in one; supports cost extra mana. Differences the owner asked for: max 3 supports. Not built: support tiers, attribute requirements.
 - Each spell lists the supports it accepts in `SKILLS` in `gems.gd`.
+- Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.
+- Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `tuning.gd`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
 - The game starts in full screen; F11 switches.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import, hence `.gdignore`), made by `tools/make_sounds.py`.

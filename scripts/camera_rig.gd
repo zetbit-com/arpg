@@ -25,7 +25,8 @@ func _process(delta: float) -> void:
 
 
 func shake() -> void:
-	_shake_left = Tuning.shake_time
+	if Settings.shake:
+		_shake_left = Tuning.shake_time
 
 
 func _place() -> void:

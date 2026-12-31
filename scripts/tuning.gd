@@ -48,15 +48,24 @@ var sound_volume := 0.7              # 0 = silent, 1 = full
 
 # --- Gems ---
 var damage_per_gem_level := 0.12     # 0.12 = 12% more damage for each spell level
-var drop_support_gem := 0.15         # chance for each dead monster
-var drop_skill_gem := 0.08
+var drop_support_gem := 0.03         # chance for each dead monster, 0.03 = 3 in 100
+var drop_skill_gem := 0.015
 var drop_level_up_chance := 0.4      # chance that a dropped skill gem is one level higher, again and again
 var pickup_range := 8.0              # how far F reaches
 
 # --- Gear ---
-var drop_gear := 0.16                # chance for each dead monster
+var drop_gear := 0.04                # chance for each dead monster
 var gear_magic_chance := 0.38
 var gear_rare_chance := 0.12         # the rest is normal
+# --- Crafting ---
+var drop_shards := 0.05              # chance for each dead monster
+var shards_smallest := 1             # how many in one drop
+var shards_biggest := 3
+var break_shards := [1, 3, 6]        # for breaking a normal, magic or rare item
+var craft_cost := 4                  # shards for one roll
+var roll_chances := [60, 30, 10]     # chance for a low, middle or high roll, also for dropped gear
+
+# --- Gear stats ---
 var gear_base := {                   # what every item of that type has: [lowest, highest]
 	"weapon": {"sword_flat": [2, 5]}, "helmet": {"health": [6, 12]}, "amulet": {"spell": [4, 9]},
 	"chest": {"health": [12, 22]}, "ring": {"mana": [5, 10]}, "gloves": {"attack_speed": [3, 6]},

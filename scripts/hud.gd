@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Health, mana, potions and the "you died" screen.
 
+const Menu := preload("res://scripts/menu.gd")
 const Windows := preload("res://scripts/windows.gd")
 const AbilityBar := preload("res://scripts/ability_bar.gd")
 
@@ -31,7 +32,7 @@ func _ready() -> void:
 	windows.hero = hero
 	add_child(windows)
 
-	var hint := _label("F  pick up      G  gems      C  equipment", 17)
+	var hint := _label("F  pick up      G  gems      C  equipment      Esc  menu", 17)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	hint.offset_top = 14
 	hint.offset_bottom = 40
@@ -44,10 +45,6 @@ func _ready() -> void:
 	add_child(_message)
 	Gems.message.connect(_show_message)
 
-	if not Gems.title_shown:
-		Gems.title_shown = true
-		_show_title()
-
 	_death_screen = ColorRect.new()
 	_death_screen.color = Color(0.08, 0.0, 0.0, 0.65)
 	_death_screen.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -55,6 +52,10 @@ func _ready() -> void:
 	_death_screen.visible = false
 	add_child(_death_screen)
 	_death_screen.add_child(_label("You died\nPress R to try again", 52))
+
+	var menu := Menu.new()
+	menu.windows = windows
+	add_child(menu)
 
 
 func _process(_delta: float) -> void:
@@ -68,23 +69,9 @@ func _process(_delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
-		var full := get_window().mode == Window.MODE_FULLSCREEN
-		get_window().mode = Window.MODE_MAXIMIZED if full else Window.MODE_FULLSCREEN
+		Settings.set_full_screen(not Settings.full_screen)
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
 		get_tree().reload_current_scene()
-
-
-## The name of the game, only when it starts.
-func _show_title() -> void:
-	var title := _label("INFINITE PATH\nof the Diabolic Exile", 58)
-	title.offset_bottom = -330
-	title.add_theme_color_override("font_color", Color(0.95, 0.8, 0.5))
-	title.add_theme_color_override("font_outline_color", Color(0.12, 0.02, 0.02))
-	title.add_theme_constant_override("outline_size", 14)
-	add_child(title)
-	var tween := title.create_tween()
-	tween.tween_property(title, "modulate:a", 0.0, 1.2).set_delay(2.5)
-	tween.tween_callback(title.queue_free)
 
 
 func _show_message(text: String) -> void:

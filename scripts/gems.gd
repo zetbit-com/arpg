@@ -37,6 +37,7 @@ const SUPPORTS := {
 
 var bag: Array = []
 var skill_slots: Array = []
+var shards := 0   # the crafting currency
 var title_shown := false
 var chosen := 0   # supports from the bag go into the spell in this slot
 
@@ -48,6 +49,7 @@ func _ready() -> void:
 	skill_slots.fill({})
 	var file := ConfigFile.new()
 	if file.load(SAVE_PATH) == OK:
+		shards = file.get_value("gems", "shards", 0)
 		var old_bag: Array = file.get_value("gems", "bag", [])
 		var old_slots: Array = file.get_value("gems", "skill_slots", [])
 		for i in mini(old_bag.size(), BAG_SIZE):
@@ -60,6 +62,7 @@ func _ready() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("gems", "bag", bag)
+	file.set_value("gems", "shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
 	file.save(SAVE_PATH)
 	changed.emit()
@@ -70,6 +73,7 @@ func _save() -> void:
 func item_name(item: Dictionary) -> String:
 	match item.kind:
 		"gear": return item.name
+		"shards": return "%d Shards" % item.count if item.count > 1 else "1 Shard"
 		"raw_skill": return "Raw Skill Gem (level %d)" % item.level
 		"raw_support": return "Raw Support Gem"
 		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level]
@@ -87,6 +91,7 @@ func item_text(item: Dictionary) -> String:
 func item_color(item: Dictionary) -> Color:
 	match item.kind:
 		"gear": return Gear.RARITY_COLORS[item.rarity]
+		"shards": return Color(1.0, 0.45, 0.25)
 		"raw_skill": return Color(0.55, 0.8, 0.95)
 		"raw_support": return Color(0.8, 0.8, 0.8)
 		"skill": return SKILLS[item.id].color
@@ -122,11 +127,15 @@ func find_same(item: Dictionary) -> int:
 
 
 func has_room(item: Dictionary) -> bool:
-	return find_same(item) >= 0 or bag.has({})
+	return item.kind == "shards" or find_same(item) >= 0 or bag.has({})
 
 
 ## Same gems share one slot. Returns false when the bag is full.
 func add_item(item: Dictionary) -> bool:
+	if item.kind == "shards":
+		shards += item.count
+		_save()
+		return true
 	var spot := find_same(item)
 	if spot >= 0:
 		bag[spot].count += 1
@@ -144,7 +153,11 @@ func save_bag() -> void:
 	_save()
 
 
-func destroy(slot: int) -> void:
+## Turns a piece of gear into shards.
+func break_gear(slot: int) -> void:
+	var gain: int = Tuning.break_shards[bag[slot].rarity]
+	shards += gain
+	message.emit("+%d shards" % gain)
 	bag[slot] = {}
 	Sound.play("cut")
 	_save()
@@ -347,6 +360,12 @@ func roll_drop() -> Dictionary:
 			level += 1
 		return {"kind": "raw_skill", "id": "", "level": level}
 	return {}
+
+
+func roll_shards() -> Dictionary:
+	if randf() >= Tuning.drop_shards:
+		return {}
+	return {"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.shards_smallest, Tuning.shards_biggest)}
 
 
 func _has_no_spell() -> bool:

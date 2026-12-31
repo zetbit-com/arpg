@@ -25,12 +25,12 @@ func _ready() -> void:
 func play(sound: String) -> void:
 	# The same sound many times at once would only be loud and ugly.
 	var now := Time.get_ticks_msec()
-	if now - int(_last_time.get(sound, -1000)) < 45 or Tuning.sound_volume <= 0.0:
+	if now - int(_last_time.get(sound, -1000)) < 45 or Tuning.sound_volume * Settings.volume <= 0.0:
 		return
 	_last_time[sound] = now
 	var player := _players[_next]
 	_next = (_next + 1) % _players.size()
 	player.stream = _streams[sound]
-	player.volume_db = linear_to_db(Tuning.sound_volume)
+	player.volume_db = linear_to_db(Tuning.sound_volume * Settings.volume)
 	player.pitch_scale = randf_range(0.93, 1.07)
 	player.play()

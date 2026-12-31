@@ -133,8 +133,64 @@ func _add_stat(item: Dictionary, kind: String) -> void:
 	if ids.is_empty():
 		return
 	var id: String = ids.pick_random()
+	item.stats.append({"id": id, "value": _roll_value(id)})
+
+
+# --- Rolling and crafting ---
+
+## A stat rolls low, middle or high. Each entry is {from, to, chance in percent}.
+func tiers(id: String) -> Array:
 	var limits: Array = Tuning.gear_stats[id].roll
-	item.stats.append({"id": id, "value": randi_range(limits[0], limits[1])})
+	var count: int = limits[1] - limits[0] + 1
+	var parts := mini(3, count)
+	var result := []
+	var start: int = limits[0]
+	for i in parts:
+		var end: int = limits[0] + floori(float(count) * (i + 1) / parts) - 1
+		result.append({"from": start, "to": end, "chance": Tuning.roll_chances[i]})
+		start = end + 1
+	return result
+
+
+func _roll_value(id: String) -> int:
+	var all := tiers(id)
+	var sum := 0
+	for tier: Dictionary in all:
+		sum += tier.chance
+	var roll := randi_range(1, sum)
+	for tier: Dictionary in all:
+		roll -= tier.chance
+		if roll <= 0:
+			return randi_range(tier.from, tier.to)
+	return all[0].from
+
+
+## The stat in one crafting place, {} = empty. Every item has 2 prefix and 2 suffix places.
+func stat_in(item: Dictionary, kind: String, place: int) -> Dictionary:
+	var rolls: Array = item.stats.filter(func(roll: Dictionary) -> bool: return Tuning.gear_stats[roll.id].kind == kind)
+	return rolls[place] if place < rolls.size() else {}
+
+
+## Rolls the chosen stat into a place. Whatever was there is replaced.
+func craft(item: Dictionary, kind: String, place: int, id: String) -> void:
+	if Gems.shards < Tuning.craft_cost:
+		Gems.message.emit("You need %d shards" % Tuning.craft_cost)
+		Sound.play("no_mana")
+		return
+	Gems.shards -= Tuning.craft_cost
+	var roll := {"id": id, "value": _roll_value(id)}
+	var old := stat_in(item, kind, place)
+	if old.is_empty():
+		item.stats.append(roll)
+	else:
+		item.stats[item.stats.find(old)] = roll
+	var rarity: int = 2 if item.stats.size() >= 3 else 1
+	if rarity > item.rarity or item.rarity == 1:
+		item.rarity = maxi(item.rarity, rarity)
+		item.name = _make_name(item)
+	Sound.play("cut")
+	_save()
+	Gems.save_bag()
 
 
 func _make_name(item: Dictionary) -> String:

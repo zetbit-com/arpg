@@ -13,6 +13,9 @@ func setup(amount: float, spot: Vector3, color := Color(1.0, 0.92, 0.55)) -> Lab
 
 
 func _ready() -> void:
+	if not Settings.damage_numbers:
+		queue_free()
+		return
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	no_depth_test = true

@@ -1,0 +1,39 @@
+extends Node
+## The player's options. Saved between games.
+
+const SAVE_PATH := "user://settings.cfg"
+
+var volume := 0.8
+var full_screen := true
+var shake := true
+var damage_numbers := true
+
+
+func _ready() -> void:
+	var file := ConfigFile.new()
+	if file.load(SAVE_PATH) == OK:
+		volume = file.get_value("options", "volume", volume)
+		full_screen = file.get_value("options", "full_screen", full_screen)
+		shake = file.get_value("options", "shake", shake)
+		damage_numbers = file.get_value("options", "damage_numbers", damage_numbers)
+	if not full_screen:
+		_apply_screen()
+
+
+func save() -> void:
+	var file := ConfigFile.new()
+	file.set_value("options", "volume", volume)
+	file.set_value("options", "full_screen", full_screen)
+	file.set_value("options", "shake", shake)
+	file.set_value("options", "damage_numbers", damage_numbers)
+	file.save(SAVE_PATH)
+
+
+func set_full_screen(on: bool) -> void:
+	full_screen = on
+	_apply_screen()
+	save()
+
+
+func _apply_screen() -> void:
+	get_window().mode = Window.MODE_FULLSCREEN if full_screen else Window.MODE_MAXIMIZED
