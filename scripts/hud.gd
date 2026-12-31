@@ -79,7 +79,7 @@ func _ready() -> void:
 	_death_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_death_screen.visible = false
 	add_child(_death_screen)
-	_death_screen.add_child(_label("You died\nPress R to try again", 52))
+	_death_screen.add_child(_label("You died\nPress R to come back", 52))
 
 	var menu := Menu.new()
 	menu.windows = windows
@@ -109,10 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F11:
 		Settings.set_full_screen(not Settings.full_screen)
 	if hero.is_dead() and event is InputEventKey and event.pressed and event.physical_keycode == KEY_R:
-		if Net.online:
-			hero.revive()
-		else:
-			Net.next_map()
+		hero.revive()
 
 
 func _small_bar(color: Color) -> ProgressBar:

@@ -17,7 +17,7 @@ First playable version only:
 - [x] Arena, fixed camera, WASD, mouse aim, left click attack, practice targets (now replaced by monsters)
 - [x] Damage numbers, camera shake
 - [x] Monster that chases, attacks, has health and dies
-- [x] Health on screen, death and instant restart (R)
+- [x] Health on screen, death; R brings you back in the same map, a bit back from where you died, safe for a moment (owner asked for this)
 - [x] Space dodge roll, like Path of Exile 2: rolls where you walk, no cooldown, cancels a swing, cannot be hurt
 - [x] Right click fireball, with mana on screen (fireball was Claude's pick; owner may swap it)
 - [x] Potions: 1 health, 2 mana. They refill from kills and over time. Shown as a fill level, no number (owner found it distracting)
@@ -113,7 +113,7 @@ better graphics and sound.
 - The game starts in full screen; F11 switches.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import; the small `.import` files with `importer="keep"` put them into the built game), made by `tools/make_sounds.py`.
 - A new skill: add it to `SKILLS` and `spell_stats` in `gems.gd`, to `_release` in `hero.gd`, to `NAMES` and `mana_cost` in `scripts/skills.gd` and an icon in `ability_bar.gd`.
-- `scripts/map.gd` makes a new random map every time the scene loads (start, death, portal). Monsters are all placed at the start and do not respawn.
+- `scripts/map.gd` makes a new random map every time the scene loads (start, portal, New map in the menu). Monsters are all placed at the start and do not respawn.
 - Characters: `scripts/save.gd` keeps the list; every character has a folder with his files. `Save.choose(id)` loads one.
 - The save folder is still named ARPG (`custom_user_dir_name` in project.godot), so renaming the game keeps the saved gems.
 - Scenes are built in code; `scenes/main.tscn` only holds `scripts/main.gd`.

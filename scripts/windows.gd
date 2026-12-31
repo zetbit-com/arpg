@@ -253,9 +253,6 @@ func _fill_pool(side: VBoxContainer) -> void:
 	side.add_child(craft)
 	if craft.disabled:
 		side.add_child(_text("No shards. Bosses and chests have them, or break a rare item.", 15, Color(1.0, 0.6, 0.4)))
-	side.add_child(_back_button("Back to the item", 385, func() -> void:
-		_craft_item = {}
-		_rebuild.call_deferred()))
 
 
 func _craft() -> void:
@@ -981,8 +978,9 @@ func _selected_item() -> Dictionary:
 func _select(slot: Variant, button: Control = null) -> void:
 	if button:
 		_pin_from = button.get_global_rect()
-	if _selected != null and is_same(_selected, slot) and _craft_item.is_empty():
-		_selected = null   # a second click closes it
+	if _selected != null and is_same(_selected, slot):
+		_selected = null   # a second click closes it, also the crafting menu
+		_craft_result = {}
 		_rebuild.call_deferred()
 		return
 	_selected = slot

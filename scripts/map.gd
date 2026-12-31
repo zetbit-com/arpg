@@ -134,6 +134,27 @@ func _ready() -> void:
 	_build_walls()
 
 
+## A free place on the path, a bit back from a spot and not next to monsters.
+func respawn_point(died_at: Vector3) -> Vector3:
+	var line := path
+	var nearest := 0
+	var best := INF
+	for way: PackedVector3Array in [path] + branches:
+		for i in way.size():
+			var distance := way[i].distance_to(died_at)
+			if distance < best:
+				best = distance
+				line = way
+				nearest = i
+	for i in range(nearest, -1, -1):
+		var spot := line[i]
+		if spot.distance_to(died_at) < Tuning.respawn_back or not is_free(spot):
+			continue
+		if get_tree().get_nodes_in_group("enemies").all(func(enemy: Node3D) -> bool: return enemy.global_position.distance_to(spot) > 7.0):
+			return spot
+	return path[0]   # monsters everywhere: the start of the map
+
+
 func end_point() -> Vector3:
 	return path[path.size() - 1]
 

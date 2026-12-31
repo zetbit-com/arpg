@@ -53,6 +53,7 @@ var _body_material: StandardMaterial3D
 var _hurt_tween: Tween
 var _last_print := Vector3.INF
 var _left_foot := false
+var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := false   # pressed F at the portal
 var _took_at := -10000        # when F last picked something up
 
@@ -92,6 +93,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if is_dead():
 		return
+	_safe_left -= delta
+	_model.visible = _safe_left <= 0.0 or fmod(_safe_left, 0.24) < 0.17   # blinks while safe
 	_recover(delta)
 	Gems.mind_full = mana >= max_mana() * Tuning.support_zenith_mana
 	_attack_left -= delta
@@ -232,15 +235,22 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 			_release(action, stats)
 
 
-## Back to life at the start of the map, only when playing together.
+## Back to life in the same map, close to where he died.
 func revive() -> void:
 	health = max_health()
 	mana = max_mana()
 	_healing = 0.0
 	_model.transform = Transform3D.IDENTITY
-	global_position = Vector3.ZERO
+	if _hurt_tween:
+		_hurt_tween.kill()
+	_body_material.emission_energy_multiplier = 0.0
+	global_position = get_parent().get_map().respawn_point(global_position)
 	velocity = Vector3.ZERO
+	_safe_left = Tuning.respawn_safe
 	reset_physics_interpolation()
+	Sound.play("level_up")
+	Effects.wave(get_parent(), global_position, 3.0, Color(0.6, 1.2, 1.6, 0.95), 0.5)
+	Effects.burst(get_parent(), global_position + Vector3.UP * 0.4, Color(0.8, 0.95, 1.0), Color(0.4, 0.7, 1.0, 0.0), 24, 5.0, 0.15, 0.9, 2.0)
 
 
 func is_rolling() -> bool:
@@ -517,7 +527,7 @@ func take_hit(damage: float) -> void:
 	if player != 0:
 		Net.hurt_player(player, damage)
 		return
-	if is_dead() or _roll_left > 0.0:
+	if is_dead() or _roll_left > 0.0 or _safe_left > 0.0:
 		return
 	damage *= 1.0 - blocked()
 	health = maxf(health - damage, 0.0)
