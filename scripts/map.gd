@@ -113,6 +113,8 @@ var packs: Array[PackedVector3Array] = []   # where each group of monsters stand
 var branches: Array = []              # other ways that leave the path and join it again
 var chests: Array[Vector3] = []
 var events: Array = []                # [kind, place on the path]
+var _event_kinds: Array[String] = []
+var _grown := 1.0                     # a map with many events is bigger
 var shape := ""
 static var forced_shape := ""         # only for testing
 var _ways := AStarGrid2D.new()
@@ -124,6 +126,7 @@ var _rocks := {}
 
 
 func _ready() -> void:
+	_pick_events()
 	_plan_path()
 	_plan_events()
 	_carve()
@@ -245,6 +248,10 @@ func _plan_path() -> void:
 	var turned := Basis(Vector3.UP, 0.0 if shape == "winding" else randi_range(0, 3) * PI / 2.0)
 	var start := points[0]
 	path = _even_steps(points, turned, start)
+	_grown = clampf(_length_needed() / (path.size() * CELL), 1.0, 2.0)
+	if _grown > 1.0:
+		turned = turned.scaled(Vector3.ONE * _grown * 1.02)
+		path = _even_steps(points, turned, start)
 	for i in branches.size():
 		branches[i] = _even_steps(branches[i], turned, start)
 
@@ -263,24 +270,39 @@ func _even_steps(points: PackedVector3Array, turned: Basis, start: Vector3) -> P
 	return even
 
 
-## One or two different events. The Last Journey needs a long way, so it always comes first.
+## How many metres of the path an event needs.
+func _event_length(kind: String) -> float:
+	return {"rift": Tuning.rift_length, "circle": Tuning.circle_radius * 2.0, "journey": Tuning.journey_time * Tuning.journey_speed}[kind]
+
+
+## A random number of events. The same kind can come again, but not twice in a row, and only one Last Journey.
+func _pick_events() -> void:
+	for i in randi_range(Tuning.events[0], Tuning.events[1]):
+		var kinds := ["rift", "circle", "journey"].filter(func(kind: String) -> bool:
+			return _event_kinds.is_empty() or (_event_kinds.back() != kind and not (kind == "journey" and _event_kinds.has(kind))))
+		_event_kinds.append(kinds.pick_random())
+
+
+## The path must be this long, so that all events have their place.
+func _length_needed() -> float:
+	var sum: float = Tuning.event_first + Tuning.event_last
+	for kind: String in _event_kinds:
+		sum += _event_length(kind) + Tuning.event_gap
+	return sum
+
+
+## Puts the events on the path. The room that is left is shared between them by chance.
 func _plan_events() -> void:
-	var kinds := ["rift", "circle", "journey"]
-	kinds.shuffle()
-	kinds = kinds.slice(0, randi_range(Tuning.events[0], Tuning.events[1]))
-	if kinds.has("journey"):
-		kinds.erase("journey")
-		kinds.push_front("journey")
-	var last := path.size() - 1 - int(26.0 / CELL)      # the end belongs to the boss
-	var at := int(randf_range(24.0, 40.0) / CELL)
-	for kind: String in kinds:
-		var long: float = {"rift": Tuning.rift_length, "circle": Tuning.circle_radius, "journey": Tuning.journey_time * Tuning.journey_speed}[kind]
-		if kind == "circle":
-			at += int(Tuning.circle_radius / CELL)
-		if at + int(long / CELL) > last:
-			break
-		events.append([kind, at])
-		at += int((long + randf_range(20.0, 40.0)) / CELL)
+	var left := maxf(path.size() * CELL - _length_needed(), 0.0)
+	var at: float = Tuning.event_first
+	for i in _event_kinds.size():
+		var kind := _event_kinds[i]
+		var extra := left * randf() / (_event_kinds.size() - i) * 1.4
+		extra = minf(extra, left)
+		left -= extra
+		at += extra
+		events.append([kind, int((at + (Tuning.circle_radius if kind == "circle" else 0.0)) / CELL)])
+		at += _event_length(kind) + Tuning.event_gap
 
 
 ## Is this place needed by an event?
@@ -340,12 +362,14 @@ func _place_rocks() -> void:
 func _place_packs() -> void:
 	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Net.map_level))
 	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Net.map_level))
+	# A longer map has about the same number of groups: the events bring their own monsters.
+	var spacing: float = Tuning.at_level(Tuning.pack_spacing, Net.map_level) * _grown
 	for line: PackedVector3Array in [path] + branches:
 		var i := int(Tuning.first_pack_distance / CELL) if line == path else 6
 		while i < line.size() - 4:
 			if line[i].distance_to(end_point()) > 22.0 and not _in_event(line[i]):   # the last part belongs to the boss
 				_add_pack(line[i], randi_range(smallest, biggest))
-			i += int(Tuning.at_level(Tuning.pack_spacing, Net.map_level) * randf_range(0.75, 1.25) / CELL)
+			i += int(spacing * randf_range(0.75, 1.25) / CELL)
 
 
 func _place_chests() -> void:

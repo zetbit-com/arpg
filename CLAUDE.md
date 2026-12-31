@@ -113,7 +113,7 @@ better graphics and sound.
   Round tree: a middle for everybody and six class zones: Mage (staff), Summoner (sceptre), Assassin (dagger), Warrior (sword), Hunter (crossbow), Ranger (bow). Only the Mage zone works, the others are locked copies until their class exists: add a zone to `ZONES` with the id of the class.
   Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
   Until the sword has a zone, `sword_bonus_per_level` keeps it from falling behind.
-- Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), 1 or 2 different ones in each map, planned in `map.gd`:
+- Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), a random number (1 to 4) in each map, planned in `map.gd`; the path gets longer when they need the room, with about the same number of normal groups (owner asked for this):
   The Rift (owner: like Abyss): a crack opens when a hero comes close, monsters climb out; it can be walked over.
   Blood Circle (like Ritual): F at the altar, a ring closes, three waves; nobody inside can leave.
   Last Journey (like Afterlife in Torchlight Infinite): F at the bearer of a coffin, he walks towards the boss for 30 seconds, only while a hero is in his light.

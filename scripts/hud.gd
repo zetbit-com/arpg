@@ -115,10 +115,11 @@ func _process(_delta: float) -> void:
 	_death_screen.visible = hero.is_dead()
 	_hint.visible = Net.menu_open == ""
 	_event_text.visible = false
+	_event_text.text = ""
 	for event: Node3D in get_tree().get_nodes_in_group("events"):
 		if event.state == "running" and Net.menu_open == "":
 			_event_text.visible = true
-			_event_text.text = event.status()
+			_event_text.text += event.status() + "\n"   # two can run at the same time
 			_event_text.add_theme_color_override("font_color", event.color.lightened(0.62))
 	var left := Passives.points_left()
 	_points.visible = left > 0 and Net.menu_open == ""

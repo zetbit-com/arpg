@@ -346,7 +346,10 @@ var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
 # --- Map ---
 # --- Events in the maps (map_event.gd) ---
-var events := [1, 2]                 # how many different ones in a map
+var events := [1, 4]                 # how many in a map. The map gets longer when they need the room
+var event_first := 26.0              # metres from the start to the first one
+var event_gap := 14.0                # at least this far between two of them
+var event_last := 22.0               # this far before the boss there is none
 var event_monsters := [11.0, 15.0, 19.0, 23.0, 27.0, 31.0, 36.0]   # in one event, at level 1, 10 ... 60. More with friends
 var event_elite_level := 10          # from this level the last monsters have an elite with them
 var event_worth := 0.4               # experience compared to a normal monster
