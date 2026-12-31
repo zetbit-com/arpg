@@ -814,7 +814,7 @@ func boss_drops(boss_level: int) -> Array:
 		else:
 			drops.append(_raw_support(boss_level))
 	gem_dropped = true
-	if boss_level >= Tuning.legendary_from and randf() < Tuning.boss_legendary_chance:
+	if boss_level >= Tuning.legendary_from and randf() < Tuning.boss_legendary_chance * Net.mod("legendary"):
 		drops.append(Gear.any_legendary(boss_level))
 	return drops
 

@@ -147,6 +147,18 @@ var orbs := {
 }
 
 # --- Gear ---
+# --- How hard the player wants it ---
+## Chosen in the menu, for the next map. The host decides for the group. Numbers multiply those of the monsters and of the loot.
+var tiers := [
+	{"name": "Normal", "about": "Feel strong and have fun.", "gives": {}},
+	{"name": "Hard", "about": "Monsters have 60% more health and hit 40% harder.\n40% more experience, 35% more loot, 50% more legendary items.",
+			"gives": {"health": 1.6, "damage": 1.4, "xp": 1.4, "gear": 1.35, "gems": 1.35, "shards": 1.35, "legendary": 1.5}},
+	{"name": "Nightmare", "about": "Monsters have 3 times as much health and hit twice as hard.\nTwice the experience, 70% more loot, twice as many legendary items.",
+			"gives": {"health": 3.0, "damage": 2.0, "xp": 2.0, "gear": 1.7, "gems": 1.7, "shards": 1.7, "legendary": 2.0}},
+	{"name": "Diabolic", "about": "Monsters have 6 times as much health and hit 3 times as hard. You were warned.\n3 times the experience, twice the loot, 4 times as many legendary items.",
+			"gives": {"health": 6.0, "damage": 3.0, "xp": 3.0, "gear": 2.0, "gems": 2.0, "shards": 2.0, "legendary": 4.0}},
+]
+
 # --- Star levels after the highest level ---
 var star_first := 0.7                # the first one needs this part of what level 60 needed
 var star_growth := 0.015             # and every next one 1.5% more

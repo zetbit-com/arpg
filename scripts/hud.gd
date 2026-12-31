@@ -25,6 +25,7 @@ var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
 var _message: Label
+var _windows: Control
 var _streak: Label           # kills in a row
 var _gifts: Label            # what shrines and legendary items give right now
 var _danger: ColorRect       # red edges when the health is low
@@ -94,6 +95,7 @@ func _ready() -> void:
 	windows.hero = hero
 	windows.tooltip = tooltip
 	add_child(windows)
+	_windows = windows
 	add_child(tooltip)
 
 	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      L  legends" + ("      T  hideout" if Progress.level >= Tuning.max_level else "") + "      Esc  menu", 17)
@@ -135,6 +137,7 @@ func _ready() -> void:
 	_gifts.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
 	add_child(_gifts)
 	_message = _label("", 24)
+	_message.z_index = 1
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_message.offset_top = 46
 	_message.offset_bottom = 82
@@ -164,9 +167,10 @@ func _process(_delta: float) -> void:
 		_danger_paint.set_shader_parameter("strong", (0.35 + 0.55 * worse) * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.007)))
 	# With a window open messages go below it, so they do not stand on its title.
 	var low := Net.menu_open == "window"
+	_message.visible = Net.menu_open != "menu"
 	_message.anchor_top = 1.0 if low else 0.0
 	_message.anchor_bottom = _message.anchor_top
-	_message.offset_top = -240.0 if low else 46.0
+	_message.offset_top = (-38.0 if _windows.is_big() else -240.0) if low else 46.0
 	_message.offset_bottom = _message.offset_top + 36.0
 	_xp_bar.max_value = Progress.needed()
 	_xp_bar.value = Progress.xp

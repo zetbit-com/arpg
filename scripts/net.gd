@@ -50,6 +50,7 @@ func _ready() -> void:
 	randomize()
 	map_seed = randi()
 	map_level = Progress.level
+	trip.tier = Progress.tier
 	if Progress.level >= Tuning.max_level:
 		trip.place = "hideout"
 	multiplayer.peer_connected.connect(_on_joined)
@@ -192,6 +193,7 @@ func _travel(new_trip: Dictionary, new_seed: int, extra: int) -> void:
 	if not at_home():
 		opened_chests = {}
 	trip = new_trip
+	trip.tier = Progress.tier
 	map_seed = new_seed
 	challenge = extra
 	map_level = Progress.level + challenge
@@ -275,9 +277,9 @@ func enter_opened() -> void:
 		_travel({"place": "map", "depth": opened.depth, "mods": opened.mods}, opened.seed, opened.depth)
 
 
-## The curses of this map: mod multiplies, more adds up.
+## The curses and the difficulty of this map: mod multiplies, more adds up.
 func mod(stat: String) -> float:
-	var all := 1.0
+	var all: float = Tuning.tiers[trip.get("tier", 0)].gives.get(stat, 1.0)
 	for id: String in trip.mods:
 		all *= Tuning.map_curses[id].gives.get(stat, 1.0)
 	return all

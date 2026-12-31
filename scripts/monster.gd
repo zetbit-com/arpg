@@ -543,7 +543,7 @@ func _die_here(push: Vector3) -> void:
 	ailments.show_flags(0, 0.0)
 	Sound.play("kill")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
-	Net.local_hero.on_kill(_worth() * (1.0 + Tuning.challenge_xp * Net.challenge))
+	Net.local_hero.on_kill(_worth() * Net.mod("xp") * (1.0 + Tuning.challenge_xp * Net.challenge))
 	var drops := _drops()
 	var orb := Gems.roll_orb(_drop_level(), _worth())
 	if not orb.is_empty():

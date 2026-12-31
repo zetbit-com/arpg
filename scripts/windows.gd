@@ -5,6 +5,7 @@ const MapWindow := preload("res://scripts/map_window.gd")
 const DebugWindow := preload("res://scripts/debug_window.gd")
 const LegendWindow := preload("res://scripts/legend_window.gd")
 const StarWindow := preload("res://scripts/star_window.gd")
+const Stash := preload("res://scripts/stash.gd")
 const StatsPage := preload("res://scripts/stats_page.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
@@ -62,6 +63,11 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open("")
 
 
+## A window in the middle that covers nearly the whole screen.
+func is_big() -> bool:
+	return _page in ["maps", "legends", "stars", "tree"]
+
+
 func is_open() -> bool:
 	return _page != ""
 
@@ -71,6 +77,8 @@ func _open(page: String) -> void:
 	_craft_item = {}
 	_craft_result = {}
 	_page = page
+	if page == "stash":
+		Stash.open()
 	_recycling = false
 	_marked = {}
 	_cutting = -1
@@ -122,6 +130,9 @@ func _rebuild() -> void:
 	elif _page == "gems":
 		_left = _panel(Vector2(60, 60), "Skill gems")
 		_fill_skills(_left.get_child(0))
+	elif _page == "stash":
+		_left = _panel(Vector2(60, 40), "Stash      shared by all your characters")
+		_fill_stash(_left.get_child(0))
 	else:
 		_left = _panel(Vector2(30, 30), "Equipment")
 		_fill_gear(_left.get_child(0))
@@ -733,7 +744,7 @@ func _fill_bag(list: VBoxContainer) -> void:
 	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
 	var gems := _bag_grid(list)
 	var hint := _text("Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
-			else "Left click: options and crafting.   Right click: use or wear.\nShift + left click: drop it on the ground.", 16, GREY)
+			else "Right click: put it into the stash.\nShift + left click: drop it on the ground." if _page == "stash" else "Left click: options and crafting.   Right click: use or wear.\nShift + left click: drop it on the ground.", 16, GREY)
 	hint.custom_minimum_size.x = BAG_WIDTH
 	list.add_child(hint)
 	for i in Gems.bag.size():
@@ -768,6 +779,27 @@ func _fill_bag(list: VBoxContainer) -> void:
 		place.add_child(button)
 
 
+func _fill_stash(list: VBoxContainer) -> void:
+	var grid := _bag_grid(list)
+	for i in Stash.items.size():
+		var item: Dictionary = Stash.items[i]
+		if item.is_empty():
+			grid.add_child(_square(CELL))
+			continue
+		var button := _item_button(item, CELL)
+		if item.count > 1:
+			button.text = str(item.count)
+		button.mouse_entered.connect(_show_hover.bind(button, item, "stash"))
+		button.mouse_exited.connect(_unhover)
+		var take := func() -> void:
+			Stash.take(i)
+			_rebuild()
+		button.pressed.connect(func() -> void: take.call_deferred())
+		button.gui_input.connect(_on_right_click.bind(take))
+		grid.add_child(button)
+	list.add_child(_text("Click an item here to take it. Right click an item in the bag to put it here.", 16, GREY))
+
+
 func _bag_grid(list: VBoxContainer) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
@@ -796,6 +828,10 @@ func _fill_recycling(row: HBoxContainer) -> void:
 			_craft_item = {}
 			_craft_result = {}
 			_rebuild())
+		if _page == "stash":
+			_action(row, "Equipment (C)", _open.bind("gear"))
+		else:
+			_action(row, "Stash", _open.bind("stash"))
 		return
 	_quality_button(row, "All", [0, 1, 2], Color(1.0, 0.75, 0.45))
 	_quality_button(row, "White", [0], Gear.RARITY_COLORS[0])
@@ -869,7 +905,9 @@ func _show_hover(button: Control, item: Dictionary, slot: Variant) -> void:
 	if _selected != null and is_same(_selected, slot):
 		return   # its details are already open
 	var hint := ""
-	if not _recycling:
+	if _page == "stash" and not _recycling:
+		hint = "Click: take it." if slot is String else "Right click: put it into the stash."
+	elif not _recycling:
 		if item.kind == "gear":
 			hint = "Left click: options and crafting.   Right click: %s." % ("take off" if slot is String else "wear")
 		else:
@@ -1216,6 +1254,10 @@ func _use_item(slot: int) -> void:
 	_selected = null
 	_craft_item = {}
 	_cutting = -1
+	if _page == "stash":
+		Stash.put(slot)
+		_rebuild.call_deferred()
+		return
 	if item.kind == "gear":
 		_page = "gear"
 		Gear.wear(slot)

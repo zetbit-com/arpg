@@ -10,6 +10,7 @@ const SAVE_FILE := "progress.cfg"
 var level := 1
 var xp := 0.0            # counted in kills
 var depth := 1           # the deepest endgame map that is open
+var tier := 0            # how hard the player wants it, see Tuning.tiers
 var stars := 0           # levels after the highest one, without end
 var star_points := {}    # what they are used for: name in Tuning.stars -> points
 var offers := 0          # counts opened maps, so the map device shows new ones after each
@@ -25,6 +26,7 @@ func load_character() -> void:
 	depth = 1
 	stars = 0
 	star_points = {}
+	tier = 0
 	offers = randi()
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
@@ -32,6 +34,7 @@ func load_character() -> void:
 		xp = file.get_value("hero", "xp", 0.0)
 		depth = file.get_value("hero", "depth", 1)
 		stars = file.get_value("hero", "stars", 0)
+		tier = clampi(file.get_value("hero", "tier", 0), 0, Tuning.tiers.size() - 1)
 		star_points = file.get_value("hero", "star_points", {})
 		offers = file.get_value("hero", "offers", offers)
 
@@ -43,6 +46,7 @@ func _save() -> void:
 	file.set_value("hero", "depth", depth)
 	file.set_value("hero", "offers", offers)
 	file.set_value("hero", "stars", stars)
+	file.set_value("hero", "tier", tier)
 	file.set_value("hero", "star_points", star_points)
 	file.save(Save.path(SAVE_FILE))
 	Save.note_level(level)
@@ -80,6 +84,11 @@ func finished_depth(done: int) -> void:
 		depth = done + 1
 		_save()
 		Gems.message.emit("Depth %d is open!" % depth)
+
+
+func choose_tier(which: int) -> void:
+	tier = clampi(which, 0, Tuning.tiers.size() - 1)
+	_save()
 
 
 # --- Star levels ---

@@ -1,0 +1,73 @@
+extends RefCounted
+## A big chest shared by all characters of this player. Opened from the bag, or at the chest in the hideout.
+
+const SIZE := 120
+
+static var items: Array = []
+
+
+## Test characters (F1) have a stash of their own, so they do not fill the real one.
+static func _file() -> String:
+	return Save.path("stash_test.cfg") if Save.info().get("test", false) else Save._start() + "stash.cfg"
+
+
+static func open() -> void:
+	items = []
+	var file := ConfigFile.new()
+	if file.load(_file()) == OK:
+		items = file.get_value("stash", "items", [])
+	items.resize(SIZE)
+	for i in SIZE:
+		if items[i] == null:
+			items[i] = {}
+
+
+static func _save() -> bool:
+	var file := ConfigFile.new()
+	file.set_value("stash", "items", items)
+	return file.save(_file()) == OK
+
+
+## A whole stack from the bag. It leaves the bag only after it is saved here.
+static func put(bag_slot: int) -> void:
+	var item: Dictionary = Gems.bag[bag_slot]
+	if item.is_empty():
+		return
+	var spot := _same(item)
+	if spot < 0 and items.find({}) < 0:
+		Gems.message.emit("Your stash is full")
+		return
+	if spot >= 0:
+		items[spot].count += item.count
+	else:
+		items[items.find({})] = item.duplicate(true)
+	if not _save():
+		Gems.message.emit("The stash could not be saved")
+		open()
+		return
+	Gems.bag[bag_slot] = {}
+	Sound.play("socket")
+	Gems.save_bag()
+
+
+static func take(spot: int) -> void:
+	var item: Dictionary = items[spot]
+	if item.is_empty():
+		return
+	if not Gems.add_item(item):
+		Gems.message.emit("Your bag is full")
+		return
+	items[spot] = {}
+	_save()
+	Sound.play("socket")
+
+
+static func _same(item: Dictionary) -> int:
+	if item.kind == "gear":
+		return -1
+	for i in items.size():
+		var other: Dictionary = items[i]
+		if not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
+				and Gems.sockets_of(other) == Gems.sockets_of(item):
+			return i
+	return -1

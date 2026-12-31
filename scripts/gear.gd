@@ -283,7 +283,7 @@ func roll_legendary(monster_level: int, worth: float) -> Dictionary:
 	if monster_level < Tuning.legendary_from:
 		return {}
 	var map := Tuning.at_level(Tuning.kills_for_level, mini(monster_level, Tuning.max_level)) * Tuning.map_worth
-	var luck: float = (1.0 + total("luck") / 100.0) * (1.0 + Tuning.depth_luck * Net.trip.depth)
+	var luck: float = (1.0 + total("luck") / 100.0) * (1.0 + Tuning.depth_luck * Net.trip.depth) * Net.mod("legendary")
 	return any_legendary(monster_level) if randf() < Tuning.legendary_per_map * luck * worth / map else {}
 
 

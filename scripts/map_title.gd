@@ -13,9 +13,11 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mark := "   Depth %d" % Net.trip.depth if Net.trip.depth > 0 else ("   +%d" % Net.challenge if Net.challenge > 0 else "")
+	if Net.trip.get("tier", 0) > 0 and not Net.at_home():
+		mark += "   " + Tuning.tiers[Net.trip.tier].name
 	_small = _text(map_name + mark, 18, Color(0.96, 0.88, 0.68))
 	_small.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	_small.offset_left = -300
+	_small.offset_left = -480
 	_small.offset_right = -24
 	_small.offset_top = 12
 	_small.offset_bottom = 40

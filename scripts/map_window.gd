@@ -54,6 +54,13 @@ func _build() -> void:
 		Net.open_map(_depth, {"seed": Net.offer(_depth, 0).seed + 77, "mods": ["gauntlet"]})
 		close.call())
 	list.add_child(special)
+	var hard := _button("Difficulty:   %s     (click to change)" % Tuning.tiers[Progress.tier].name, Color(0.20, 0.20, 0.26), 17)
+	hard.custom_minimum_size.y = 38
+	hard.tooltip_text = Tuning.tiers[Progress.tier].about
+	hard.pressed.connect(func() -> void:
+		Progress.choose_tier((Progress.tier + 1) % Tuning.tiers.size())
+		_build.call_deferred())
+	list.add_child(hard)
 	list.add_child(_text("Defeat the boss of your deepest map to open the next depth. Deeper maps have better loot.\nPress T in a map to come home. You can go back into it until you open another one.", 16, GREY, true))
 	var button := _button("Close", Color(0.13, 0.25, 0.42), 20)
 	button.pressed.connect(func() -> void: close.call())

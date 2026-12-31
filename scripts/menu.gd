@@ -94,9 +94,28 @@ func _show_main() -> void:
 		_button("New map" if Progress.level < Tuning.max_level else "Hideout", func() -> void:
 			_close()
 			Net.next_map())
+	if not Net.is_client():
+		_button("Difficulty:  " + Tuning.tiers[Progress.tier].name, _show_tiers)
 	_button("Options", _show_options)
 	_button("Check for updates", _show_update)
 	_button("Exit game", func() -> void: get_tree().quit())
+
+
+# --- Difficulty ---
+
+func _show_tiers() -> void:
+	_clear()
+	_line("How hard do you want it?", 26)
+	_line("From the next map on. You can change it at any time.", 18)
+	for i: int in Tuning.tiers.size():
+		var button := _make_button(Tuning.tiers[i].name, func() -> void:
+			Progress.choose_tier(i)
+			_show_tiers())
+		if i == Progress.tier:
+			button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+		_list.add_child(button)
+		_line(Tuning.tiers[i].about, 16)
+	_button("Back", _show_main)
 
 
 # --- Updates ---

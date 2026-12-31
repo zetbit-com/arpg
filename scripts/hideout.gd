@@ -5,6 +5,7 @@ const Shapes := preload("res://scripts/shapes.gd")
 const Effects := preload("res://scripts/effects.gd")
 const Torch := preload("res://scripts/torch.gd")
 const MapDevice := preload("res://scripts/map_device.gd")
+const StashChest := preload("res://scripts/stash_chest.gd")
 const Dummy := preload("res://scripts/training_dummy.gd")
 
 var hero: Node3D
@@ -26,6 +27,10 @@ func _ready() -> void:
 	for spot: Vector3 in [Vector3(-4.5, 0, -13), Vector3(4.5, 0, -13), Vector3(10.5, 0, -3)]:
 		_light_post(spot)
 	_crates(Vector3(11.0, 0, -12.5))
+	var chest := StashChest.new()
+	chest.position = Vector3(-4.6, 0, 0.5)
+	add_child(chest)
+	_block(chest.position, 0.8)
 	var dummy := Dummy.new()
 	dummy.hero = hero
 	dummy.map = map
