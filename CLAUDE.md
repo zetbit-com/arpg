@@ -87,6 +87,8 @@ better graphics and sound.
   `themes.gd` has the colors of each map theme (meadow, beach, snow, cave; the map seed picks one), `scenery.gd` trees and flowers,
   `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the Mage and Warrior and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
   Tall scenery never stands just south of the path, because the camera looks from there.
+- A raw support first shows the G window to pick the spell. If its 3 sockets are full, the new support always goes to the bag and the player decides (owner asked for this).
+- Skill gems in the bag can be recycled into a raw support gem (`recycle_tier`), but never the only skill gem, because a hero without one gets the next for certain.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.

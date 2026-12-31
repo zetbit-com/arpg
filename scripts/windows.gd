@@ -236,7 +236,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 	tier_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(tier_text)
 
-	var craft := _big_button("Craft     1 shard")
+	var craft := _big_button("Craft     (%d shard%s left)" % [Gems.shards, "" if Gems.shards == 1 else "s"])
 	craft.disabled = Gems.shards < 1
 	craft.pressed.connect(_craft)
 	side.add_child(craft)
@@ -321,7 +321,8 @@ func _wide_button(text: String, wide: float) -> Button:
 
 # --- Left side: socketed gems ---
 
-func _fill_skills(list: VBoxContainer) -> void:
+## With pick, a click chooses the spell that a new support is for.
+func _fill_skills(list: VBoxContainer, pick := false) -> void:
 	for i in Gems.skill_slots.size():
 		var skill: Dictionary = Gems.skill_slots[i]
 		var row := HBoxContainer.new()
@@ -331,12 +332,16 @@ func _fill_skills(list: VBoxContainer) -> void:
 			row.add_child(_square(72))
 			row.add_child(_text("Empty skill slot", 18, Color(0.5, 0.5, 0.55)))
 			continue
+		var on_click := _pick_spell.bind(skill.id) if pick else Gems.choose.bind(i)
 		var gem := _gem_button(Gems.SKILLS[skill.id].color, 72)
-		gem.pressed.connect(Gems.choose.bind(i))
-		gem.gui_input.connect(_on_right_click.bind(Gems.unsocket_skill.bind(i)))
+		gem.pressed.connect(on_click)
+		if pick:
+			_make_clickable(row, on_click)
+		else:
+			gem.gui_input.connect(_on_right_click.bind(Gems.unsocket_skill.bind(i)))
 		gem.mouse_entered.connect(func() -> void: tooltip.show_for(gem, Skills.describe(skill.id), _left))
 		gem.mouse_exited.connect(tooltip.hide_for)
-		if i == Gems.chosen:
+		if i == Gems.chosen and not pick:
 			_gold_border(gem)
 		row.add_child(gem)
 		var middle := VBoxContainer.new()
@@ -346,21 +351,52 @@ func _fill_skills(list: VBoxContainer) -> void:
 		if not Skills.fits_weapon(skill.id):
 			title += "  (needs a %s)" % Skills.WEAPONS[skill.id]
 		middle.add_child(_text(title, 22))
-		middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
+		var free: int = skill.supports.count("")
+		if not pick:
+			middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
+		elif free > 0:
+			middle.add_child(_text("%d empty socket%s" % [free, "" if free == 1 else "s"], 16, Color(0.35, 0.95, 0.4)))
+		else:
+			middle.add_child(_text("Sockets are full. The new support goes to your bag", 16, Color(1.0, 0.75, 0.4)))
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
 			var button := _square(56) if id == "" else _support_button(id, 56)
-			button.pressed.connect(Gems.choose.bind(i))
-			if i == Gems.chosen:
+			button.pressed.connect(on_click)
+			if i == Gems.chosen and not pick:
 				_gold_border(button)
 			if id != "":
-				button.gui_input.connect(_on_right_click.bind(Gems.unsocket_support.bind(i, socket)))
+				var hint := "Right click takes it out."
+				if pick:
+					hint = "Click to choose this spell."
+				else:
+					button.gui_input.connect(_on_right_click.bind(Gems.unsocket_support.bind(i, socket)))
 				button.mouse_entered.connect(func() -> void: tooltip.show_for(button, [
 						[Gems.support_name(id, skill.tiers[socket]), Gems.SUPPORTS[id].color.lightened(0.35)],
-						[Gems.support_text(id, skill.tiers[socket]), Color.WHITE], ["Right click takes it out.", GREY]], _left))
+						[Gems.support_text(id, skill.tiers[socket]), Color.WHITE], [hint, GREY]], _left))
 				button.mouse_exited.connect(tooltip.hide_for)
 			row.add_child(button)
+	if pick:
+		list.add_child(_text("Click the spell that should get the new support." if Gems.skill_slots.any(func(skill: Dictionary) -> bool: return not skill.is_empty()) \
+				else "You have no spell yet. Cut a raw skill gem and socket it first.", 16, GREY))
+		_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
+		return
 	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
+
+
+func _pick_spell(id: String) -> void:
+	_cut_for = id
+	_rebuild.call_deferred()
+
+
+## The whole row reacts to the mouse, not only the gem.
+func _make_clickable(row: Control, action: Callable) -> void:
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	row.mouse_entered.connect(func() -> void: row.modulate = Color(1.25, 1.25, 1.25))
+	row.mouse_exited.connect(func() -> void: row.modulate = Color.WHITE)
+	row.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			action.call())
 
 
 func _stats_text(id: String) -> String:
@@ -382,7 +418,7 @@ func _fill_cutting() -> void:
 		_list_skills(_left.get_child(0), raw)
 	elif _cut_for == "":
 		_left = _panel(Vector2(60, 60), "Which spell is this support for?")
-		_list_spells_to_support(_left.get_child(0))
+		_fill_skills(_left.get_child(0), true)
 	else:
 		_left = _panel(Vector2(30, 40), "Supports for " + Gems.SKILLS[_cut_for].name)
 		_list_supports(_left.get_child(0))
@@ -402,28 +438,13 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
 
 
-func _list_spells_to_support(list: VBoxContainer) -> void:
-	var any := false
-	for skill: Dictionary in Gems.skill_slots:
-		if skill.is_empty():
-			continue
-		any = true
-		var free: int = skill.supports.count("")
-		_add_choice(list, "%s, level %d\n%s" % [Gems.SKILLS[skill.id].name, skill.level,
-				"%d of 3 sockets free" % free if free > 0 else "All 3 sockets are used, the new support will go to your bag"],
-				Gems.SKILLS[skill.id].color, false, func() -> void:
-					_cut_for = skill.id
-					_rebuild.call_deferred())
-	if not any:
-		list.add_child(_text("You have no spell yet. Cut a raw skill gem and socket it first.", 18, GREY))
-	_add_choice(list, "Back", Color.WHITE, false, _open.bind(_page))
-
-
 ## One row for each tier, with the supports that start to exist there.
 ## Tiers that are too good for this gem are not shown.
 func _list_supports(list: VBoxContainer) -> void:
 	var tier: int = Gems.bag[_cutting].level
 	list.add_child(_text("Your gem is tier %d, so any of these becomes a T%d support." % [tier, tier], 17, GREY))
+	if not Gems.socketed_skill(_cut_for).supports.has(""):
+		list.add_child(_text("All 3 sockets are full, so the new support goes to your bag.", 17, Color(1.0, 0.75, 0.4)))
 	for row_tier in range(7, tier - 1, -1):
 		var ids: Array = Gems.SKILLS[_cut_for].supports.filter(func(id: String) -> bool:
 			return Tuning.supports[id].from == row_tier)
@@ -468,16 +489,18 @@ func _support_tile(id: String, tier: int) -> Button:
 	var skill := Gems.socketed_skill(_cut_for)
 	var place: int = skill.supports.find(id)
 	var result := Gems.cut_result(id, tier, _cut_for)
+	var full: bool = not skill.supports.has("")
 	var tile := _square(104)
 	tile.custom_minimum_size.x = 140
 	var color: Color = Gems.SUPPORTS[id].color
 	tile.draw.connect(func() -> void: _draw_support(tile, id, Vector2(70, 34), 25.0))
 	var note := ""
-	var last := ["Click to make it.", GREY]
+	var last := ["Click to make it. It goes to your bag." if full else "Click to make it.", GREY]
 	match result:
 		"upgrade":
 			note = "T%d  >  T%d" % [skill.tiers[place], tier]
-			last = ["Click to upgrade yours from T%d to T%d." % [skill.tiers[place], tier], Color(0.35, 0.95, 0.4)]
+			last = ["Better than your T%d. It goes to your bag, right click it there to swap them." % skill.tiers[place] if full
+					else "Click to upgrade yours from T%d to T%d." % [skill.tiers[place], tier], Color(0.35, 0.95, 0.4)]
 		"have":
 			note = "you have T%d" % skill.tiers[place]
 			last = ["Yours is already T%d." % skill.tiers[place], GREY]
@@ -781,6 +804,8 @@ func _add_actions(list: VBoxContainer) -> void:
 			_action(row, "Break (1 shard)" if item.rarity == 2 else "Destroy", _break_selected)
 	else:
 		_action(row, "Cut" if item.kind.begins_with("raw") else "Socket", _use_item.bind(_selected))
+		if item.kind in ["skill", "raw_skill"]:
+			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
 
 
 func _action(row: HBoxContainer, text: String, action: Callable) -> void:

@@ -273,19 +273,20 @@ func cut_result(id: String, tier: int, spell: String) -> String:
 	return "upgrade" if tier < skill.tiers[place] else "have"
 
 
-## The new support goes straight into the spell it was cut for, or to the bag if that is full.
-## A better tier takes the place of the same support, and the old one goes to the bag.
+## The new support goes straight into the spell it was cut for, or takes the place of a worse one
+## of the same kind. If all sockets of the spell are used it goes to the bag, and the player decides.
 func cut_support(bag_slot: int, id: String, spell: String) -> void:
 	var tier: int = bag[bag_slot].level
 	var skill := socketed_skill(spell)
 	var place: int = skill.supports.find(id)
 	var to_bag := {}
-	if place >= 0:
+	if not skill.supports.has(""):
+		place = -1
+		to_bag = {"kind": "support", "id": id, "level": tier}
+	elif place >= 0:
 		to_bag = {"kind": "support", "id": id, "level": skill.tiers[place]}
 	else:
 		place = skill.supports.find("")
-		if place < 0:
-			to_bag = {"kind": "support", "id": id, "level": tier}
 	if not to_bag.is_empty() and bag[bag_slot].count > 1 and not has_room(to_bag):
 		message.emit("Your bag is full")
 		return
@@ -299,6 +300,33 @@ func cut_support(bag_slot: int, id: String, spell: String) -> void:
 	else:
 		add_item(to_bag)
 		message.emit("%s is in your bag" % item_name(to_bag))
+
+
+## The support tier a skill gem turns into: what fits the monsters that drop such a gem.
+## T1 only drops, it never comes from recycling.
+func recycle_tier(gem_level: int) -> int:
+	return maxi(Gear.best_tier(1 + roundi((gem_level - 1) * Tuning.gem_level_every)), 2)
+
+
+## Turns one skill gem from the bag into a raw support gem.
+func recycle(bag_slot: int) -> void:
+	var gems := 0
+	for skill: Dictionary in skill_slots:
+		gems += 0 if skill.is_empty() else 1
+	for item: Dictionary in bag:
+		if item.get("kind", "") in ["skill", "raw_skill"]:
+			gems += item.count
+	if gems <= 1:
+		message.emit("This is your only skill gem. Keep it")
+		return
+	var gem := {"kind": "raw_support", "id": "", "level": recycle_tier(bag[bag_slot].level)}
+	if bag[bag_slot].count > 1 and not has_room(gem):
+		message.emit("Your bag is full")
+		return
+	Sound.play("cut")
+	_take_one(bag_slot)
+	add_item(gem)
+	message.emit("You got a %s" % item_name(gem))
 
 
 # --- Sockets ---
