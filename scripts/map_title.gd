@@ -1,9 +1,11 @@
 extends Control
 ## The name of the map: big on the screen for a moment when you enter, and small above the minimap.
+## Below the minimap: the time of day of this computer.
 
 var map_name := ""
 var _big: Control
 var _small: Label
+var _clock: Label
 var _started := false
 
 
@@ -18,11 +20,21 @@ func _ready() -> void:
 	_small.offset_bottom = 40
 	_small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_child(_small)
+	_clock = _text("", 18, Color(0.88, 0.88, 0.93))
+	_clock.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_clock.offset_left = -254
+	_clock.offset_right = -24
+	_clock.offset_top = 278   # the minimap ends at 274
+	_clock.offset_bottom = 304
+	add_child(_clock)
 
 
 ## Waits until no menu is open, so it is not missed behind the start menu.
 func _process(_delta: float) -> void:
 	_small.visible = Net.menu_open == ""
+	_clock.visible = _small.visible
+	var now := Time.get_time_dict_from_system()
+	_clock.text = "%02d:%02d" % [now.hour, now.minute]
 	if _started or Net.menu_open != "":
 		return
 	_started = true

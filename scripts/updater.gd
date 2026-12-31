@@ -42,10 +42,11 @@ static var shell := "powershell.exe"
 static var forced := false
 
 var at_start: Callable           # is the start menu still open?
-var _http := HTTPRequest.new()
-var _text := Label.new()
-var _bar := ProgressBar.new()
-var _skip := Button.new()
+# Made in _build, only when they are needed:
+var _http: HTTPRequest
+var _text: Label
+var _bar: ProgressBar
+var _skip: Button
 var _tag := ""
 var _size := 1
 var _loading := false
@@ -63,6 +64,10 @@ func _ready() -> void:
 
 
 func _build() -> void:
+	_http = HTTPRequest.new()
+	_text = Label.new()
+	_bar = ProgressBar.new()
+	_skip = Button.new()
 	color = Color(0.02, 0.02, 0.05, 0.93)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
