@@ -2,6 +2,7 @@ extends Node3D
 ## Trees, bushes, stones, flowers and so on. Only to look at: the map itself blocks the way.
 ## All pieces of the same shape are drawn together, so many of them cost little.
 
+const Torch := preload("res://scripts/torch.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 
 var theme := ""
@@ -25,8 +26,25 @@ func _ready() -> void:
 	for cell: Vector2i in floor_cells:
 		if not rocks.has(cell) and _dice.randf() < 0.3:
 			_decorate(_spot(cell) + _off(0.9))
+	if theme == "cave":
+		_hang_torches()
 	_draw_all(_big, true)
 	_draw_all(_small, false)
+
+
+## On walls that face the camera, not too close to each other.
+func _hang_torches() -> void:
+	var spots: Array[Vector3] = []
+	for cell: Vector2i in edge:
+		if not floor_cells.has(cell + Vector2i(0, 1)) or spots.size() >= 22:
+			continue
+		var spot := _spot(cell) + Vector3(0, 0.95, 1.0)
+		if spots.any(func(other: Vector3) -> bool: return other.distance_to(spot) < 11.0):
+			continue
+		spots.append(spot)
+		var torch := Torch.new()
+		torch.position = spot
+		add_child(torch)
 
 
 func _spot(cell: Vector2i) -> Vector3:

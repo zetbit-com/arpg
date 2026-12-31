@@ -76,7 +76,7 @@ func _land() -> void:
 	Effects.burst(world, global_position + Vector3.UP * 0.3, Color(0.85, 0.97, 1.0), Color(0.5, 0.8, 1.0, 0.5), 22, 6.0 + stats.blast * 1.5, 0.24, 0.7, 14.0, "cone")
 	Effects.burst(world, global_position + Vector3.UP * 0.2, Color(0.9, 0.96, 1.0, 0.6), Color(0.8, 0.9, 1.0, 0.0), 10, 3.5, 0.7, 0.7, 0.0)
 	Effects.wave(world, global_position, stats.blast * 1.05, Color(0.8, 0.95, 1.0, 0.95), 0.35)
-	Effects.mark(world, global_position, stats.blast * 0.8, Color(0.6, 0.87, 1.0, 0.5), 2.0)
+	Effects.frost(world, global_position, stats.blast, 4.0)
 	Effects.spikes(world, global_position, stats.blast * 0.55, 8, 0.6)
 	Effects.flash(world, global_position + Vector3.UP, Color(0.5, 0.8, 1.0), stats.blast * 3.0, 5.0)
 	_ball.visible = false

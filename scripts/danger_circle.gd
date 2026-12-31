@@ -10,6 +10,7 @@ var _fill: MeshInstance3D
 
 
 func _ready() -> void:
+	add_to_group("circles")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_left = time
 	_disc(Color(1.0, 0.15, 0.08, 0.22), radius, 0.03)

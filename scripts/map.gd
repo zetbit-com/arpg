@@ -10,50 +10,87 @@ const WALL_HEIGHT := 1.3
 const Themes := preload("res://scripts/themes.gd")
 const Scenery := preload("res://scripts/scenery.gd")
 
-## Flat patches of two colors on top, one color on the sides. The halls also have tiles.
-const GROUND_SHADER := """
-shader_type spatial;
-uniform vec3 color_a : source_color;
-uniform vec3 color_b : source_color;
-uniform vec3 side : source_color;
-uniform float lines;
+const Grass := preload("res://scripts/grass.gd")
+const Ambience := preload("res://scripts/ambience.gd")
+
+const SHARED := """
+uniform sampler2D guide : filter_linear, repeat_disable;   // red: walked trail, green: walls, blue: land
+uniform vec4 guide_area;
 varying vec3 world;
-varying float up;
-void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up = NORMAL.y; }
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
 float soft(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = smoothstep(0.0, 1.0, fract(p));
 	return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
 }
+"""
+## Flat patches of two colors, a walked trail, darker next to walls. The halls also have tiles.
+const GROUND_SHADER := """
+shader_type spatial;
+""" + SHARED + """
+uniform vec3 color_a : source_color;
+uniform vec3 color_b : source_color;
+uniform vec3 trail_color : source_color;
+uniform vec3 side : source_color;
+uniform float lines;
+uniform float clouds;
+uniform float is_floor;
+uniform float top_height;
+varying float up;
+void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; up = NORMAL.y; }
 void fragment() {
-	float patches = smoothstep(0.47, 0.53, soft(world.xz * 0.35) * 0.65 + soft(world.xz * 1.3) * 0.35);
-	vec2 cell = world.xz / 2.0;
+	vec2 p = world.xz;
+	float patches = smoothstep(0.47, 0.53, soft(p * 0.35) * 0.65 + soft(p * 1.3) * 0.35);
+	vec2 cell = p / 2.0;
 	vec2 edge = abs(fract(cell - 0.5) - 0.5) / fwidth(cell);
 	float line = (1.0 - clamp(min(edge.x, edge.y), 0.0, 1.0)) * lines;
-	vec3 color = mix(color_a, color_b, mix(patches, dice(floor(cell)), lines));
-	color = mix(color, color_a * 0.55, line * 0.7);
-	ALBEDO = mix(side, color, step(0.5, up));
+	vec3 color = mix(color_a, color_b, mix(patches, dice(floor(cell + 0.5)), lines));
+	vec3 marks = texture(guide, (p - guide_area.xy) / guide_area.zw).rgb;
+	float walked = smoothstep(0.42, 0.56, marks.r + (soft(p * 1.6) - 0.5) * 0.55) * is_floor;
+	color = mix(color, trail_color * (0.93 + 0.14 * soft(p * 3.0)), walked * mix(1.0, 0.55, lines));
+	// Small spots, so big areas are not empty.
+	float spot = step(0.975, dice(floor(p * 5.0))) * smoothstep(0.32, 0.22, length(fract(p * 5.0) - 0.5));
+	color *= 1.0 - spot * 0.16;
+	color = mix(color, color_a * 0.5, line * 0.7);
+	color *= 1.0 - smoothstep(0.1, 0.75, marks.g) * 0.42 * is_floor;
+	// The side of a wall: layers of earth, and the top hangs over a bit.
+	float layer = soft(vec2((p.x + p.y) * 0.8, world.y * 5.0));
+	vec3 wall = side * (0.72 + 0.4 * smoothstep(0.35, 0.65, layer)) * mix(0.6, 1.0, smoothstep(0.0, 0.7, world.y));
+	float hang = top_height - 0.14 - soft(vec2((p.x + p.y) * 2.6, 0.0)) * 0.24;
+	wall = mix(wall, color * 0.86, step(hang, world.y) * (1.0 - lines));
+	color = mix(wall, color, step(0.5, up));
+	color *= 1.0 - clouds * smoothstep(0.42, 0.68, soft(p * 0.07 + TIME * vec2(0.035, 0.018)));
+	ALBEDO = color;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 """
 const WATER_SHADER := """
 shader_type spatial;
+""" + SHARED + """
 uniform vec3 color_a : source_color;
 uniform vec3 color_b : source_color;
-varying vec3 world;
 void vertex() { world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = world.xz * 0.55;
 	p += vec2(sin(p.y * 1.3 + TIME * 0.7), cos(p.x * 1.1 + TIME * 0.6)) * 0.6;
 	float waves = sin(p.x * 1.7 + TIME * 0.5) * cos(p.y * 1.9 - TIME * 0.4);
 	float foam = 1.0 - smoothstep(0.03, 0.06, abs(waves - 0.35));
-	ALBEDO = mix(mix(color_a, color_b, smoothstep(-0.05, 0.05, waves)), vec3(0.80, 0.94, 0.97), foam * 0.7);
+	vec3 color = mix(color_a, color_b, smoothstep(-0.05, 0.05, waves));
+	// Light and shallow at the shore, with foam that comes and goes.
+	float shore = texture(guide, (world.xz - guide_area.xy) / guide_area.zw).b;
+	color = mix(color, vec3(0.42, 0.82, 0.80), smoothstep(0.02, 0.7, shore) * 0.75);
+	float edge = shore + (soft(world.xz * 1.4 + TIME * 0.25) - 0.5) * 0.3 + sin(TIME * 0.9) * 0.05;
+	float surf = smoothstep(0.42, 0.47, edge) + (smoothstep(0.17, 0.2, edge) - smoothstep(0.23, 0.26, edge)) * 0.7;
+	color = mix(color, vec3(0.95, 0.99, 1.0), clamp(max(surf * 0.9, foam * 0.45), 0.0, 1.0));
+	// Glints of the sun.
+	float glint = step(0.985, dice(floor(world.xz * 3.0) + floor(TIME * 1.5)));
+	ALBEDO = color + glint * 0.35;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
 }
 """
+const GUIDE_MARGIN := 24.0     # metres around the path
 
 var theme := Themes.current()
 var path := PackedVector3Array()      # middle of the path, one point every 2 metres
@@ -64,6 +101,9 @@ var shape := ""
 static var forced_shape := ""         # only for testing
 var _ways := AStarGrid2D.new()
 var _floor := {}
+var _guide: Image
+var _guide_area := Rect2()
+var _guide_texture: ImageTexture
 var _rocks := {}
 
 
@@ -74,6 +114,7 @@ func _ready() -> void:
 	_place_packs()
 	_place_chests()
 	_prepare_ways()
+	_draw_guide()
 	_build_floor()
 	_build_walls()
 
@@ -307,6 +348,46 @@ func _spot_of(cell: Vector2i) -> Vector3:
 
 # --- Building ---
 
+## A small picture of the map for the shaders: one pixel for each metre.
+func _draw_guide() -> void:
+	var cells := _ways.region
+	_guide_area = Rect2(Vector2(cells.position) * CELL - Vector2.ONE * GUIDE_MARGIN, Vector2(cells.size) * CELL + Vector2.ONE * GUIDE_MARGIN * 2.0)
+	var wide := int(_guide_area.size.x)
+	var tall := int(_guide_area.size.y)
+	_guide = Image.create(wide, tall, false, Image.FORMAT_RGBA8)
+	_guide.fill(Color(0, 1, 0))
+	var land := _floor.duplicate()
+	land.merge(_edge_cells())
+	for cell: Vector2i in land:
+		var corner := Vector2(cell) * CELL - Vector2.ONE - _guide_area.position
+		var open := _floor.has(cell) and not _rocks.has(cell)
+		_guide.fill_rect(Rect2i(int(corner.x), int(corner.y), 2, 2), Color(0, 0.0 if open else 1.0, 1))
+	# Blur it a bit.
+	_guide.resize(wide / 2, tall / 2, Image.INTERPOLATE_BILINEAR)
+	_guide.resize(wide, tall, Image.INTERPOLATE_CUBIC)
+	for line: PackedVector3Array in [path] + branches:
+		for i in line.size():
+			# The trail winds a little.
+			var way: Vector3 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().cross(Vector3.UP)
+			_stamp_trail(line[i] + way * sin(i * 0.33) * 1.1)
+	_guide_texture = ImageTexture.create_from_image(_guide)
+
+
+func _stamp_trail(spot: Vector3) -> void:
+	var middle := Vector2(spot.x, spot.z) - _guide_area.position
+	for x in range(int(middle.x) - 3, int(middle.x) + 5):
+		for y in range(int(middle.y) - 3, int(middle.y) + 5):
+			var far := Vector2(x + 0.5, y + 0.5).distance_to(middle)
+			var old := _guide.get_pixel(x, y)
+			old.r = maxf(old.r, clampf(1.0 - far / 3.4, 0.0, 1.0))
+			_guide.set_pixel(x, y, old)
+
+
+func trail_at(spot: Vector3) -> float:
+	return _guide.get_pixel(int(spot.x - _guide_area.position.x), int(spot.z - _guide_area.position.y)).r
+
+
+
 func _build_floor() -> void:
 	var look: Dictionary = Themes.ALL[theme]
 	var ground := _floor.duplicate()
@@ -315,7 +396,7 @@ func _build_floor() -> void:
 	var boxes: Array[Transform3D] = []
 	for area in _merge(ground):
 		boxes.append(_box_transform(area, 1.0, -0.5))
-	_add_boxes(boxes, _shader(GROUND_SHADER, look.ground, look.ground[0].darkened(0.2), look.lines))
+	_add_boxes(boxes, _ground(look.ground, look.ground[0].darkened(0.2), look.lines, 1.0))
 
 
 ## The wall cells that touch the floor.
@@ -362,7 +443,7 @@ func _build_walls() -> void:
 		var rock_boxes: Array[Transform3D] = []
 		for area in _merge(rock):
 			rock_boxes.append(_box_transform(area, WALL_HEIGHT, WALL_HEIGHT / 2.0))
-		_add_boxes(rock_boxes, _shader(GROUND_SHADER, look.wall_top, look.wall_side, 0.0))
+		_add_boxes(rock_boxes, _ground(look.wall_top, look.wall_side, 0.0, 0.0))
 
 	var scenery := Scenery.new()
 	scenery.theme = theme
@@ -373,6 +454,18 @@ func _build_walls() -> void:
 	scenery.outside = rock
 	scenery.top = WALL_HEIGHT
 	add_child(scenery)
+
+	var grass := Grass.new()
+	grass.theme = theme
+	grass.floor_cells = _floor
+	grass.rocks = _rocks
+	grass.edge = wall
+	grass.top = WALL_HEIGHT
+	grass.trail_at = trail_at
+	add_child(grass)
+	var ambience := Ambience.new()
+	ambience.theme = theme
+	add_child(ambience)
 
 
 func _build_sea(look: Dictionary) -> void:
@@ -386,16 +479,27 @@ func _build_sea(look: Dictionary) -> void:
 	add_child(sea)
 
 
-func _shader(code: String, colors: Array, side := Color.BLACK, lines := 0.0) -> ShaderMaterial:
+func _ground(colors: Array, side: Color, lines: float, is_floor: float) -> ShaderMaterial:
+	var material := _shader(GROUND_SHADER, colors)
+	var look: Dictionary = Themes.ALL[theme]
+	material.set_shader_parameter("side", side)
+	material.set_shader_parameter("lines", lines)
+	material.set_shader_parameter("is_floor", is_floor)
+	material.set_shader_parameter("trail_color", look.trail)
+	material.set_shader_parameter("clouds", look.clouds)
+	material.set_shader_parameter("top_height", WALL_HEIGHT)
+	return material
+
+
+func _shader(code: String, colors: Array) -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = code
 	var material := ShaderMaterial.new()
 	material.shader = shader
 	material.set_shader_parameter("color_a", colors[0])
 	material.set_shader_parameter("color_b", colors[1])
-	if code == GROUND_SHADER:
-		material.set_shader_parameter("side", side)
-		material.set_shader_parameter("lines", lines)
+	material.set_shader_parameter("guide", _guide_texture)
+	material.set_shader_parameter("guide_area", Vector4(_guide_area.position.x, _guide_area.position.y, _guide_area.size.x, _guide_area.size.y))
 	return material
 
 

@@ -27,7 +27,7 @@ func _ready() -> void:
 	var world := get_parent()
 	Effects.spikes.call_deferred(world, global_position, stats.blast, 10 + int(stats.blast * 3.0), 0.55)
 	Effects.burst.call_deferred(world, global_position + Vector3.DOWN * 0.4, Color(0.95, 1.0, 1.0), Color(0.6, 0.85, 1.0, 0.0), 22, 3.0 + stats.blast * 1.3, 0.13, 0.6, 5.0)
-	Effects.mark.call_deferred(world, global_position, stats.blast * 0.95, Color(0.7, 0.92, 1.0, 0.35), 1.4)
+	Effects.frost.call_deferred(world, global_position, stats.blast)
 
 
 func _show_ring() -> void:

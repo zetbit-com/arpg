@@ -4,7 +4,7 @@ extends RefCounted
 const Shapes := preload("res://scripts/shapes.gd")
 
 
-static func _particles(color: Color, end: Color, count: int, size: float, life: float, shape := "ball") -> CPUParticles3D:
+static func particles(color: Color, end: Color, count: int, size: float, life: float, shape := "ball") -> CPUParticles3D:
 	var dust := CPUParticles3D.new()
 	dust.amount = count
 	dust.lifetime = life
@@ -15,6 +15,7 @@ static func _particles(color: Color, end: Color, count: int, size: float, life: 
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = Color(1.5, 1.5, 1.5)   # brighter than white makes it glow
 	dust.material_override = paint
 	dust.scale_amount_min = size * 0.6
 	dust.scale_amount_max = size
@@ -32,7 +33,7 @@ static func _particles(color: Color, end: Color, count: int, size: float, life: 
 ## Everything flies out at once.
 static func burst(world: Node, spot: Vector3, color: Color, end: Color, count: int, speed: float, size: float,
 		life := 0.45, fall := 9.0, shape := "ball") -> void:
-	var dust := _particles(color, end, count, size, life, shape)
+	var dust := particles(color, end, count, size, life, shape)
 	dust.one_shot = true
 	dust.explosiveness = 1.0
 	dust.direction = Vector3.UP
@@ -49,7 +50,7 @@ static func burst(world: Node, spot: Vector3, color: Color, end: Color, count: i
 
 ## Follows its parent and leaves pieces behind.
 static func trail(parent: Node3D, color: Color, end: Color, count: int, size: float, life := 0.35, rise := 1.5) -> CPUParticles3D:
-	var dust := _particles(color, end, count, size, life)
+	var dust := particles(color, end, count, size, life)
 	dust.local_coords = false
 	dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	dust.emission_sphere_radius = size * 0.8
@@ -69,14 +70,111 @@ static func let_go(dust: CPUParticles3D, world: Node) -> void:
 	dust.get_tree().create_timer(dust.lifetime + 0.1, false).timeout.connect(dust.queue_free)
 
 
-## A flat round mark on the ground that fades.
+const MARK_SHADER := """
+shader_type spatial;
+render_mode unshaded, shadows_disabled, depth_draw_never;
+uniform vec4 color : source_color;
+uniform float odd;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); }
+float soft(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float far = length(p) + (soft(p * 3.5 + odd) - 0.5) * 0.5 + (soft(p * 9.0 + odd) - 0.5) * 0.18;
+	ALBEDO = color.rgb;
+	ALPHA = color.a * (1.0 - smoothstep(0.55, 0.88, far));
+}
+"""
+static var _mark_shader: Shader
+
+
+## A mark on the ground with a rough edge, that fades.
 static func mark(world: Node, spot: Vector3, radius: float, color: Color, time: float) -> void:
-	var paint := _see_through(color)
-	var disc := Shapes.part(world as Node3D, "stick", Vector3(spot.x, randf_range(0.012, 0.03), spot.z), Vector3(radius, 0.004, radius), paint)
+	if _mark_shader == null:
+		_mark_shader = Shader.new()
+		_mark_shader.code = MARK_SHADER
+	var paint := ShaderMaterial.new()
+	paint.shader = _mark_shader
+	paint.set_shader_parameter("color", color)
+	paint.set_shader_parameter("odd", randf() * 50.0)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * radius * 2.4
+	var disc := MeshInstance3D.new()
+	disc.mesh = plane
+	disc.material_override = paint
+	disc.position = Vector3(spot.x, randf_range(0.012, 0.028), spot.z)
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(disc)
 	var tween := disc.create_tween()
-	tween.tween_property(paint, "albedo_color:a", 0.0, time * 0.6).set_delay(time * 0.4)
+	tween.tween_property(paint, "shader_parameter/color", Color(color, 0.0), time * 0.5).set_delay(time * 0.5)
 	tween.tween_callback(disc.queue_free)
+
+
+## Flames that stand on the ground for a moment, with smoke and a flickering light.
+static func ground_fire(world: Node, spot: Vector3, radius: float, time: float) -> void:
+	var place := Vector3(spot.x, 0.15, spot.z)
+	var fire := particles(Color(1.0, 0.85, 0.3, 0.95), Color(0.95, 0.12, 0.02, 0.0), int(18 + radius * 16), 0.3, 0.6)
+	var smoke := particles(Color(0.2, 0.18, 0.18, 0.0), Color(0.3, 0.3, 0.3, 0.0), int(6 + radius * 4), 0.55, 1.6)
+	smoke.color_ramp.add_point(0.3, Color(0.22, 0.2, 0.2, 0.32))
+	for dust: CPUParticles3D in [fire, smoke]:
+		dust.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		dust.emission_sphere_radius = radius * 0.8
+		dust.direction = Vector3.UP
+		dust.spread = 15.0
+		dust.initial_velocity_min = 0.6
+		dust.initial_velocity_max = 1.6
+		dust.gravity = Vector3(0.6, 2.2, 0)
+		# Flat on the ground instead of a ball.
+		dust.scale.y = 0.12
+		dust.local_coords = false
+		dust.position = place
+		world.add_child(dust)
+	var light := OmniLight3D.new()
+	light.light_color = Color(1.0, 0.5, 0.15)
+	light.omni_range = radius * 2.0 + 3.0
+	light.position = place + Vector3.UP
+	light.light_energy = 0.0
+	world.add_child(light)
+	var tween := light.create_tween()
+	tween.tween_property(light, "light_energy", 2.2, 0.3)
+	for i in int(time / 0.2):
+		tween.tween_property(light, "light_energy", randf_range(1.3, 2.4), 0.2)
+	tween.tween_callback(func() -> void:
+		fire.emitting = false
+		smoke.emitting = false)
+	tween.tween_property(light, "light_energy", 0.0, 0.5)
+	tween.tween_interval(1.6)
+	tween.tween_callback(func() -> void:
+		fire.queue_free()
+		smoke.queue_free()
+		light.queue_free())
+
+
+## What heat does to the ground: burns grass, melts snow, blackens the rest.
+static func scorch(world: Node, spot: Vector3, radius: float) -> void:
+	match world.get_map().theme:
+		"snow":
+			mark(world, spot, radius * 0.9, Color(0.36, 0.38, 0.42, 0.8), 14.0)
+			burst(world, spot, Color(1, 1, 1, 0.55), Color(1, 1, 1, 0.0), 9, 1.8, 0.7, 1.1, -2.5)
+		"cave":
+			mark(world, spot, radius * 0.8, Color(0.03, 0.02, 0.02, 0.7), 8.0)
+			mark(world, spot, radius * 0.5, Color(1.0, 0.35, 0.05, 0.75), 1.6)
+		_:
+			mark(world, spot, radius * 0.7, Color(0.09, 0.06, 0.05, 0.6), 8.0)
+	var grass := world.get_tree().get_first_node_in_group("grass")
+	if grass:
+		grass.burn(spot, radius)
+
+
+## What cold does to the ground: a sheet of ice, and frost on the grass.
+static func frost(world: Node, spot: Vector3, radius: float, time := 3.0) -> void:
+	mark(world, spot, radius, Color(0.68, 0.90, 1.0, 0.5), time)
+	var grass := world.get_tree().get_first_node_in_group("grass")
+	if grass:
+		grass.freeze(spot, radius)
 
 
 ## A ring that runs over the ground.

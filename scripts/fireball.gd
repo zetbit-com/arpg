@@ -138,7 +138,7 @@ func _show_sparks() -> void:
 	Effects.burst(world, global_position, Color(1.0, 0.9, 0.35), Color(1.0, 0.25, 0.05, 0.2), 16, 5.0 + stats.blast * 1.5, 0.22, 0.45)
 	Effects.burst(world, global_position, Color(0.3, 0.26, 0.26, 0.6), Color(0.2, 0.2, 0.2, 0.0), 7, 2.2, 0.6, 0.8, -2.0)
 	Effects.wave(world, global_position, stats.blast, Color(1.0, 0.7, 0.25, 0.9))
-	Effects.mark(world, global_position, stats.blast * 0.55, Color(0.1, 0.06, 0.05, 0.45), 2.5)
+	Effects.scorch(world, global_position, stats.blast)
 	Effects.flash(world, global_position, stats.color, stats.blast * 3.0)
 
 

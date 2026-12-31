@@ -121,6 +121,15 @@ func _build_light() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = look.shade
 	env.ambient_light_energy = look.shade_power
+	# Only things brighter than white glow: fire, lightning, magic.
+	env.glow_enabled = true
+	env.glow_intensity = 0.7
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.05
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.04
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
