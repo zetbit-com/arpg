@@ -34,9 +34,9 @@ func _list_path() -> String:
 	return _start() + "characters.cfg"
 
 
-## Settings belong to the player, everything else to the character.
+## Settings and the book of legends belong to the player, everything else to the character.
 func path(file: String) -> String:
-	if file == "settings.cfg":
+	if file in ["settings.cfg", "legends.cfg"]:
 		return _start() + file
 	return "%scharacters/%s/%s" % [_start(), current if current != "" else "none", file]
 

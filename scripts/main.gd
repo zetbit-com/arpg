@@ -4,6 +4,7 @@ extends Node3D
 const Themes := preload("res://scripts/themes.gd")
 const Map := preload("res://scripts/map.gd")
 const Chest := preload("res://scripts/chest.gd")
+const Shrine := preload("res://scripts/shrine.gd")
 const Portal := preload("res://scripts/portal.gd")
 const Hero := preload("res://scripts/hero.gd")
 const Boss := preload("res://scripts/boss.gd")
@@ -56,6 +57,19 @@ func _ready() -> void:
 		boss.defeated.connect(_boss_down)
 		add_child(boss)
 
+	if Net.trip.mods.has("gauntlet"):   # five more bosses, spread over the whole path
+		var last: Node3D = get_tree().get_first_node_in_group("boss")
+		var names := Boss.BOSSES.keys().filter(func(who: String) -> bool: return who != last.title)
+		names.shuffle()
+		for i in names.size():
+			var boss := Boss.new()
+			boss.become(names[i])
+			boss.hero = _hero
+			boss.map = _map
+			boss.position = _map.path[int(_map.path.size() * (0.17 + 0.14 * i))]
+			boss.defeated.connect(_boss_down)
+			add_child(boss)
+
 	for spot: Vector3 in _map.chests:
 		var chest := Chest.new()
 		chest.hero = _hero
@@ -63,6 +77,15 @@ func _ready() -> void:
 		chest.number = _map.chests.find(spot)
 		chest.position = spot
 		add_child(chest)
+
+	for i in _map.shrines.size():
+		if not Net.opened_chests.has("shrine%d" % i):
+			var shrine := Shrine.new()
+			shrine.hero = _hero
+			shrine.number = i
+			shrine.gift = _map.shrines[i][1]
+			shrine.position = _map.shrines[i][0]
+			add_child(shrine)
 
 	for i in _map.events.size():
 		var event: Node3D = EVENTS[_map.events[i][0]].new()

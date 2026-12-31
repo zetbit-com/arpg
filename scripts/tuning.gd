@@ -79,8 +79,8 @@ var skills := {
 	"vault": {"damage": 1.1, "mana": 14.0, "time": 0.2, "wait": 2.2, "range": 7.0, "style": "vault", "fly": 0.34, "high": 1.6, "projectiles": 5, "fan": 14.0,
 			"speed": 25.0, "power": 2.5, "look": "arrow", "knockback": 6.0},
 	# Hunter
-	"siege": {"damage": 5.0, "mana": 16.0, "time": 0.8, "speed": 34.0, "range": 18.0, "look": "quarrel", "big": 1.8, "knockback": 16.0},
-	"scatter": {"damage": 0.72, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 9.0, "projectiles": 7, "fan": 7.0, "look": "quarrel", "big": 0.6, "knockback": 6.0},
+	"siege": {"damage": 6.0, "mana": 16.0, "time": 0.8, "speed": 34.0, "range": 18.0, "look": "quarrel", "big": 1.8, "knockback": 16.0},
+	"scatter": {"damage": 0.85, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 9.0, "projectiles": 7, "fan": 7.0, "look": "quarrel", "big": 0.6, "knockback": 6.0},
 	"grenade": {"damage": 2.9, "mana": 16.0, "time": 0.5, "blast": 2.7, "range": 13.0, "delay": 0.5, "look": "grenade", "knockback": 9.0},
 	"ballista": {"damage": 0.95, "mana": 24.0, "time": 0.4, "life": 14.0, "most": 2, "count": 1, "range": 11.0, "every": 0.55, "speed": 30.0, "look": "ballista", "wait": 1.0},
 	"rounds": {"mana": 22.0, "time": 0.3, "life": 9.0, "wait": 14.0, "gives": {"fire": 15},
@@ -147,11 +147,40 @@ var orbs := {
 }
 
 # --- Gear ---
+# --- Star levels after the highest level ---
+var star_first := 0.7                # the first one needs this part of what level 60 needed
+var star_growth := 0.015             # and every next one 1.5% more
+## What one point gives. most: no more points than this.
+var stars := {
+	"damage": {"name": "More damage", "unit": "%", "gives": {"all_damage": 1.0}},
+	"health": {"name": "More health", "unit": "%", "gives": {"health_percent": 1.0}},
+	"speed": {"name": "Faster attacks and skills", "unit": "%", "gives": {"attack_speed": 0.5, "cast_speed": 0.5}},
+	"crit": {"name": "Harder critical hits", "unit": "%", "gives": {"crit_damage": 2.0}},
+	"minions": {"name": "Stronger minions", "unit": "%", "gives": {"minion_damage": 2.0}},
+	"area": {"name": "Bigger blasts", "unit": "%", "gives": {"area": 1.0}, "most": 50},
+	"walk": {"name": "Faster walking", "unit": "%", "gives": {"move_speed": 0.5}, "most": 50},
+	"regen": {"name": "Health per second", "unit": "", "gives": {"health_regen": 3.0}},
+	"mana": {"name": "Mana per second", "unit": "", "gives": {"mana_regen": 0.5}},
+	"luck": {"name": "More loot", "unit": "%", "gives": {"luck": 1.0}},
+}
+
+# --- Shrines and kill streaks ---
+var shrines := [1, 3]                # how many in a map
+var shrine_reach := 1.9
+var shrine_time := 30.0
+var streak_time := 4.0               # a streak ends when nothing dies for this long
+## [kills, name]. From each step on you are stronger while it lasts.
+var streak_steps := [[15, "Killing Spree"], [30, "Rampage"], [60, "Massacre"], [100, "Unstoppable"], [160, "Godlike"], [250, "Diabolic"]]
+var streak_damage := 5               # % more damage for each step
+var streak_speed := 4                # % faster walking for each step
+var streak_xp := 0.15                # at the end each kill counts for this much more
+
 # --- Legendary items (what they do is in legendaries.gd) ---
 var legendary_from := 8              # the first monster level that drops them
 var legendary_per_map := 0.35        # from all monsters of a map together
 var boss_legendary_chance := 0.12    # and this from each boss
 var blood_part := 0.25                # Blood Oath: a skill that costs 10% of the mana costs 2.5% of the health
+var legend_cost := 6                  # shards for putting a power from the book on an item
 var gamble := [0.3, 2.1]             # Gambler's Grip: the least and the most of the damage
 var walk_step := 2.4                 # every so many meters something can happen while walking
 var legendary_own_class := 0.5       # the part that belongs to the class of the hero
@@ -334,6 +363,8 @@ var map_curses := {
 	"crowded": {"name": "Crowded Path", "bad": "4 events, with 30% more monsters in them", "good": "Each event chest has one more rare item", "gives": {"events": 4, "event_monsters": 1.3, "event_items": 1}},
 	"twins": {"name": "Two Kings", "bad": "Two bosses at the same time", "good": "Both drop their loot", "gives": {"bosses": 1}},
 	"volatile": {"name": "Volatile Blood", "bad": "Every monster explodes a moment after it dies", "good": "Twice as many support gems", "gives": {"volatile": 1, "supports": 2.0}},
+	# Not one of the random curses: it has its own button at the map device.
+	"gauntlet": {"name": "The Gauntlet", "bad": "All six bosses, one after the other", "good": "Each one drops its loot, and there are only few other monsters", "gives": {"packs": 0.45}},
 	"chests": {"name": "Guarded Treasure", "bad": "Monsters have 25% more health and hit 20% harder", "good": "3 more chests, and all are golden", "gives": {"health": 1.25, "damage": 1.2, "chests": 3}},
 }
 

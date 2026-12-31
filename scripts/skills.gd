@@ -93,8 +93,10 @@ func start_buff(skill: String, stats: Dictionary) -> void:
 
 
 ## A short buff from a rule of the skill tree.
-func gain(id: String, gives: Dictionary, life: float) -> void:
-	buffs[id] = {"left": life, "life": life, "gives": gives}
+func gain(id: String, gives: Dictionary, life: float, title := "", does := {}) -> void:
+	buffs[id] = {"left": life, "life": life, "gives": gives, "title": title}
+	if not does.is_empty():
+		buffs[id].does = does
 
 
 func buff_total(stat: String) -> float:

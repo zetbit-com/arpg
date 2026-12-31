@@ -2,6 +2,7 @@ extends Node3D
 ## Makes a random linear map: a path of one of several shapes, from the start to the boss.
 ## The map is a grid of cells. The path is carved out, and rock surrounds it.
 
+const Legendaries := preload("res://scripts/legendaries.gd")
 const CELL := 2.0
 const SHAPES := ["winding", "s_curve", "zigzag", "circle", "spiral", "horseshoe", "rings"]
 const ROCK_THICKNESS := 6      # cells of rock around the path
@@ -112,6 +113,7 @@ var path := PackedVector3Array()      # middle of the path, one point every 2 me
 var packs: Array[PackedVector3Array] = []   # where each group of monsters stands
 var branches: Array = []              # other ways that leave the path and join it again
 var chests: Array[Vector3] = []
+var shrines: Array = []               # [place, which gift]
 var events: Array = []                # [kind, place on the path]
 var _event_kinds: Array[String] = []
 var _grown := 1.0                     # a map with many events is bigger
@@ -140,6 +142,7 @@ func _ready() -> void:
 	_place_rocks()
 	_place_packs()
 	_place_chests()
+	_place_shrines()
 	_prepare_ways()
 	_draw_guide()
 	_build_floor()
@@ -402,6 +405,21 @@ func _place_chests() -> void:
 		if chests.any(func(other: Vector3) -> bool: return other.distance_to(spot) < 25.0):
 			continue
 		chests.append(spot)
+
+
+func _place_shrines() -> void:
+	var count := randi_range(Tuning.shrines[0], Tuning.shrines[1])
+	for try in 200:
+		if shrines.size() >= count:
+			return
+		var line: PackedVector3Array = ([path] + branches).pick_random()
+		var i := randi_range(10, line.size() - 6)
+		var spot := _spot_of(_cell_of(line[i] + _side_of(line, i) * randf_range(2.0, 4.5)))
+		if not is_free(spot) or spot.distance_to(end_point()) < 16.0 or spot.length() < 14.0 or _in_event(spot):
+			continue
+		if shrines.any(func(other: Array) -> bool: return other[0].distance_to(spot) < 35.0) or chests.any(func(other: Vector3) -> bool: return other.distance_to(spot) < 5.0):
+			continue
+		shrines.append([spot, randi() % Legendaries.GIFTS.size()])
 
 
 func _add_pack(at: Vector3, count: int) -> void:

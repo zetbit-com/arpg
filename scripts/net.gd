@@ -6,6 +6,7 @@ extends Node
 
 signal status(text: String)
 
+const Themes := preload("res://scripts/themes.gd")
 const PORT := 24555
 const FIND_PORT := 24556
 const MAX_PLAYERS := 4
@@ -232,7 +233,7 @@ func offer(depth: int, place: int) -> Dictionary:
 	for from: int in Tuning.curses_from:
 		if depth >= from:
 			count = Tuning.curses_from[from]
-	var ids: Array = Tuning.map_curses.keys()
+	var ids: Array = Tuning.map_curses.keys().filter(func(id: String) -> bool: return id != "gauntlet")
 	var mods := []
 	for i in count:
 		# The three maps never have the same first curse.
@@ -240,7 +241,14 @@ func offer(depth: int, place: int) -> Dictionary:
 		while mods.has(ids[absi(pick) % ids.size()]):
 			pick += 1
 		mods.append(ids[absi(pick) % ids.size()])
-	return {"seed": dice.randi(), "mods": mods}
+	# Each of the three looks different.
+	var others_look := []
+	for before in place:
+		others_look.append(Themes.of_seed(offer(depth, before).seed))
+	var fresh := dice.randi()
+	while others_look.has(Themes.of_seed(fresh)):
+		fresh = dice.randi()
+	return {"seed": fresh, "mods": mods}
 
 
 ## The host chose a map at the device: a portal opens next to it.

@@ -60,6 +60,10 @@ func _build() -> void:
 	for step: int in [-10, -1, 1, 10]:
 		_button(row, "%+d level" % step if absi(step) == 1 else "%+d levels" % step, _set_level.bind(Progress.level + step))
 	_button(row, "Level %d" % Tuning.max_level, _set_level.bind(Tuning.max_level))
+	_button(row, "+10 star levels", func() -> void:
+		Progress.stars += 10
+		Progress._save())
+	_button(row, "Shrine gift", func() -> void: Triggers.give_gift(randi() % 6, Tuning.shrine_time))
 	row = _row(list)
 	_button(row, "Good gear", _good_gear)
 	_button(row, "All skills ready, full health", _refill)
@@ -121,7 +125,7 @@ func _make_character(id: String) -> void:
 			Save.delete(old)
 	Save.create("Test " + Tuning.classes[id].name, id)
 	Save.characters[Save.current].test = true
-	Save.save_list()
+	Save.choose(Save.current)   # once more: now with its own book of legends
 	Progress.level = _new_level
 	Progress._save()
 	_good_gear()

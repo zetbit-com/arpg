@@ -93,6 +93,8 @@ func load_character() -> void:
 			for item: Dictionary in bag:
 				if item.get("kind", "") == "skill":
 					item.sockets = 3
+	for item: Dictionary in bag + Gear.worn.values():
+		Gear.learn(item)
 	_choose_any()
 	changed.emit()
 
@@ -228,6 +230,7 @@ func has_room(item: Dictionary) -> bool:
 
 ## Same gems share one slot. Returns false when the bag is full.
 func add_item(item: Dictionary) -> bool:
+	Gear.learn(item)
 	if item.kind == "shards":
 		shards += item.count
 		_save()

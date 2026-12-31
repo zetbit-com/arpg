@@ -109,7 +109,9 @@ func given_to(hero: Node3D, is_me: bool) -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_age += delta
-	if _hero == null and _age > 0.6 and item.kind == "shards" and Passives.has("luck") and is_instance_valid(Net.local_hero):
+	# Shards and orbs come by themselves, with Treasure Hunter all gems too. Not what somebody has thrown away.
+	if _hero == null and _age > 0.6 and shared_id < 0 and is_instance_valid(Net.local_hero) and not Net.local_hero.is_dead() \
+			and (item.kind in ["shards", "orb"] or (item.kind != "gear" and Passives.has("luck"))) and Gems.has_room(item):
 		fly_to(Net.local_hero)
 	_gem.position.y = 0.55 + sin(_time * 3.0) * 0.08
 	_gem.rotation.y = _time * 1.5

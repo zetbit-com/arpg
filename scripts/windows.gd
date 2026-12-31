@@ -3,6 +3,8 @@ extends Control
 
 const MapWindow := preload("res://scripts/map_window.gd")
 const DebugWindow := preload("res://scripts/debug_window.gd")
+const LegendWindow := preload("res://scripts/legend_window.gd")
+const StarWindow := preload("res://scripts/star_window.gd")
 const StatsPage := preload("res://scripts/stats_page.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
@@ -46,6 +48,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G: _open("" if _page == "gems" else "gems")
 		KEY_C: _open("" if _page == "gear" else "gear")
 		KEY_P: _open("" if _page == "tree" else "tree")
+		KEY_L: _open("" if _page == "legends" else "legends")
+		KEY_K:
+			if Progress.level >= Tuning.max_level:
+				_open("" if _page == "stars" else "stars")
+			else:
+				Gems.message.emit("Star levels begin after level %d" % Tuning.max_level)
 		KEY_F1:
 			if DebugWindow.allowed():
 				_open("" if _page == "debug" else "debug")
@@ -73,7 +81,7 @@ func _open(page: String) -> void:
 
 
 func _refresh_later() -> void:
-	if _page not in ["", "tree", "maps", "debug"]:
+	if _page not in ["", "tree", "maps", "debug", "legends", "stars"]:
 		_rebuild.call_deferred()
 
 
@@ -91,8 +99,9 @@ func _rebuild() -> void:
 		_tree = null
 	if _page == "":
 		return
-	if _page in ["maps", "debug"]:
-		_tree = MapWindow.new() if _page == "maps" else DebugWindow.new()
+	var pages := {"maps": MapWindow, "debug": DebugWindow, "legends": LegendWindow, "stars": StarWindow}
+	if pages.has(_page):
+		_tree = pages[_page].new()
 		_tree.close = func() -> void: _open("")
 		add_child(_tree)
 		return
@@ -157,10 +166,12 @@ func _fill_gear(list: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 24)
 	list.add_child(row)
-	row.add_child(_text("Level %d   (+%d health, +%d%% damage)" % [Progress.level, Tuning.hero_health_per_level * (Progress.level - 1),
-			roundi(Tuning.hero_damage_per_level * (Progress.level - 1) * 100)], 18, Color(1.0, 0.85, 0.5)))
+	row.add_child(_text("Level %d" % Progress.level, 20, Color(1.0, 0.85, 0.5)))
 	var points := Passives.points_left()
-	_action(row, "Skill tree (P)" + ("   %d point%s left" % [points, "" if points == 1 else "s"] if points > 0 else ""), _open.bind("tree"))
+	_action(row, "Skill tree (P)" + ("   %d left" % points if points > 0 else ""), _open.bind("tree"))
+	_action(row, "Legends (L)", _open.bind("legends"))
+	if Progress.level >= Tuning.max_level:
+		_action(row, "Stars (K)" + ("   %d left" % Progress.stars_left() if Progress.stars_left() > 0 else ""), _open.bind("stars"))
 	if points > 0:
 		row.get_child(1).add_theme_color_override("font_color", Color(0.6, 1.0, 0.65))
 	var stats := StatsPage.new()

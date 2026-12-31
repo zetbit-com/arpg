@@ -54,7 +54,7 @@ const MIDDLE := [
 			"rule": "Every 6th hit on an elite or a boss calls a comet on it.",
 			"does": {"on": "hit", "if": "elite", "nth": 6, "pause": 0.5, "do": "cast", "skill": "comet", "form": "comet", "element": "cold", "damage": 2.0, "blast": 2.0, "fall": 0.7}},
 	{"id": "luck", "icon": "coin", "small": {"health_kill": 3, "mana_kill": 2}, "name": "Treasure Hunter", "big": {"luck": 25},
-			"rule": "Shards fly to you by themselves."},
+			"rule": "Gems fly to you by themselves, like shards do."},
 	{"id": "phantom", "icon": "roll", "small": {"all_damage": 5}, "name": "Phantom Step", "big": {"all_damage": 6},
 			"rule": "Your first attack after a roll deals 70% more damage."},
 ]
@@ -270,7 +270,7 @@ func _add_up() -> void:
 # --- What it gives ---
 
 func total(stat: String) -> float:
-	return _sums.get(stat, 0.0)
+	return _sums.get(stat, 0.0) + Progress.star_total(stat)
 
 
 func sums() -> Dictionary:

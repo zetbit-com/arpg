@@ -25,6 +25,8 @@ var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
 var _message: Label
+var _streak: Label           # kills in a row
+var _gifts: Label            # what shrines and legendary items give right now
 var _danger: ColorRect       # red edges when the health is low
 var _danger_paint := ShaderMaterial.new()
 var _message_tween: Tween
@@ -94,7 +96,7 @@ func _ready() -> void:
 	add_child(windows)
 	add_child(tooltip)
 
-	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree" + ("      T  hideout" if Progress.level >= Tuning.max_level else "") + "      Esc  menu", 17)
+	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      L  legends" + ("      T  hideout" if Progress.level >= Tuning.max_level else "") + "      Esc  menu", 17)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_hint.offset_top = 14
 	_hint.offset_bottom = 40
@@ -114,6 +116,24 @@ func _ready() -> void:
 	_event_text.offset_top = 134
 	_event_text.offset_bottom = 170
 	add_child(_event_text)
+	_streak = _label("", 30)
+	_streak.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	_streak.offset_left = -330
+	_streak.offset_right = -30
+	_streak.offset_top = -60
+	_streak.offset_bottom = 30
+	_streak.add_theme_color_override("font_color", Color(1.0, 0.72, 0.35))
+	add_child(_streak)
+	_gifts = _label("", 18)
+	_gifts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_gifts.offset_left = 44
+	_gifts.offset_right = 400
+	_gifts.offset_top = -260
+	_gifts.offset_bottom = -90
+	_gifts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_gifts.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_gifts.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
+	add_child(_gifts)
 	_message = _label("", 24)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_message.offset_top = 46
@@ -149,8 +169,18 @@ func _process(_delta: float) -> void:
 	_message.offset_top = -240.0 if low else 46.0
 	_message.offset_bottom = _message.offset_top + 36.0
 	_xp_bar.max_value = Progress.needed()
-	_xp_bar.value = Progress.xp if Progress.level < Tuning.max_level else Progress.needed()
-	_xp_bar.get_child(0).text = "Level %d" % Progress.level
+	_xp_bar.value = Progress.xp
+	_xp_bar.color = Color(0.85, 0.65, 0.2) if Progress.level < Tuning.max_level else Color(0.45, 0.62, 1.0)
+	_xp_bar.get_child(0).text = "Level %d" % Progress.level if Progress.level < Tuning.max_level else "Star level %d" % Progress.stars
+	_streak.visible = hero.streak >= 5 and Net.menu_open == ""
+	_streak.text = "%d\nkills" % hero.streak
+	_streak.modulate.a = clampf(hero.streak_left / Tuning.streak_time * 1.5, 0.25, 1.0)
+	_streak.scale = Vector2.ONE
+	_gifts.visible = Net.menu_open == ""
+	_gifts.text = ""
+	for buff: Dictionary in Skills.buffs.values():
+		if buff.get("title", "") != "":
+			_gifts.text += "%s   %d s\n" % [buff.title, ceili(buff.left)]
 	_mana_bar.modulate = Color(2.2, 1.4, 1.4) if hero.no_mana_left > 0.0 else Color.WHITE
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)
@@ -166,9 +196,15 @@ func _process(_delta: float) -> void:
 	var left := Passives.points_left()
 	_points.visible = left > 0 and Net.menu_open == ""
 	_points.text = "%d skill point%s   [P]" % [left, "" if left == 1 else "s"]
+	if left <= 0 and Progress.level >= Tuning.max_level and Progress.stars_left() > 0:
+		_points.visible = Net.menu_open == ""
+		_points.text = "%d star point%s   [K]" % [Progress.stars_left(), "" if Progress.stars_left() == 1 else "s"]
 	_place_small_bars()
-	var boss := get_tree().get_first_node_in_group("boss")
-	_boss_bar.visible = boss != null and boss.is_awake()
+	var awake := get_tree().get_nodes_in_group("boss").filter(func(one: Node3D) -> bool: return one.is_awake())
+	awake.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+		return a.global_position.distance_squared_to(hero.global_position) < b.global_position.distance_squared_to(hero.global_position))
+	var boss: Node3D = null if awake.is_empty() else awake[0]
+	_boss_bar.visible = boss != null
 	if _boss_bar.visible:
 		_boss_bar.max_value = 1.0
 		_boss_bar.value = boss.health_part()

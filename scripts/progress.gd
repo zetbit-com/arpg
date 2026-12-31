@@ -3,12 +3,15 @@ extends Node
 
 signal leveled_up
 signal changed
+signal star_up
 
 const SAVE_FILE := "progress.cfg"
 
 var level := 1
 var xp := 0.0            # counted in kills
 var depth := 1           # the deepest endgame map that is open
+var stars := 0           # levels after the highest one, without end
+var star_points := {}    # what they are used for: name in Tuning.stars -> points
 var offers := 0          # counts opened maps, so the map device shows new ones after each
 
 
@@ -20,12 +23,16 @@ func load_character() -> void:
 	level = 1
 	xp = 0.0
 	depth = 1
+	stars = 0
+	star_points = {}
 	offers = randi()
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		level = file.get_value("hero", "level", 1)
 		xp = file.get_value("hero", "xp", 0.0)
 		depth = file.get_value("hero", "depth", 1)
+		stars = file.get_value("hero", "stars", 0)
+		star_points = file.get_value("hero", "star_points", {})
 		offers = file.get_value("hero", "offers", offers)
 
 
@@ -35,18 +42,28 @@ func _save() -> void:
 	file.set_value("hero", "xp", xp)
 	file.set_value("hero", "depth", depth)
 	file.set_value("hero", "offers", offers)
+	file.set_value("hero", "stars", stars)
+	file.set_value("hero", "star_points", star_points)
 	file.save(Save.path(SAVE_FILE))
 	Save.note_level(level)
 
 
 func needed() -> float:
+	if level >= Tuning.max_level:
+		return Tuning.at_level(Tuning.kills_for_level, level) * Tuning.star_first * (1.0 + Tuning.star_growth * stars)
 	return Tuning.at_level(Tuning.kills_for_level, level)
 
 
 func gain_kill(worth := 1.0) -> void:
-	if level >= Tuning.max_level:
-		return
 	xp += worth
+	if level >= Tuning.max_level:
+		while xp >= needed():
+			xp -= needed()
+			stars += 1
+			star_up.emit()
+		_save()
+		changed.emit()
+		return
 	while level < Tuning.max_level and xp >= needed():
 		xp -= needed()
 		level += 1
@@ -65,6 +82,39 @@ func finished_depth(done: int) -> void:
 		Gems.message.emit("Depth %d is open!" % depth)
 
 
+# --- Star levels ---
+
+func stars_left() -> int:
+	var used := 0
+	for points: int in star_points.values():
+		used += points
+	return stars - used
+
+
+func spend_stars(id: String, count: int) -> void:
+	var have: int = star_points.get(id, 0)
+	count = mini(count, stars_left())
+	if Tuning.stars[id].has("most"):
+		count = mini(count, Tuning.stars[id].most - have)
+	if count > 0:
+		star_points[id] = have + count
+		_save()
+
+
+func take_stars_back() -> void:
+	star_points = {}
+	_save()
+
+
+func star_total(stat: String) -> float:
+	if level < Tuning.max_level:
+		return 0.0
+	var sum := 0.0
+	for id: String in star_points:
+		sum += star_points[id] * Tuning.stars.get(id, {}).get("gives", {}).get(stat, 0.0)
+	return sum
+
+
 func next_offers() -> void:
 	offers += 1
 	_save()
@@ -74,5 +124,7 @@ func start_over() -> void:
 	level = 1
 	xp = 0.0
 	depth = 1
+	stars = 0
+	star_points = {}
 	_save()
 	changed.emit()

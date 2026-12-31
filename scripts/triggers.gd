@@ -172,14 +172,23 @@ func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, stats: Dic
 		"heal": hero.heal(hero.max_health() * does.amount / 100.0)
 		"mana": hero.mana = minf(hero.mana + does.amount, hero.max_mana())
 		"ready": Skills.make_ready()
-		"gain": Skills.gain("tree_" + id, does.gives, does.life)
+		"gain": Skills.gain("tree_" + id, does.gives, does.life, Gear.Legendaries.ITEMS[id.trim_prefix("legend_")].name if id.begins_with("legend_") else "")
 		"spread": _spread(does, spot, enemy)
 		"free": _cast_free(stats.get("id", ""))
 		"gift":
-			var gift: Array = Gear.Legendaries.GIFTS.pick_random()
-			Skills.gain("tree_" + id, gift[1], does.life)
-			Gems.message.emit(gift[0])
-			Effects.wave(hero.get_parent(), hero.global_position, 2.4, Color(1.6, 0.9, 0.3, 0.95), 0.4)
+			give_gift(randi() % Gear.Legendaries.GIFTS.size(), does.life)
+
+
+## A random good thing for a while, see GIFTS in legendaries.gd.
+func give_gift(which: int, life: float) -> void:
+	var gift: Array = Gear.Legendaries.GIFTS[which]
+	var hero: Node3D = Net.local_hero
+	# The same gift again only lasts longer. Different ones work together.
+	var id := "gift_%d" % which
+	var left: float = Skills.buffs[id].left if Skills.buffs.has(id) else 0.0
+	Skills.gain(id, gift[1], maxf(life, left), gift[0].split(":")[0], gift[2])
+	Gems.message.emit(gift[0])
+	Effects.wave(hero.get_parent(), hero.global_position, 2.8, Color(gift[3] * 1.6, 0.95), 0.45)
 
 
 ## One of the other attack skills of the hero, without mana.

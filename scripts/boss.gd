@@ -39,6 +39,12 @@ func _ready() -> void:
 	add_to_group("boss")
 
 
+## For the Gauntlet, where each boss comes once. Before it is added to the map.
+func become(who: String) -> void:
+	title = who
+	body_color = BOSSES[who][0]
+
+
 func bar_color() -> Color:
 	return Color.from_hsv(body_color.h, clampf(body_color.s, 0.35, 0.8), 0.62)
 

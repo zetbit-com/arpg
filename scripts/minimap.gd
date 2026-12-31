@@ -58,6 +58,8 @@ func _draw() -> void:
 	draw_texture_rect(_texture, Rect2(shift, Vector2(_image.get_size()) * SCALE), false)
 	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
 		_dot(chest.global_position, shift, Color(1.0, 0.8, 0.3), 4.0, true)
+	for shrine: Node3D in get_tree().get_nodes_in_group("shrines"):
+		_dot(shrine.global_position, shift, Color(0.55, 0.85, 1.0), 5.0, true)
 	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
 		var orb: bool = loot.item.kind == "orb" or loot.item.get("rarity", 0) == 3
 		_dot(loot.global_position, shift, Gems.LEGENDARY if orb else Color(0.6, 0.95, 1.0), 6.0 if orb else 2.5, not orb)

@@ -123,13 +123,15 @@ const ITEMS := {
 			"gives": {"minion_guard": 40}, "key": "summoner_living"},
 }
 
-## What The Last Feast and the Crown of Restless Stars can give: [text, numbers].
+## What shrines, The Last Feast and the Crown of Restless Stars can give: [text, numbers, a rule or {}, color].
 const GIFTS := [
-	["Strength: 35% more damage", {"all_damage": 35}],
-	["Speed: everything is 30% faster", {"attack_speed": 30, "cast_speed": 30, "move_speed": 20, "minion_speed": 30}],
-	["Luck: 40% more critical chance", {"crit": 40}],
-	["Stone skin: 30% less damage taken", {"guard": 30, "health_regen": 10}],
-	["Splitting: 2 more projectiles, 20% bigger blasts", {"shots": 2, "area": 20}],
+	["Strength: 35% more damage", {"all_damage": 35}, {}, Color(1.0, 0.35, 0.25)],
+	["Speed: everything is 30% faster", {"attack_speed": 30, "cast_speed": 30, "move_speed": 25, "minion_speed": 30}, {}, Color(1.0, 0.85, 0.30)],
+	["Luck: 40% more critical chance", {"crit": 40}, {}, Color(0.45, 1.0, 0.45)],
+	["Stone skin: 30% less damage taken", {"guard": 30, "health_regen": 10}, {}, Color(0.65, 0.68, 0.80)],
+	["Splitting: 2 more projectiles, 25% bigger blasts", {"shots": 2, "area": 25}, {}, Color(0.75, 0.50, 1.0)],
+	["Storm: lightning flies from you to monsters", {}, {"on": "time", "do": "cast", "form": "shot", "look": "ball", "element": "shock", "projectiles": 6, "around": true,
+			"homing": 420.0, "damage": 1.6, "speed": 17.0, "range": 14.0}, Color(0.45, 0.60, 1.0)],
 ]
 
 

@@ -65,6 +65,8 @@ var _left_foot := false
 var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := 0      # pressed F at a portal: 1 = the normal one, 2 = the red one
+var streak := 0               # kills in a row
+var streak_left := 0.0
 var _beat := 0.0
 var _walked := 0.0
 static var cannot_die := false   # from the test page (F1)
@@ -80,6 +82,7 @@ func _ready() -> void:
 		_become_copy()
 		return
 	Progress.leveled_up.connect(_on_level_up)
+	Progress.star_up.connect(_on_star)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -352,6 +355,38 @@ func on_kill(worth := 1.0) -> void:
 		health = minf(health + Gear.total("health_kill"), max_health())
 		mana = minf(mana + Gear.total("mana_kill"), max_mana())
 	Progress.gain_kill(worth)
+	_count_streak()
+
+
+## Many kills in a row, like in Diablo 3: stronger while it goes on, and extra experience at the end.
+func _count_streak() -> void:
+	streak += 1
+	streak_left = Tuning.streak_time
+	var step := 0
+	for one: Array in Tuning.streak_steps:
+		if streak >= one[0]:
+			step += 1
+		if streak == one[0]:
+			Gems.message.emit("%s!   %d kills in a row" % [one[1], streak])
+			Sound.play("pact")
+			Effects.wave(get_parent(), global_position, 2.0 + step * 0.6, Color(1.7, 0.6, 0.25, 0.95), 0.4)
+	if step > 0:
+		Skills.gain("streak", {"all_damage": step * Tuning.streak_damage, "move_speed": step * Tuning.streak_speed}, Tuning.streak_time)
+
+
+func _end_streak() -> void:
+	if streak >= Tuning.streak_steps[0][0] and not is_dead():
+		var extra: float = streak * Tuning.streak_xp
+		Gems.message.emit("%d kills in a row:   +%d%% experience of a level" % [streak, maxi(roundi(extra / Progress.needed() * 100.0), 1)])
+		Progress.gain_kill(extra)
+	streak = 0
+
+
+func _on_star() -> void:
+	Sound.play("level_up")
+	Gems.message.emit("Star level %d!   +1 star point   [K]" % Progress.stars)
+	Effects.wave(get_parent(), global_position, 3.4, Color(0.7, 1.0, 1.8, 0.95), 0.5)
+	Effects.burst(get_parent(), global_position + Vector3.UP * 0.4, Color(0.8, 0.9, 1.0), Color(0.4, 0.6, 1.0, 0.0), 26, 5.5, 0.15, 0.9, 2.0)
 
 
 func _on_level_up() -> void:
@@ -450,6 +485,10 @@ func _potion_size(amount: float) -> float:
 func _recover(delta: float) -> void:
 	no_mana_left -= delta
 	_beat += delta
+	if streak > 0:
+		streak_left -= delta
+		if streak_left <= 0.0:
+			_end_streak()
 	if _beat >= 1.0:
 		_beat = 0.0
 		Triggers.fire("time", global_position, null, {})

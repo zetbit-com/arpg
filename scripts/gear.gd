@@ -36,14 +36,26 @@ const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "bow": ["Flight", "Stri
 		"gloves": ["Grip", "Claw", "Touch"], "belt": ["Cord", "Clasp", "Bind"], "boots": ["Step", "Trail", "March"]}
 
 var worn := {}
+var known := {}      # the book of legends: every legendary this player has found, for all characters
 
 
 func _ready() -> void:
 	load_character()
 
 
+## Test characters (F1) have a book of their own, so they do not fill the real one.
+func _book() -> String:
+	return Save.path("legends_test.cfg" if Save.info().get("test", false) else "legends.cfg")
+
+
 func load_character() -> void:
 	worn = {}
+	known = {}
+	var book := ConfigFile.new()
+	if book.load(_book()) == OK:
+		for id: String in book.get_value("book", "known", []):
+			if Legendaries.ITEMS.has(id):
+				known[id] = true
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		worn = file.get_value("gear", "worn", {})
@@ -120,6 +132,48 @@ func total(stat: String) -> float:
 func powers() -> Array:
 	return worn.values().filter(func(item: Dictionary) -> bool: return Legendaries.ITEMS.has(item.get("power", ""))) \
 			.map(func(item: Dictionary) -> Dictionary: return Legendaries.ITEMS[item.power])
+
+
+func learn(item: Dictionary) -> void:
+	var id: String = item.get("power", "")
+	if not Legendaries.ITEMS.has(id) or known.has(id):
+		return
+	known[id] = true
+	var book := ConfigFile.new()
+	book.set_value("book", "known", known.keys())
+	book.save(_book())
+	Gems.message.emit.call_deferred("New in your Book of Legends:   %s   [L]" % Legendaries.ITEMS[id].name)
+
+
+## "Helmet", or the weapon it needs.
+func slot_text(id: String) -> String:
+	var info: Dictionary = Legendaries.ITEMS[id]
+	return WEAPON_NAMES[Tuning.classes[info["for"]].weapon] if info.slot == "weapon" else SLOT_NAMES[info.slot]
+
+
+## Why the power cannot be put on now, "" = it can.
+func why_not(id: String) -> String:
+	var info: Dictionary = Legendaries.ITEMS[id]
+	var item: Dictionary = worn.get(info.slot, {})
+	if item.is_empty() or (info.slot == "weapon" and item.type != Tuning.classes[info["for"]].weapon):
+		return "You wear no %s" % slot_text(id).to_lower()
+	if item.get("power", "") == id:
+		return "You wear it"
+	return "You need %d shards" % Tuning.legend_cost if Gems.shards < Tuning.legend_cost else ""
+
+
+## Writes the power of a known legendary on the worn item. Its stats stay.
+func put_power(id: String) -> void:
+	if not known.has(id) or why_not(id) != "":
+		return
+	var item: Dictionary = worn[Legendaries.ITEMS[id].slot]
+	Gems.shards -= Tuning.legend_cost
+	item.power = id
+	item.rarity = 3
+	item.name = Legendaries.ITEMS[id].name
+	Sound.play("legendary")
+	_save()
+	Gems.save_bag()
 
 
 func power_total(stat: String) -> float:

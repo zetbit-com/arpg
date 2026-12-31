@@ -49,6 +49,11 @@ func _build() -> void:
 	list.add_child(cards)
 	for i in 3:
 		cards.add_child(_card(Net.offer(_depth, i)))
+	var special := _button("The Gauntlet:   all six bosses, one after the other. Each one drops its loot.", Color(0.50, 0.14, 0.16), 19)
+	special.pressed.connect(func() -> void:
+		Net.open_map(_depth, {"seed": Net.offer(_depth, 0).seed + 77, "mods": ["gauntlet"]})
+		close.call())
+	list.add_child(special)
 	list.add_child(_text("Defeat the boss of your deepest map to open the next depth. Deeper maps have better loot.\nPress T in a map to come home. You can go back into it until you open another one.", 16, GREY, true))
 	var button := _button("Close", Color(0.13, 0.25, 0.42), 20)
 	button.pressed.connect(func() -> void: close.call())
