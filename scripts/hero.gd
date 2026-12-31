@@ -65,6 +65,7 @@ var _left_foot := false
 var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := 0      # pressed F at a portal: 1 = the normal one, 2 = the red one
+static var cannot_die := false   # from the test page (F1)
 var _took_at := -10000        # when F last picked something up
 
 
@@ -823,7 +824,7 @@ func take_hit(damage: float) -> void:
 	Triggers.fire("hurt", global_position, null, {})
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
-	health = maxf(health - (damage - from_mana), 0.0)
+	health = maxf(health - (damage - from_mana), 1.0 if cannot_die else 0.0)
 	if is_dead() and Passives.has("second") and Time.get_ticks_msec() > _second_life_at:
 		_second_life()
 	get_parent().add_child(DamageNumber.new().setup(

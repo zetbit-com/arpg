@@ -2,6 +2,7 @@ extends Control
 ## The menus. G: skill gems and bag. C: equipment and bag. P: skill tree. The game is paused while they are open.
 
 const MapWindow := preload("res://scripts/map_window.gd")
+const DebugWindow := preload("res://scripts/debug_window.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
 const CELL := 48.0
@@ -44,6 +45,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_G: _open("" if _page == "gems" else "gems")
 		KEY_C: _open("" if _page == "gear" else "gear")
 		KEY_P: _open("" if _page == "tree" else "tree")
+		KEY_F1:
+			if DebugWindow.allowed():
+				_open("" if _page == "debug" else "debug")
 		KEY_ESCAPE:
 			if is_open():
 				_open("")
@@ -68,7 +72,7 @@ func _open(page: String) -> void:
 
 
 func _refresh_later() -> void:
-	if _page not in ["", "tree", "maps"]:
+	if _page not in ["", "tree", "maps", "debug"]:
 		_rebuild.call_deferred()
 
 
@@ -86,8 +90,8 @@ func _rebuild() -> void:
 		_tree = null
 	if _page == "":
 		return
-	if _page == "maps":
-		_tree = MapWindow.new()
+	if _page in ["maps", "debug"]:
+		_tree = MapWindow.new() if _page == "maps" else DebugWindow.new()
 		_tree.close = func() -> void: _open("")
 		add_child(_tree)
 		return

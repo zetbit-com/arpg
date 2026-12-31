@@ -140,9 +140,16 @@ func _show_update() -> void:
 func _show_characters() -> void:
 	_clear()
 	_line("Choose a character", 26)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 12)
+	scroll.add_child(rows)
 	for id: String in Save.characters:
 		var row := HBoxContainer.new()
-		_list.add_child(row)
+		rows.add_child(row)
 		var pick := _make_button(Save.title_of(id), _play_as.bind(id))
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pick.add_theme_font_size_override("font_size", 22)
@@ -152,6 +159,7 @@ func _show_characters() -> void:
 		var bin := _make_button("Delete", _ask_delete.bind(id))
 		bin.add_theme_font_size_override("font_size", 16)
 		row.add_child(bin)
+	scroll.custom_minimum_size.y = minf(rows.get_combined_minimum_size().y, 480.0)
 	if Save.characters.size() < Save.MAX_CHARACTERS:
 		_button("New character", _show_create)
 	if Save.current != "":
