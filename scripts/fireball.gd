@@ -1,8 +1,9 @@
 extends Node3D
-## Flies straight, explodes on the first monster or wall, and burns everything close by.
+## Everything that flies: balls of fire, arrows, bolts, knives, spears. Hits the first monster or wall.
+## With a big blast it explodes. Depending on its numbers it flies through monsters, jumps to others, splits or comes back.
 
 const Effects := preload("res://scripts/effects.gd")
-const Burning := preload("res://scripts/burning.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 var way := Vector3.FORWARD
 var mine := true              # false: thrown by another player, it only looks real
@@ -11,50 +12,181 @@ var _flown := 0.0
 var _trail: CPUParticles3D
 var _pierce_left := 0
 var _target: Node3D           # the monster a homing ball follows
+var owner_hero: Node3D       # where it comes back to
+var ignore: Node3D           # it starts at this monster and does not hit it
+var _jumps_left := 0
+var _coming_back := false
+var _split := false
+var _look: Node3D
 var _burned: Array[Node3D] = []   # each ball hurts a monster only once
 
 
 func _ready() -> void:
 	_pierce_left = stats.pierce
-	var size := 1.0 if stats.blast > 1.0 else 0.6
-	add_child(_ball(0.28 * size, stats.color, 1.0))
-	add_child(_ball(0.42 * size, stats.color.darkened(0.2), 0.35))
-	if stats.blast > 1.0:
-		add_child(_ball(0.17, Color(2.2, 1.8, 0.9), 1.0))
-		_trail = Effects.trail(self, Color(1.0, 0.75, 0.2, 0.95), Color(0.8, 0.15, 0.05, 0.0), 26, 0.3)
+	_jumps_left = stats.ricochet
+	if ignore:
+		_burned.append(ignore)
+	if stats.look == "ball":
+		var size := 1.0 if stats.blast > 1.0 else 0.6
+		add_child(_ball(0.28 * size, stats.color, 1.0))
+		add_child(_ball(0.42 * size, stats.color.darkened(0.2), 0.35))
+		if stats.blast > 1.0:
+			add_child(_ball(0.17, Color(2.2, 1.8, 0.9), 1.0))
+			_trail = Effects.trail(self, Color(1.0, 0.75, 0.2, 0.95), Color(0.8, 0.15, 0.05, 0.0), 26, 0.3)
+		else:
+			_trail = Effects.trail(self, Color(stats.color.lightened(0.3), 0.9), Color(stats.color, 0.0), 12, 0.13, 0.25, 0.0)
 	else:
-		_trail = Effects.trail(self, Color(stats.color.lightened(0.3), 0.9), Color(stats.color, 0.0), 12, 0.13, 0.25, 0.0)
-	var light := OmniLight3D.new()
-	light.light_color = stats.color
-	light.light_energy = 3.0
-	light.omni_range = 5.0
-	add_child(light)
+		_look = _build_look()
+		_look.scale = Vector3.ONE * stats.big
+		add_child(_look)
+		_trail = Effects.trail(self, Color(stats.color.lightened(0.4), 0.7), Color(stats.color, 0.0), 12, 0.09 * stats.big, 0.2, 0.0)
+		_point()
+	if stats.look in ["ball", "wisp"] or stats.element != "":
+		var light := OmniLight3D.new()
+		light.light_color = stats.color
+		light.light_energy = 3.0 if stats.look == "ball" else 1.6
+		light.omni_range = 5.0 if stats.look == "ball" else 3.5
+		add_child(light)
+
+
+## Its point is at -Z.
+func _build_look() -> Node3D:
+	var look := Node3D.new()
+	var steel := Shapes.paint(Color(0.82, 0.86, 0.92))
+	var tint := Shapes.paint(stats.color)
+	match stats.look:
+		"arrow":
+			Shapes.part(look, "stick", Vector3.ZERO, Vector3(0.03, 0.45, 0.03), Shapes.paint(Color(0.55, 0.4, 0.25)), Vector3(90, 0, 0))
+			Shapes.part(look, "cone", Vector3(0, 0, -0.52), Vector3(0.08, 0.13, 0.08), steel if stats.element == "" else Shapes.paint(Color(stats.color * 1.6), true), Vector3(-90, 0, 0))
+			Shapes.part(look, "box", Vector3(0, 0, 0.36), Vector3(0.09, 0.015, 0.1), tint)
+		"quarrel":
+			Shapes.part(look, "stick", Vector3.ZERO, Vector3(0.05, 0.28, 0.05), Shapes.paint(Color(0.45, 0.32, 0.2)), Vector3(90, 0, 0))
+			Shapes.part(look, "cone", Vector3(0, 0, -0.38), Vector3(0.11, 0.15, 0.11), steel, Vector3(-90, 0, 0))
+			Shapes.part(look, "box", Vector3(0, 0, 0.22), Vector3(0.11, 0.02, 0.08), tint)
+		"knife":
+			Shapes.part(look, "cone", Vector3(0, 0, -0.2), Vector3(0.09, 0.26, 0.025), steel, Vector3(-90, 0, 0))
+			Shapes.part(look, "stick", Vector3(0, 0, 0.14), Vector3(0.035, 0.11, 0.035), Shapes.paint(Color(0.3, 0.25, 0.3)), Vector3(90, 0, 0))
+		"bone":
+			var bone := Shapes.paint(Color(0.95, 0.92, 0.82))
+			Shapes.part(look, "cone", Vector3(0, 0, -0.35), Vector3(0.13, 0.55, 0.13), bone, Vector3(-90, 0, 0))
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(look, "ball", Vector3(0.09 * side, 0, 0.26), Vector3.ONE * 0.12, bone)
+		"lance":
+			Shapes.part(look, "cone", Vector3(0, 0, -0.45), Vector3(0.15, 0.62, 0.15), Shapes.paint(Color(0.7, 0.92, 1.0)), Vector3(-90, 0, 0))
+			Shapes.part(look, "cone", Vector3(0, 0, 0.3), Vector3(0.15, 0.22, 0.15), Shapes.paint(Color(1.3, 1.7, 2.0), true), Vector3(90, 0, 0))
+		"rock":
+			Shapes.part(look, "stone", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(1.6, 0.5, 0.12), true))
+		"wisp":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3(0.17, 0.17, 0.22), Shapes.paint(Color(stats.color.lightened(0.3) * 1.5), true))
+			Shapes.part(look, "cone", Vector3(0, 0, 0.3), Vector3(0.13, 0.22, 0.13), Shapes.paint(stats.color, true), Vector3(90, 0, 0))
+	return look
+
+
+func _point() -> void:
+	if _look:
+		_look.rotation.y = atan2(-way.x, -way.z)
 
 
 func _physics_process(delta: float) -> void:
-	if stats.homing > 0.0:
+	if _coming_back:
+		if not is_instance_valid(owner_hero) or _flat_distance(owner_hero) < 1.2:
+			_finish()
+			return
+		way = owner_hero.global_position - global_position
+		way.y = 0.0
+		way = way.normalized()
+	elif stats.homing > 0.0:
 		_steer(delta)
-	var step: Vector3 = way * Tuning.fireball_speed * delta
+	_point()
+	var step: Vector3 = way * stats.speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1)
 	var wall := get_world_3d().direct_space_state.intersect_ray(query)
 	if not wall.is_empty():
 		# Stay just outside the wall, so the blast is not blocked by it.
 		global_position = wall.position - way * 0.1
 		_explode()
-		_finish()
+		_end()
 		return
 	global_position += step
 	_flown += step.length()
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if _flat_distance(enemy) < stats.catch + enemy.body_radius() - 0.45 and not _burned.has(enemy):
 			_explode()
-			if _pierce_left <= 0:
-				_finish()
+			_after_hit(enemy)
+			if _pierce_left > 0:
+				_pierce_left -= 1
+			elif not _jump_on():
+				_end()
 				return
-			_pierce_left -= 1
 			break
-	if _flown > Tuning.fireball_range:
-		_explode()
+	if _flown > stats.range:
+		if stats.blast > 1.0:
+			_explode()
+		_end()
+
+
+## Lightning Arrow, and splitting in two.
+func _after_hit(enemy: Node3D) -> void:
+	if stats.strikes > 0:
+		var near := get_tree().get_nodes_in_group("enemies").filter(func(other: Node3D) -> bool:
+			return other != enemy and other.global_position.distance_to(enemy.global_position) < Tuning.arrow_strike_range)
+		near.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+			return a.global_position.distance_to(enemy.global_position) < b.global_position.distance_to(enemy.global_position))
+		if not near.is_empty():
+			Sound.play("lightning")
+		for other: Node3D in near.slice(0, stats.strikes):
+			Effects.spark(get_parent(), enemy.global_position + Vector3.UP * 0.9, other.global_position + Vector3.UP * 0.9)
+			if mine:
+				var small := stats.duplicate()
+				small.depth = 1
+				Triggers.strike(other, small, Vector3.ZERO, Tuning.arrow_strike_damage)
+	if stats.fork and not _split:
+		_split = true
+		var half := stats.duplicate()
+		half.fork = false
+		half.damage *= 0.6
+		half.range *= 0.6
+		half.depth = 1
+		for turn: float in [-0.5, 0.5]:
+			var ball: Node3D = get_script().new()
+			ball.stats = half
+			ball.mine = mine
+			ball.owner_hero = owner_hero
+			ball.ignore = enemy
+			ball.way = way.rotated(Vector3.UP, turn)
+			ball.position = global_position
+			get_parent().add_child(ball)
+
+
+## Flies on to another monster close by.
+func _jump_on() -> bool:
+	if _jumps_left <= 0:
+		return false
+	var best: Node3D = null
+	var gap := 7.5
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var far := _flat_distance(enemy)
+		if far < gap and not _burned.has(enemy) and get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
+				global_position, Vector3(enemy.global_position.x, global_position.y, enemy.global_position.z), 1)).is_empty():
+			gap = far
+			best = enemy
+	if best == null:
+		return false
+	_jumps_left -= 1
+	_flown = 0.0
+	way = best.global_position - global_position
+	way.y = 0.0
+	way = way.normalized()
+	return true
+
+
+## The end of the way out: turn around, or gone.
+func _end() -> void:
+	if stats.back and not _coming_back:
+		_coming_back = true
+		_burned.clear()
+		_pierce_left = 99
+	else:
 		_finish()
 
 
@@ -107,12 +239,7 @@ func _explode() -> void:
 		_burned.append(enemy)
 		if not mine:
 			continue
-		enemy.take_hit(stats.damage, push * stats.knockback, false, stats.element, stats.power, stats.boost)
-		if stats.burn > 0.0 and enemy.is_in_group("enemies"):
-			var fire := Burning.new()
-			fire.enemy = enemy
-			fire.damage = stats.damage * stats.burn
-			get_parent().add_child(fire)
+		Triggers.strike(enemy, stats, push * stats.knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()

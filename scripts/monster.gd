@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 	_choose_left -= delta
 	if _choose_left <= 0.0 or not is_instance_valid(hero):
 		_choose_left = 0.4
-		hero = Net.nearest_hero(global_position)
+		hero = Net.nearest_target(global_position, not is_in_group("boss"))
 	if not _awake:
 		_look_for_hero(delta)
 		return
@@ -295,6 +295,22 @@ func freeze(time: float) -> bool:
 	return true
 
 
+func is_frozen() -> bool:
+	return _frozen_left > 0.0
+
+
+func is_cold() -> bool:
+	return _frozen_left > 0.0 or _slow_left > 0.0
+
+
+func full_health() -> float:
+	return _max_health
+
+
+func health_part() -> float:
+	return _health / _max_health
+
+
 ## How much harder it is to ignite, freeze or shock it.
 func _toughness() -> float:
 	return Tuning.monster_ranks[rank].get("tough", 1.0)
@@ -321,7 +337,7 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 		_spark(damage, element)
 	var real: float = damage * ailments.damage_factor()
 	if not from_other:
-		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size))
+		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size, Triggers.number_color))
 		Sound.play("hit")
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
 	if Net.is_client():
@@ -365,6 +381,7 @@ func _spark(damage: float, element: String) -> void:
 func _last_effects() -> void:
 	if not is_instance_valid(Net.local_hero) or Net.local_hero.global_position.distance_to(global_position) > 18.0:
 		return
+	Triggers.died(self)
 	var burst: bool = Passives.has("shatter") and _frozen_left > 0.0
 	var fire: bool = Passives.has("wildfire") and ailments.is_burning()
 	if not burst and not fire:

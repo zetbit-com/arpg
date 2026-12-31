@@ -19,7 +19,7 @@ func _ready() -> void:
 		var query := PhysicsRayQueryParameters3D.create(global_position, global_position + gap, 1)
 		if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
 			continue
-		enemy.take_hit(stats.damage, gap.normalized() * Tuning.frost_knockback, false, stats.element, stats.power, stats.boost)
+		Triggers.strike(enemy, stats, gap.normalized() * stats.knockback)
 		hit_something = true
 	if hit_something:
 		get_viewport().get_camera_3d().shake()

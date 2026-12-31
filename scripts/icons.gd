@@ -1,13 +1,14 @@
 extends RefCounted
 ## Painted icons of the skills, for the gems, the G window and the ability bar.
 
+const SkillList := preload("res://scripts/skill_list.gd")
 const INK := Color(0.06, 0.05, 0.09)
 
 
 ## A cut skill gem: a colored tile with cut corners and a picture. half: half of its side.
 static func draw_skill(on: CanvasItem, id: String, c: Vector2, half: float) -> void:
 	var tint: Color = {"fireball": Color(0.62, 0.16, 0.05), "lightning": Color(0.24, 0.18, 0.62), "comet": Color(0.08, 0.30, 0.58),
-			"frost": Color(0.05, 0.42, 0.56), "bolt": Color(0.34, 0.14, 0.52), "sword": Color(0.34, 0.33, 0.40)}.get(id, Color(0.3, 0.3, 0.35))
+			"frost": Color(0.05, 0.42, 0.56), "bolt": Color(0.34, 0.14, 0.52), "sword": Color(0.34, 0.33, 0.40)}.get(id, _tint(id))
 	_tile(on, c, half, INK)
 	_tile(on, c, half * 0.93, tint.lightened(0.45))
 	_tile(on, c, half * 0.84, tint.darkened(0.45))
@@ -22,6 +23,7 @@ static func draw_skill(on: CanvasItem, id: String, c: Vector2, half: float) -> v
 		"frost": _frost(on, c, r)
 		"bolt": _bolt(on, c, r)
 		"sword": _sword(on, c, r)
+		_: _picture(on, id, c, r)
 	# A soft shine on the upper edge, like polished stone.
 	var k := half * 0.84
 	on.draw_colored_polygon(PackedVector2Array([c + Vector2(-k * 0.72, -k), c + Vector2(k * 0.72, -k), c + Vector2(k, -k * 0.72),
@@ -107,3 +109,197 @@ static func _sword(on: CanvasItem, c: Vector2, r: float) -> void:
 	_shape(on, c, r, [[-0.42, 0.22], [0.62, -0.88], [0.9, -0.9], [0.88, -0.62], [-0.22, 0.42]], Color(0.86, 0.91, 0.98))
 	_shape(on, c, r, [[-0.62, 0.12], [-0.48, -0.02], [0.02, 0.48], [-0.12, 0.62]], Color(0.95, 0.74, 0.28))
 	_shape(on, c, r, [[-0.5, 0.35], [-0.35, 0.5], [-0.72, 0.88], [-0.88, 0.72]], Color(0.45, 0.29, 0.18))
+
+
+static func _tint(id: String) -> Color:
+	var color: Color = SkillList.SKILLS[id].color if SkillList.SKILLS.has(id) else SkillList.BASIC_INFO[id][3]
+	return Color.from_hsv(color.h, minf(color.s * 1.25, 0.85), 0.42)
+
+
+## A straight thing from one place to the other, with an outline.
+static func _bar(on: CanvasItem, c: Vector2, r: float, a: Vector2, b: Vector2, wide: float, color: Color) -> void:
+	on.draw_line(c + a * r, c + b * r, INK, (wide + 0.13) * r, true)
+	on.draw_line(c + a * r, c + b * r, color, wide * r, true)
+
+
+static func _dot(on: CanvasItem, c: Vector2, r: float, at: Vector2, big: float, color: Color) -> void:
+	on.draw_circle(c + at * r, (big + 0.07) * r, INK, true, -1.0, true)
+	on.draw_circle(c + at * r, big * r, color, true, -1.0, true)
+
+
+## An arrow or a bolt. way: where it flies.
+static func _arrow(on: CanvasItem, c: Vector2, r: float, tip: Vector2, way: Vector2, long: float, wide: float, head: Color) -> void:
+	var side := way.orthogonal()
+	var end := tip - way * long
+	_bar(on, c, r, end, tip - way * 0.2, wide, Color(0.66, 0.47, 0.28))
+	_shape(on, c, r, [_xy(tip), _xy(tip - way * wide * 3.4 + side * wide * 1.8), _xy(tip - way * wide * 3.4 - side * wide * 1.8)], head)
+	for turn: float in [-1.0, 1.0]:
+		_bar(on, c, r, end + way * 0.06, end - way * 0.12 + side * 0.16 * turn, 0.05, Color(0.95, 0.92, 0.8))
+
+
+static func _xy(at: Vector2) -> Array:
+	return [at.x, at.y]
+
+
+static func _boom(on: CanvasItem, c: Vector2, r: float, at: Vector2, big: float, outer: Color, inner: Color, points := 9) -> void:
+	for layer: Array in [[1.0, outer], [0.6, inner]]:
+		var star := []
+		for i in points * 2:
+			star.append(_xy(at + Vector2.UP.rotated(PI * i / points) * big * layer[0] * (1.0 if i % 2 == 0 else 0.55)))
+		_shape(on, c, r, star, layer[1], layer[0] == 1.0)
+
+
+## Lines behind something that moves.
+static func _speed(on: CanvasItem, c: Vector2, r: float, color: Color) -> void:
+	for y: float in [-0.35, 0.05, 0.45]:
+		on.draw_line(c + Vector2(-0.95, y) * r, c + Vector2(-0.5 + absf(y) * 0.3, y) * r, color, r * 0.09, true)
+
+
+static func _skull(on: CanvasItem, c: Vector2, r: float, at: Vector2, big: float, color: Color, eyes: Color) -> void:
+	_dot(on, c, r, at, big, color)
+	_shape(on, c, r, [_xy(at + Vector2(-0.5, 0.6) * big), _xy(at + Vector2(0.5, 0.6) * big), _xy(at + Vector2(0.42, 1.35) * big), _xy(at + Vector2(-0.42, 1.35) * big)], color)
+	for x: float in [-0.42, 0.42]:
+		on.draw_circle(c + (at + Vector2(x, 0.12) * big) * r, big * 0.27 * r, eyes, true, -1.0, true)
+
+
+static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
+	var up := Vector2(0.707, -0.707)
+	var steel := Color(0.88, 0.92, 0.98)
+	var gold := Color(0.97, 0.78, 0.32)
+	var bone := Color(0.96, 0.93, 0.83)
+	match id:
+		"lance":
+			_shape(on, c, r, [[0.95, -0.95], [0.18, 0.12], [-0.9, 0.9], [-0.12, -0.18]], Color(0.62, 0.88, 1.0))
+			_shape(on, c, r, [[0.95, -0.95], [0.0, 0.0], [-0.9, 0.9], [-0.12, -0.18]], Color(0.92, 0.98, 1.0), false)
+		"surge":
+			for i in 3:
+				on.draw_arc(c, r * (0.92 - i * 0.24), i * 2.1, i * 2.1 + PI * 1.35, 24, Color(0.85, 0.6, 1.0).lightened(i * 0.25), r * 0.13, true)
+			_boom(on, c, r, Vector2.ZERO, 0.3, Color(1, 0.9, 1), Color.WHITE, 4)
+		"blink":
+			_dot(on, c, r, Vector2(-0.55, 0.5), 0.2, Color(0.45, 0.42, 0.9))
+			_dot(on, c, r, Vector2(0.5, -0.45), 0.36, Color(0.85, 0.85, 1.0))
+			_shape(on, c, r, [[-0.4, 0.38], [0.0, 0.2], [-0.12, 0.02], [0.32, -0.3], [0.05, 0.1], [0.18, 0.28]], Color(1, 1, 0.85))
+		"breaker":
+			_bar(on, c, r, Vector2(-0.75, -0.75), Vector2(0.2, 0.2), 0.22, steel)
+			_boom(on, c, r, Vector2(0.38, 0.38), 0.6, Color(0.95, 0.7, 0.4), Color(1, 0.96, 0.85))
+		"quake":
+			_shape(on, c, r, [[-0.95, 0.25], [0.95, 0.25], [0.7, 0.85], [-0.7, 0.85]], Color(0.55, 0.38, 0.25))
+			_shape(on, c, r, [[-0.15, 0.2], [0.2, 0.2], [0.02, 0.5], [0.22, 0.58], [-0.1, 0.95], [-0.02, 0.62], [-0.25, 0.55]], Color(1.0, 0.55, 0.15))
+			for x: float in [-0.6, 0.0, 0.6]:
+				_shape(on, c, r, [[x - 0.2, 0.2], [x + (x * 0.25), -0.75 + absf(x) * 0.4], [x + 0.2, 0.2]], Color(0.82, 0.62, 0.42))
+		"fissure":
+			for i in 3:
+				var at := Vector2(-0.6 + i * 0.55, 0.65 - i * 0.45)
+				_shape(on, c, r, [_xy(at + Vector2(-0.24, 0.15)), _xy(at + Vector2(0.06, -0.5 - i * 0.1)), _xy(at + Vector2(0.26, 0.15))], Color(1.0, 0.5 + i * 0.15, 0.15 + i * 0.1))
+		"cry":
+			_shape(on, c, r, [[-0.85, -0.22], [-0.45, -0.22], [0.1, -0.65], [0.1, 0.65], [-0.45, 0.22], [-0.85, 0.22]], gold)
+			for i in 3:
+				on.draw_arc(c + Vector2(0.05, 0) * r, r * (0.4 + i * 0.24), -0.75, 0.75, 14, Color(1.0, 0.6, 0.45), r * 0.1, true)
+		"leap":
+			on.draw_arc(c + Vector2(-0.05, 0.35) * r, r * 0.75, PI, TAU - 0.35, 24, Color(1.0, 0.85, 0.6), r * 0.13, true)
+			_shape(on, c, r, [[0.4, 0.0], [0.95, -0.05], [0.68, 0.45]], Color(1.0, 0.85, 0.6))
+			_boom(on, c, r, Vector2(0.55, 0.68), 0.34, Color(0.95, 0.55, 0.25), Color(1, 0.9, 0.7), 7)
+		"arrow": _arrow(on, c, r, up * 1.05, up, 1.9, 0.09, steel)
+		"quarrel": _arrow(on, c, r, up * 0.85, up, 1.35, 0.17, steel)
+		"stab", "viper":
+			if id == "viper":
+				on.draw_circle(c, r * 0.75, Color(0.35, 0.75, 0.2, 0.35), true, -1.0, true)
+			_shape(on, c, r, [[0.88, -0.9], [0.1, 0.18], [-0.18, -0.1]], steel if id == "stab" else Color(0.7, 1.0, 0.5))
+			_bar(on, c, r, Vector2(-0.36, -0.26), Vector2(0.26, 0.36), 0.11, gold)
+			_bar(on, c, r, Vector2(-0.1, 0.1), Vector2(-0.65, 0.65), 0.15, Color(0.4, 0.28, 0.3))
+			if id == "viper":
+				for at: Vector2 in [Vector2(0.55, 0.35), Vector2(0.7, -0.1), Vector2(0.35, 0.72)]:
+					_dot(on, c, r, at, 0.1, Color(0.6, 1.0, 0.3))
+		"wisp":
+			_shape(on, c, r, [[-0.8, 0.8], [-0.25, -0.35], [0.2, -0.6], [0.6, -0.2], [0.35, 0.25]], Color(0.68, 0.45, 1.0))
+			_dot(on, c, r, Vector2(0.2, -0.2), 0.42, Color(0.9, 0.78, 1.0))
+			for x: float in [0.05, 0.36]:
+				on.draw_circle(c + Vector2(x, -0.22) * r, r * 0.09, INK, true, -1.0, true)
+		"snipe":
+			_arrow(on, c, r, Vector2(0.98, 0), Vector2.RIGHT, 1.9, 0.12, Color(1.0, 1.0, 0.7))
+			for x: float in [-0.35, 0.15]:
+				on.draw_arc(c + Vector2(x, 0) * r, r * 0.42, -PI * 0.42, PI * 0.42, 14, Color(1, 1, 0.8, 0.85), r * 0.08, true)
+		"rain":
+			for i in 4:
+				_arrow(on, c, r, Vector2(-0.6 + i * 0.42, 0.75 - (i % 2) * 0.45), Vector2(-0.2, 0.98), 1.05, 0.07, steel)
+		"static":
+			_arrow(on, c, r, up * 0.7, up, 1.5, 0.1, Color(0.8, 0.78, 1.0))
+			_shape(on, c, r, [[0.35, -0.95], [0.98, -0.95], [0.7, -0.5], [0.95, -0.42], [0.35, 0.3], [0.52, -0.22], [0.3, -0.3]], Color(0.85, 0.82, 1.0))
+		"wind":
+			for i in 3:
+				var y := -0.45 + i * 0.42
+				on.draw_line(c + Vector2(-0.85, y) * r, c + Vector2(0.35 - i * 0.15, y) * r, Color(0.75, 1.0, 0.88), r * 0.13, true)
+				on.draw_arc(c + Vector2(0.35 - i * 0.15, y - 0.2) * r, r * 0.2, -PI * 0.9, PI * 0.5, 16, Color(0.75, 1.0, 0.88), r * 0.13, true)
+		"vault":
+			_speed(on, c, r, Color(0.65, 0.92, 1.0))
+			for turn: float in [-0.45, 0.0, 0.45]:
+				_arrow(on, c, r, Vector2(-0.35, 0.1) + Vector2.RIGHT.rotated(turn) * 1.2, Vector2.RIGHT.rotated(turn), 0.9, 0.07, Color(0.75, 0.95, 1.0))
+		"siege":
+			_boom(on, c, r, Vector2(-0.5, 0.5), 0.45, Color(1.0, 0.6, 0.2), Color(1, 0.9, 0.6), 7)
+			_arrow(on, c, r, up * 1.15, up, 1.6, 0.24, steel)
+		"scatter":
+			for turn: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
+				var way := up.rotated(turn)
+				_arrow(on, c, r, Vector2(-0.6, 0.6) + way * 1.45, way, 0.75, 0.08, steel)
+		"grenade":
+			_dot(on, c, r, Vector2(-0.12, 0.2), 0.55, Color(0.34, 0.34, 0.4))
+			on.draw_circle(c + Vector2(-0.3, 0.0) * r, r * 0.15, Color(0.6, 0.6, 0.68), true, -1.0, true)
+			_bar(on, c, r, Vector2(0.2, -0.25), Vector2(0.45, -0.52), 0.13, Color(0.8, 0.68, 0.45))
+			_boom(on, c, r, Vector2(0.6, -0.68), 0.32, Color(1.0, 0.55, 0.12), Color(1, 0.95, 0.6), 6)
+		"ballista":
+			_bar(on, c, r, Vector2(0, 0.3), Vector2(-0.55, 0.9), 0.14, Color(0.62, 0.43, 0.26))
+			_bar(on, c, r, Vector2(0, 0.3), Vector2(0.55, 0.9), 0.14, Color(0.62, 0.43, 0.26))
+			on.draw_arc(c + Vector2(0, 0.55) * r, r * 0.95, -PI * 0.82, -PI * 0.18, 20, Color(0.8, 0.83, 0.9), r * 0.14, true)
+			_arrow(on, c, r, Vector2(0, -0.98), Vector2.UP, 1.4, 0.13, steel)
+		"rounds":
+			for x: float in [-0.55, 0.0, 0.55]:
+				_boom(on, c, r, Vector2(x, -0.5 + absf(x) * 0.3), 0.32, Color(1.0, 0.45, 0.1), Color(1, 0.9, 0.45), 6)
+				_bar(on, c, r, Vector2(x, 0.0 + absf(x) * 0.2), Vector2(x, 0.8), 0.2, gold)
+		"rocket":
+			_shape(on, c, r, [[0.0, -0.98], [0.35, -0.45], [0.35, 0.15], [-0.35, 0.15], [-0.35, -0.45]], steel)
+			_shape(on, c, r, [[-0.35, -0.1], [-0.7, 0.35], [-0.35, 0.25]], Color(0.85, 0.25, 0.2))
+			_shape(on, c, r, [[0.35, -0.1], [0.7, 0.35], [0.35, 0.25]], Color(0.85, 0.25, 0.2))
+			_shape(on, c, r, [[-0.28, 0.22], [0.28, 0.22], [0.15, 0.6], [0.0, 0.98], [-0.15, 0.6]], Color(1.0, 0.65, 0.15))
+			on.draw_circle(c + Vector2(0, -0.35) * r, r * 0.14, Color(0.4, 0.7, 1.0), true, -1.0, true)
+		"knives":
+			for i in 6:
+				var way := Vector2.UP.rotated(TAU * i / 6.0)
+				var side := way.orthogonal() * 0.13
+				_shape(on, c, r, [_xy(way * 0.98), _xy(way * 0.35 + side), _xy(way * 0.35 - side)], steel)
+			_dot(on, c, r, Vector2.ZERO, 0.16, gold)
+		"flask":
+			_dot(on, c, r, Vector2(0, 0.28), 0.56, Color(0.45, 0.85, 0.2))
+			_shape(on, c, r, [[-0.17, -0.7], [0.17, -0.7], [0.17, -0.15], [-0.17, -0.15]], Color(0.8, 0.92, 0.8))
+			_bar(on, c, r, Vector2(-0.22, -0.78), Vector2(0.22, -0.78), 0.16, Color(0.62, 0.43, 0.26))
+			for at: Vector2 in [Vector2(-0.2, 0.2), Vector2(0.15, 0.42), Vector2(0.2, 0.05)]:
+				on.draw_circle(c + at * r, r * 0.09, Color(0.85, 1.0, 0.6), true, -1.0, true)
+		"shade":
+			on.draw_circle(c + Vector2(0.25, 0.0) * r, r * 0.6, Color(0.55, 0.45, 0.85, 0.5), true, -1.0, true)
+			_shape(on, c, r, [[-0.1, -0.9], [0.35, -0.35], [0.4, 0.85], [-0.65, 0.85], [-0.6, -0.35]], Color(0.25, 0.2, 0.38))
+			for x: float in [-0.3, 0.05]:
+				on.draw_circle(c + Vector2(x, -0.2) * r, r * 0.1, Color(0.95, 0.85, 1.0), true, -1.0, true)
+		"step":
+			_speed(on, c, r, Color(0.75, 0.62, 1.0))
+			_shape(on, c, r, [[-0.4, -0.55], [0.95, -0.05], [-0.4, 0.45], [-0.1, -0.05]], Color(0.75, 0.6, 1.0))
+		"spear":
+			_shape(on, c, r, [[0.98, -0.98], [0.02, 0.32], [-0.32, -0.02]], bone)
+			for at: Vector2 in [Vector2(-0.45, 0.2), Vector2(-0.2, 0.45)]:
+				_dot(on, c, r, at, 0.2, bone)
+		"raise":
+			_shape(on, c, r, [[-0.9, 0.55], [0.9, 0.55], [0.7, 0.9], [-0.7, 0.9]], Color(0.42, 0.32, 0.25))
+			_skull(on, c, r, Vector2(0, -0.35), 0.5, bone, Color(0.3, 0.1, 0.45))
+		"spirit":
+			_boom(on, c, r, Vector2(0, 0.1), 0.85, Color(0.5, 0.25, 0.9), Color(0.75, 0.5, 1.0), 8)
+			_skull(on, c, r, Vector2(0, -0.05), 0.33, Color(0.95, 0.9, 1.0), Color(0.3, 0.1, 0.5))
+		"pact":
+			for i in 5:
+				var a := Vector2.UP.rotated(TAU * i / 5.0) * 0.85
+				var b := Vector2.UP.rotated(TAU * (i + 2) / 5.0) * 0.85
+				on.draw_line(c + a * r, c + b * r, Color(1.0, 0.45, 0.65), r * 0.1, true)
+			on.draw_arc(c, r * 0.88, 0, TAU, 36, Color(1.0, 0.6, 0.75), r * 0.1, true)
+			_dot(on, c, r, Vector2.ZERO, 0.17, Color(1.0, 0.85, 0.9))
+		"grave":
+			_shape(on, c, r, [[-0.5, 0.75], [-0.5, -0.4], [-0.25, -0.8], [0.25, -0.8], [0.5, -0.4], [0.5, 0.75]], Color(0.62, 0.68, 0.78))
+			_bar(on, c, r, Vector2(0, -0.5), Vector2(0, 0.25), 0.1, Color(0.3, 0.34, 0.44))
+			_bar(on, c, r, Vector2(-0.24, -0.22), Vector2(0.24, -0.22), 0.1, Color(0.3, 0.34, 0.44))
+			_shape(on, c, r, [[-0.9, 0.7], [0.9, 0.7], [0.65, 0.95], [-0.65, 0.95]], Color(0.5, 0.8, 1.0))

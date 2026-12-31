@@ -58,3 +58,7 @@ save("bolt", mix((0, sweep(900, 380, .13) * decay(.13, 22)), (0, norm(band(noise
 save("roar", band(np.sign(sweep(95, 48, .9)) * .6 + noise(.9) * .5, 40, 650) * bump(.9, .25), .7)
 save("chest", mix((0, norm(band(noise(.25), 200, 1400)) * bump(.25, .6) * .7), (.18, sweep(130, 70, .2) * decay(.2, 18)), *[(.22 + i * .05, np.sin(2 * np.pi * f * t(.4)) * decay(.4, 9) * .3) for i, f in enumerate([784, 988, 1175, 1568])]), .5)
 save("comet", mix((0, sweep(1100, 260, .55) * bump(.55, .8) * .5), (0, norm(band(noise(.55), 600, 4000)) * bump(.55, .85) * .5)), .38)
+save("arrow", mix((0, norm(band(noise(.16), 1400, 6500)) * bump(.16, .15) * .6), (0, np.sin(2 * np.pi * 210 * t(.12)) * decay(.12, 32) * .7)), .38)
+save("slam", mix((0, sweep(105, 30, .5) * decay(.5, 8)), (0, norm(band(noise(.4), 60, 700)) * decay(.4, 11, .002) * .8), (.09, norm(band(noise(.35), 500, 2600)) * decay(.35, 13) * .25)), .75)
+save("poison", mix((0, norm(band(noise(.45), 900, 3600)) * bump(.45, .2) * .5), *[(.05 + i * .06, sweep(180 + i * 40, 420 + i * 50, .07) * bump(.07, .4) * .5) for i in range(5)]), .38)
+save("spirit", mix((0, sweep(300, 620, .5) * bump(.5, .35) * .45), (0, sweep(306, 640, .5) * bump(.5, .4) * .45), (0, norm(band(noise(.5), 500, 2400)) * bump(.5, .3) * .4)), .42)

@@ -4,26 +4,35 @@ extends Node
 
 const SAVE_FILE := "ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
-## The weapon each skill needs.
-const WEAPONS := {"sword": "sword", "bolt": "staff", "fireball": "staff", "frost": "staff", "lightning": "staff", "comet": "staff"}
-const NAMES := {"sword": "Sword swing", "bolt": "Magic Bolt", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Chain Lightning", "comet": "Comet"}
+const SkillList := preload("res://scripts/skill_list.gd")
 
-const TAGS := {"sword": "Attack, Melee, Area", "bolt": "Attack, Projectile, Magic",
-		"fireball": "Spell, Projectile, Area, Fire", "frost": "Spell, Area, Cold, Freeze",
-		"lightning": "Spell, Lightning, Chaining", "comet": "Spell, Area, Cold"}
-const ABOUT := {
-	"sword": "A wide swing that hits everything in front of you. Free to use.",
-	"bolt": "A small magic bolt that hits one monster. Free to use.",
-	"fireball": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
-	"frost": "A ring of ice around you. It hurts and slows monsters, and freezes them quickly.",
-	"lightning": "Strikes the monster you aim at, then chains to others close to it.",
-	"comet": "A huge ball of ice falls where you point. It takes a moment to land and hits very hard.",
-}
+var WEAPONS := {}     # skill -> the weapon it needs
+var NAMES := {}
+var TAGS := {}
+var ABOUT := {}
+# Buffs that are active, and skills that need a rest. Both count down only while the game runs.
+var buffs := {}       # id -> {left, life, gives, does (or not)}
+var waits := {}       # skill -> [seconds left, all of it]
 
 signal changed
 
 var slots: Array[String] = ["bolt", "", "", "", ""]
-var _seen: Array[String] = ["sword", "bolt"]   # spells already given a slot once
+var _seen: Array[String] = []   # spells already given a slot once
+
+
+func _init() -> void:
+	for weapon: String in SkillList.BASICS:
+		var id: String = SkillList.BASICS[weapon]
+		WEAPONS[id] = weapon
+		NAMES[id] = SkillList.BASIC_INFO[id][0]
+		TAGS[id] = SkillList.BASIC_INFO[id][1]
+		ABOUT[id] = SkillList.BASIC_INFO[id][2]
+	for id: String in SkillList.SKILLS:
+		var info: Dictionary = SkillList.SKILLS[id]
+		WEAPONS[id] = info.weapon
+		NAMES[id] = info.name
+		TAGS[id] = info.tags
+		ABOUT[id] = info.about
 
 
 func _ready() -> void:
@@ -33,7 +42,9 @@ func _ready() -> void:
 
 func load_character() -> void:
 	slots = ["bolt", "", "", "", ""]
-	_seen = ["sword", "bolt"]
+	_seen = []
+	buffs = {}
+	waits = {}
 	var file := ConfigFile.new()
 	if file.load(Save.path(SAVE_FILE)) == OK:
 		for i in slots.size():
@@ -42,9 +53,76 @@ func load_character() -> void:
 
 
 func start_over() -> void:
-	slots = ["bolt", "", "", "", ""]
-	_seen = ["sword", "bolt"]
-	assign(0, "bolt")
+	slots = [basic(), "", "", "", ""]
+	_seen = []
+	assign(0, basic())
+
+
+## The free attack of the weapon in the hand.
+func basic() -> String:
+	return SkillList.BASICS[Gear.weapon_type()]
+
+
+func is_basic(skill: String) -> bool:
+	return SkillList.BASIC_INFO.has(skill)
+
+
+# --- Buffs and waiting ---
+
+func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
+	for id: String in buffs.keys():
+		buffs[id].left -= delta
+		if buffs[id].left <= 0.0:
+			buffs.erase(id)
+	for id: String in waits.keys():
+		waits[id][0] -= delta
+		if waits[id][0] <= 0.0:
+			waits.erase(id)
+
+
+func start_buff(skill: String, stats: Dictionary) -> void:
+	var better: float = 1.0 + Tuning.buff_per_gem_level * (Gems.socketed_skill(skill).get("level", 1) - 1)
+	var gives := {}
+	for stat: String in stats.gives if stats.has("gives") else {}:
+		gives[stat] = stats.gives[stat] * (better if stat != "shots" else 1.0)
+	buffs[skill] = {"left": stats.life, "life": stats.life, "gives": gives}
+	if stats.has("does"):
+		buffs[skill].does = stats.does
+
+
+## A short buff from a rule of the skill tree.
+func gain(id: String, gives: Dictionary, life: float) -> void:
+	buffs[id] = {"left": life, "life": life, "gives": gives}
+
+
+func buff_total(stat: String) -> float:
+	var sum := 0.0
+	for id: String in buffs:
+		sum += buffs[id].gives.get(stat, 0.0)
+	return sum
+
+
+## The rules of active buffs, in the same form as those of the tree: [id, does].
+func buff_rules() -> Array:
+	return buffs.keys().filter(func(id: String) -> bool: return buffs[id].has("does")).map(func(id: String) -> Array: return [id, buffs[id].does])
+
+
+func wait_left(skill: String) -> float:
+	return waits[skill][0] if waits.has(skill) else 0.0
+
+
+func start_wait(skill: String, time: float) -> void:
+	if time > 0.0:
+		waits[skill] = [time, time]
+
+
+## Movement skills can be used again at once.
+func make_ready() -> void:
+	for skill: String in waits.keys():
+		if Gems.SKILLS[skill].role == "move":
+			waits.erase(skill)
 
 
 func fits_weapon(skill: String) -> bool:
@@ -53,7 +131,7 @@ func fits_weapon(skill: String) -> bool:
 
 ## The basic attack comes with the weapon. Spells must be socketed in the gem menu.
 func is_known(skill: String) -> bool:
-	if skill in ["sword", "bolt"]:
+	if is_basic(skill):
 		return fits_weapon(skill)
 	return not Gems.socketed_skill(skill).is_empty()
 
@@ -61,14 +139,15 @@ func is_known(skill: String) -> bool:
 ## A newly socketed spell takes a free slot (right click first). A removed one leaves the bar.
 func _match_gems() -> void:
 	# With another weapon type its basic attack takes the place of the old one.
-	var basic := "bolt" if Gear.weapon_type() == "staff" else "sword"
-	var other := "sword" if basic == "bolt" else "bolt"
-	if slots.has(other):
-		slots[slots.find(other)] = basic
+	for i in slots.size():
+		if is_basic(slots[i]) and slots[i] != basic():
+			slots[i] = basic() if not slots.has(basic()) else ""
 	for i in slots.size():
 		if slots[i] != "" and not is_known(slots[i]):
 			slots[i] = ""
 	for skill: String in NAMES:
+		if is_basic(skill):
+			continue
 		if is_known(skill) and not _seen.has(skill):
 			if not slots.has(skill):
 				for i: int in [2, 1, 3, 4, 0]:
@@ -129,22 +208,7 @@ func describe(skill: String) -> Array:
 		title += "  (level %d)" % gem.level
 	var lines := [[title, color.lightened(0.3)], [TAGS[skill], Color(0.75, 0.65, 0.45)], [ABOUT[skill], white]]
 	if Gems.SKILLS.has(skill):
-		var stats := Gems.spell_stats(skill)
-		var damage := "Damage: %d" % roundi(stats.damage)
-		if stats.projectiles > 1:
-			damage += " x %d projectiles" % stats.projectiles
-		lines.append([damage + "   (%d%% of weapon damage)" % roundi(stats.percent * 100), white])
-		lines.append(["Mana: %d       Casts per second: %.1f" % [ceili(stats.mana), 1.0 / stats.time], white])
-		if skill != "lightning":
-			lines.append(["Radius: %.1f metres" % stats.blast, white])
-		else:
-			lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])
-		match Gems.SKILLS[skill].element:
-			"fire": lines.append(["Fire builds up to Ignite: burns for %d s, %d%% of the hit" % [Tuning.ignite_time, roundi(Tuning.ignite_damage * 100)], Color(1.0, 0.65, 0.35)])
-			"cold": lines.append(["Cold slows, and builds up to Freeze: stands still for %d s" % Tuning.freeze_time, Color(0.6, 0.88, 1.0)])
-			"shock": lines.append(["Lightning builds up to Shock: takes %d%% more damage for %d s" % [roundi(Tuning.shock_more_damage * 100), Tuning.shock_time], Color(0.8, 0.75, 1.0)])
-		if stats.cascade:
-			lines.append(["3 blasts next to each other", white])
+		_describe_numbers(Gems.spell_stats(skill), lines, white)
 		if not gem.is_empty():
 			for i in Gems.SUPPORT_SOCKETS:
 				var id: String = gem.supports[i]
@@ -157,3 +221,39 @@ func describe(skill: String) -> Array:
 			lines.append(["Damage: %d       Per second: %.1f" % [roundi(hero.basic_damage()), 1.0 / hero.basic_time()], white])
 	lines.append(["Needs a " + WEAPONS[skill], grey if fits_weapon(skill) else Color(1.0, 0.45, 0.4)])
 	return lines
+
+
+func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
+	if stats.damage > 0.0:
+		var damage := "Damage: %d" % roundi(stats.damage)
+		if stats.projectiles > 1:
+			damage += " x %d projectiles" % stats.projectiles
+		elif stats.ticks > 1:
+			damage += " x %d times" % stats.ticks
+		lines.append([damage + "   (%d%% of weapon damage)" % roundi(stats.percent * 100), white])
+	if stats.has("gives"):
+		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
+		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
+	lines.append(["Mana: %d       Uses per second: %.1f" % [ceili(stats.mana), 1.0 / stats.time], white])
+	if stats.form in ["area", "ring", "comet"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
+		lines.append(["Radius: %.1f metres" % stats.blast, white])
+	if stats.form == "chain":
+		lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])
+	if stats.form == "minion":
+		lines.append(["At most %d. Each stays for %d seconds and hits %.1f times per second" % [stats.most, roundi(stats.life), 1.0 / stats.every], white])
+	elif stats.life > 0.0:
+		lines.append(["Lasts %.0f seconds" % stats.life, white])
+	if stats.wait > 0.0:
+		lines.append(["Can be used again after %.1f seconds" % stats.wait, white])
+	if stats.poison > 0.0:
+		lines.append(["Poison: %d%% of the hit again, over %d seconds" % [roundi(stats.poison * (100.0 + Gear.total("poison"))), roundi(Tuning.poison_time)], Color(0.65, 1.0, 0.4)])
+	if stats.pierce > 0:
+		lines.append(["Flies through monsters", white])
+	if stats.again > 0.0:
+		lines.append(["Hits again a moment later for %d%% of the damage" % roundi(stats.again * 100), white])
+	match stats.element if stats.damage > 0.0 else "":
+		"fire": lines.append(["Fire builds up to Ignite: burns for %d s, %d%% of the hit" % [Tuning.ignite_time, roundi(Tuning.ignite_damage * 100)], Color(1.0, 0.65, 0.35)])
+		"cold": lines.append(["Cold slows, and builds up to Freeze: stands still for %d s" % Tuning.freeze_time, Color(0.6, 0.88, 1.0)])
+		"shock": lines.append(["Lightning builds up to Shock: takes %d%% more damage for %d s" % [roundi(Tuning.shock_more_damage * 100), Tuning.shock_time], Color(0.8, 0.75, 1.0)])
+	if stats.cascade:
+		lines.append(["3 blasts next to each other", white])

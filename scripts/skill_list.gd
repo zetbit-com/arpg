@@ -1,0 +1,103 @@
+extends RefCounted
+## Everything about the skills except their numbers (those are in tuning.gd, `skills` and `basics`).
+## role: single, area, buff or move. Every class has at least one of each.
+## form: how it works, see _make in hero.gd. element "" is physical damage.
+
+const SHOT := ["multi", "damage", "heavy", "haste", "pierce", "homing", "echo", "storm", "zenith", "cheap"]
+const AREA := ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]
+const HIT := ["damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]
+const MOVE := ["damage", "blast", "focus", "ready", "storm", "zenith", "cheap"]
+const BUFF := ["lasting", "ready", "cheap"]
+const MINION := ["damage", "haste", "horde", "lasting", "storm", "zenith", "cheap"]
+
+## The free attack of each weapon.
+const BASICS := {"staff": "bolt", "sword": "sword", "bow": "arrow", "crossbow": "quarrel", "dagger": "stab", "sceptre": "wisp"}
+const BASIC_INFO := {
+	"bolt": ["Magic Bolt", "Attack, Projectile, Magic", "A small magic bolt that hits one monster. Free to use.", Color(0.75, 0.5, 1.0)],
+	"sword": ["Sword Swing", "Attack, Melee, Area", "A wide swing that hits everything in front of you. Free to use.", Color(0.8, 0.85, 0.95)],
+	"arrow": ["Quick Shot", "Attack, Projectile", "One arrow for one monster. Free to use.", Color(0.80, 0.9, 0.55)],
+	"quarrel": ["Crossbow Shot", "Attack, Projectile", "A heavy bolt that pushes a monster back. Free to use.", Color(0.95, 0.75, 0.45)],
+	"stab": ["Quick Stab", "Attack, Melee", "Very fast stabs at what is right in front of you. Free to use.", Color(0.65, 0.95, 0.65)],
+	"wisp": ["Soul Wisp", "Attack, Projectile, Magic", "A little ghost that finds its way to a monster. Free to use.", Color(0.75, 0.55, 1.0)],
+}
+
+const SKILLS := {
+	# --- Mage ---
+	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire", "role": "area", "form": "shot",
+			"tags": "Spell, Projectile, Area, Fire", "about": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
+			"supports": ["multi", "damage", "heavy", "haste", "blast", "focus", "burn", "pierce", "homing", "echo", "storm", "zenith", "cheap"]},
+	"lightning": {"name": "Chain Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff", "element": "shock", "role": "area", "form": "chain",
+			"tags": "Spell, Lightning, Chaining", "about": "Strikes the monster you aim at, then chains to others close to it.",
+			"supports": ["chain", "damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]},
+	"comet": {"name": "Comet", "color": Color(0.6, 0.88, 1.0), "weapon": "staff", "element": "cold", "role": "area", "form": "comet",
+			"tags": "Spell, Area, Cold", "about": "A huge ball of ice falls where you point. It takes a moment to land and hits very hard.", "supports": AREA},
+	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff", "element": "cold", "role": "area", "form": "ring",
+			"tags": "Spell, Area, Cold, Freeze", "about": "A ring of ice around you. It hurts and slows monsters, and freezes them quickly.", "supports": AREA},
+	"lance": {"name": "Ice Lance", "color": Color(0.72, 0.93, 1.0), "weapon": "staff", "element": "cold", "role": "single", "form": "shot",
+			"tags": "Spell, Projectile, Cold, Single target", "about": "A fast spear of ice for one monster. It hurts slowed and frozen monsters much more.", "supports": SHOT},
+	"surge": {"name": "Arcane Surge", "color": Color(0.80, 0.50, 1.0), "weapon": "staff", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff", "about": "Magic overflows: you cast much faster, and every 3rd spell also throws three magic bolts that find their target.", "supports": BUFF},
+	"blink": {"name": "Blink", "color": Color(0.65, 0.62, 1.0), "weapon": "staff", "element": "shock", "role": "move", "form": "move",
+			"tags": "Spell, Movement, Area, Lightning", "about": "Jump through the air to where you point. Lightning strikes where you were and where you land.", "supports": MOVE},
+	# --- Warrior ---
+	"breaker": {"name": "Bone Breaker", "color": Color(0.95, 0.85, 0.70), "weapon": "sword", "element": "", "role": "single", "form": "strike",
+			"tags": "Attack, Melee, Single target", "about": "A slow and terrible blow on one monster. The shock of it hurts the others next to it.", "supports": HIT},
+	"quake": {"name": "Earthquake", "color": Color(0.85, 0.55, 0.30), "weapon": "sword", "element": "", "role": "area", "form": "area",
+			"tags": "Attack, Area", "about": "Smash the ground in front of you. A moment later it breaks open and hits even harder.", "supports": AREA},
+	"fissure": {"name": "Fissure", "color": Color(1.0, 0.45, 0.20), "weapon": "sword", "element": "fire", "role": "area", "form": "line",
+			"tags": "Attack, Area, Fire", "about": "A wave of burning rock runs along the ground, away from you.",
+			"supports": ["burn", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
+	"cry": {"name": "War Cry", "color": Color(1.0, 0.35, 0.25), "weapon": "sword", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff", "about": "A roar that pushes monsters back. You hit harder, take less damage, and every 3rd melee hit sends out a shockwave.", "supports": BUFF},
+	"leap": {"name": "Leap Slam", "color": Color(0.95, 0.70, 0.40), "weapon": "sword", "element": "", "role": "move", "form": "move",
+			"tags": "Attack, Movement, Area", "about": "Jump high through the air and crash down where you point.", "supports": MOVE},
+	# --- Ranger ---
+	"snipe": {"name": "Piercing Shot", "color": Color(0.95, 1.0, 0.65), "weapon": "bow", "element": "", "role": "single", "form": "shot",
+			"tags": "Attack, Projectile, Single target", "about": "A slow shot with all your strength. It flies through everything on its way.", "supports": SHOT},
+	"rain": {"name": "Rain of Arrows", "color": Color(0.75, 0.85, 0.45), "weapon": "bow", "element": "", "role": "area", "form": "area",
+			"tags": "Attack, Area", "about": "Arrows fall from the sky where you point, for two seconds.", "supports": AREA},
+	"static": {"name": "Lightning Arrow", "color": Color(0.70, 0.66, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "shot",
+			"tags": "Attack, Projectile, Lightning", "about": "When it hits, lightning jumps from there to three more monsters.", "supports": SHOT},
+	"wind": {"name": "Wind Dance", "color": Color(0.55, 0.95, 0.75), "weapon": "bow", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff", "about": "The wind carries you: you run and shoot faster, and every shot has one more arrow.", "supports": BUFF},
+	"vault": {"name": "Frost Vault", "color": Color(0.55, 0.88, 1.0), "weapon": "bow", "element": "cold", "role": "move", "form": "move",
+			"tags": "Attack, Movement, Projectile, Cold", "about": "Jump away from where you point, and shoot a fan of ice arrows while you fly.",
+			"supports": ["multi", "damage", "pierce", "ready", "storm", "zenith", "cheap"]},
+	# --- Hunter ---
+	"siege": {"name": "Siege Bolt", "color": Color(1.0, 0.80, 0.45), "weapon": "crossbow", "element": "", "role": "single", "form": "shot",
+			"tags": "Attack, Projectile, Single target", "about": "One huge bolt that throws a monster off its feet.", "supports": SHOT},
+	"scatter": {"name": "Scatter Shot", "color": Color(0.95, 0.65, 0.35), "weapon": "crossbow", "element": "", "role": "area", "form": "shot",
+			"tags": "Attack, Projectile", "about": "Seven small bolts at once. The closer the monster, the more of them hit it.", "supports": SHOT},
+	"grenade": {"name": "Fire Grenade", "color": Color(1.0, 0.45, 0.15), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area",
+			"tags": "Attack, Area, Fire", "about": "Flies in a high curve to where you point and explodes there.",
+			"supports": ["cascade", "burn", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
+	"ballista": {"name": "Ballista", "color": Color(0.80, 0.60, 0.38), "weapon": "crossbow", "element": "", "role": "area", "form": "minion",
+			"tags": "Minion, Projectile", "about": "Builds a small ballista where you point. It shoots at monsters by itself.", "supports": MINION},
+	"rounds": {"name": "Explosive Rounds", "color": Color(1.0, 0.60, 0.20), "weapon": "crossbow", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff, Fire", "about": "For a while your bolts explode when they hit.", "supports": BUFF},
+	"rocket": {"name": "Rocket Jump", "color": Color(1.0, 0.55, 0.25), "weapon": "crossbow", "element": "fire", "role": "move", "form": "move",
+			"tags": "Attack, Movement, Area, Fire", "about": "An explosion at your feet throws you to where you point, and there is another one where you land.", "supports": MOVE},
+	# --- Assassin ---
+	"viper": {"name": "Viper Strike", "color": Color(0.55, 0.95, 0.35), "weapon": "dagger", "element": "", "role": "single", "form": "strike",
+			"tags": "Attack, Melee, Poison, Single target", "about": "A quick stab with a poisoned blade. Many stabs, many poisons.", "supports": HIT},
+	"knives": {"name": "Fan of Knives", "color": Color(0.85, 0.9, 0.95), "weapon": "dagger", "element": "", "role": "area", "form": "shot",
+			"tags": "Attack, Projectile", "about": "Throws ten knives in all directions.", "supports": SHOT},
+	"flask": {"name": "Poison Flask", "color": Color(0.50, 0.85, 0.25), "weapon": "dagger", "element": "", "role": "area", "form": "area",
+			"tags": "Area, Poison", "about": "Throws a flask to where you point. A cloud of poison stays there for a few seconds.", "supports": AREA},
+	"shade": {"name": "Shadow Form", "color": Color(0.55, 0.45, 0.80), "weapon": "dagger", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff", "about": "You become half a shadow: many hits go right through you, and your own hits are critical more often.", "supports": BUFF},
+	"step": {"name": "Shadow Step", "color": Color(0.65, 0.50, 0.95), "weapon": "dagger", "element": "", "role": "move", "form": "move",
+			"tags": "Attack, Movement", "about": "Dash through monsters to where you point, and cut everything on the way.",
+			"supports": ["damage", "ready", "storm", "zenith", "cheap"]},
+	# --- Summoner ---
+	"spear": {"name": "Bone Spear", "color": Color(0.95, 0.92, 0.80), "weapon": "sceptre", "element": "", "role": "single", "form": "shot",
+			"tags": "Spell, Projectile, Single target", "about": "A sharp spear of bone that flies through two groups of monsters.", "supports": SHOT},
+	"raise": {"name": "Raise Skeletons", "color": Color(0.75, 0.85, 0.70), "weapon": "sceptre", "element": "", "role": "area", "form": "minion",
+			"tags": "Spell, Minion", "about": "Two skeletons climb out of the ground and fight for you. Monsters attack them too.", "supports": MINION},
+	"spirit": {"name": "Spirit Blast", "color": Color(0.70, 0.45, 1.0), "weapon": "sceptre", "element": "cold", "role": "area", "form": "area",
+			"tags": "Spell, Area, Cold", "about": "Souls burst out of the ground where you point, and also around each of your minions.", "supports": AREA},
+	"pact": {"name": "Dark Pact", "color": Color(0.85, 0.30, 0.55), "weapon": "sceptre", "element": "", "role": "buff", "form": "buff",
+			"tags": "Buff, Minion", "about": "Your minions become wild: faster, and they hit much harder. You get stronger too.", "supports": BUFF},
+	"grave": {"name": "Grave Walk", "color": Color(0.55, 0.75, 0.95), "weapon": "sceptre", "element": "cold", "role": "move", "form": "move",
+			"tags": "Spell, Movement, Area, Cold", "about": "Sink into the ground and rise where you point. Your minions come with you, and cold souls burst out.", "supports": MOVE},
+}

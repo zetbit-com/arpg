@@ -12,22 +12,23 @@ const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet",
 const KIND_COLORS := {"prefix": Color(0.6, 0.75, 1.0), "suffix": Color(0.6, 0.95, 0.75)}
 const WORST_TIER := 7
 const PLACES := 3   # an item can have 3 prefixes and 3 suffixes
-const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword"}
+const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword", "bow": "Bow", "crossbow": "Crossbow", "dagger": "Dagger", "sceptre": "Sceptre"}
 const RARITY_NAMES := ["Normal", "Magic", "Rare"]
 const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3)]
 
 ## How each stat reads. %s is the number.
 const STAT_TEXT := {
 	"health": "+%s health", "mana": "+%s mana", "damage": "%s weapon damage", "weapon_percent": "%s%% more weapon damage",
-	"sword": "%s%% more basic attack damage", "spell": "%s%% more spell damage",
-	"attack_speed": "%s%% faster basic attacks", "cast_speed": "%s%% faster casting",
+	"sword": "%s%% more basic attack damage", "spell": "%s%% more skill damage", "phys": "%s%% more physical damage",
+	"attack_speed": "%s%% faster basic attacks", "cast_speed": "%s%% faster skills",
 	"move_speed": "%s%% faster walking", "health_regen": "+%s health per second", "mana_regen": "+%s mana per second",
 	"health_percent": "%s%% more health", "armour": "+%s armour",
 	"fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "potion": "Potions give %s%% more",
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
-const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "staff": ["Branch", "Whisper", "Pillar"], "helmet": ["Crown", "Gaze", "Hood"],
+const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "bow": ["Flight", "String", "Song"], "crossbow": ["Bite", "Thunder", "Latch"],
+		"dagger": ["Sting", "Thorn", "Kiss"], "sceptre": ["Skull", "Will", "Call"], "staff": ["Branch", "Whisper", "Pillar"], "helmet": ["Crown", "Gaze", "Hood"],
 		"amulet": ["Charm", "Knot", "Heart"], "chest": ["Shell", "Hide", "Ward"], "ring": ["Loop", "Band", "Coil"],
 		"gloves": ["Grip", "Claw", "Touch"], "belt": ["Cord", "Clasp", "Bind"], "boots": ["Step", "Trail", "March"]}
 
@@ -55,7 +56,7 @@ func _give_first_weapon() -> void:
 	worn["weapon"].base = {"damage": Tuning.start_weapon_damage}
 
 
-## "staff" or "sword".
+## See WEAPON_NAMES.
 func weapon_type() -> String:
 	return worn["weapon"].type
 
@@ -100,9 +101,9 @@ func _save() -> void:
 
 
 ## The sum of one stat over everything the hero wears.
-## Of all worn gear and the skill tree together.
+## Of all worn gear, the skill tree, the class and the buffs that are active now.
 func total(stat: String) -> float:
-	var sum: float = Passives.total(stat)
+	var sum: float = Passives.total(stat) + Skills.buff_total(stat) + Tuning.classes[Save.info()["class"]].bonus.get(stat, 0.0)
 	for item: Dictionary in worn.values():
 		sum += item.base.get(stat, 0.0)
 		for roll: Dictionary in item.stats:
@@ -165,7 +166,7 @@ func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 		if type == "":
 			item.type = weapon_type()
 			if randf() > Tuning.weapon_drop_same:
-				item.type = "sword" if item.type == "staff" else "staff"
+				item.type = WEAPON_NAMES.keys().filter(func(other: String) -> bool: return other != item.type).pick_random()
 	if rarity == 1:
 		# Magic: one prefix, one suffix, or both.
 		var which := randi_range(0, 2)

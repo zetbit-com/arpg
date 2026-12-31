@@ -20,6 +20,7 @@ Gear="*res://scripts/gear.gd"
 Passives="*res://scripts/passives.gd"
 Gems="*res://scripts/gems.gd"
 Skills="*res://scripts/skills.gd"
+Triggers="*res://scripts/triggers.gd"
 Net="*res://scripts/net.gd"
 
 [display]

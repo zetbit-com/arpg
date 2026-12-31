@@ -1,0 +1,199 @@
+extends Node3D
+## Hits everything around a spot on the ground: once, a few times in a row, or again a moment later.
+## `look` decides only what it looks like.
+
+const Effects := preload("res://scripts/effects.gd")
+const Shapes := preload("res://scripts/shapes.gd")
+
+var stats := {}
+var mine := true
+var from := Vector3.ZERO     # where a grenade or a flask is thrown from
+var ignore: Node3D
+var _wait := 0.0
+var _left := 1
+var _all := 0.01             # the whole delay
+var _second := false
+var _thrown: Node3D
+var _ring: MeshInstance3D
+var _cloud: CPUParticles3D
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	position.y = 0.0
+	_wait = stats.delay
+	_all = maxf(_wait, 0.01)
+	_left = stats.ticks
+	if stats.delay >= 0.3:
+		_show_ring()
+	if stats.look in ["grenade", "cloud"] and from != Vector3.ZERO:
+		_thrown = Node3D.new()
+		add_child(_thrown)
+		if stats.look == "grenade":
+			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.25, 0.25, 0.28)))
+			Shapes.part(_thrown, "ball", Vector3(0, 0.2, 0), Vector3.ONE * 0.08, Shapes.paint(Color(2.0, 0.9, 0.2), true))
+		else:
+			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.45, 0.9, 0.25)))
+			Shapes.part(_thrown, "stick", Vector3(0, 0.2, 0), Vector3(0.07, 0.1, 0.07), Shapes.paint(Color(0.8, 0.85, 0.8)))
+		_fly()
+
+
+func _physics_process(delta: float) -> void:
+	_wait -= delta
+	if _thrown:
+		_fly()
+	if _wait > 0.0:
+		return
+	if _thrown:
+		_thrown.queue_free()
+		_thrown = null
+	if _ring and stats.ticks == 1:
+		_ring.visible = false
+	_hit()
+	_left -= 1
+	if _left > 0:
+		_wait = stats.every
+	elif stats.again > 0.0 and not _second:
+		_second = true
+		_wait = stats.again_wait
+		_left = 1
+		stats = stats.duplicate()
+		stats.damage *= stats.again
+		stats.blast *= 1.2
+		if stats.look in ["quake", "fissure"]:
+			Effects.mark(get_parent(), global_position, stats.blast * 0.8, Color(1.0, 0.45, 0.12, 0.55), stats.again_wait * 1.2)
+	else:
+		set_physics_process(false)
+		if _cloud:
+			Effects.let_go(_cloud, get_parent())
+		queue_free()
+
+
+## In a high curve from the hand to the spot.
+func _fly() -> void:
+	var done := clampf(1.0 - _wait / _all, 0.0, 1.0)
+	_thrown.global_position = from.lerp(global_position, done) + Vector3.UP * sin(done * PI) * 3.2
+	_thrown.rotation = Vector3(done * 9.0, done * 5.0, 0)
+
+
+func _hit() -> void:
+	_show()
+	if not mine:
+		return
+	var shake := false
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position - global_position
+		gap.y = 0.0
+		if enemy == ignore or gap.length() > stats.blast + enemy.body_radius():
+			continue
+		# Not through walls.
+		var middle := global_position + Vector3.UP
+		if gap.length() > 0.1 and not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(middle, middle + gap, 1)).is_empty():
+			continue
+		if stats.form == "line":   # many small areas in a row, but each monster is hit once
+			if stats.chased.has(enemy.get_instance_id()):
+				continue
+			stats.chased.append(enemy.get_instance_id())
+		Triggers.strike(enemy, stats, gap.normalized() * stats.knockback)
+		shake = true
+	if shake and stats.ticks == 1:
+		get_viewport().get_camera_3d().shake()
+
+
+func _show_ring() -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.95
+	torus.outer_radius = 1.0
+	_ring = MeshInstance3D.new()
+	_ring.mesh = torus
+	_ring.material_override = Effects._see_through(Color(stats.color, 0.55))
+	_ring.scale = Vector3(stats.blast, 1.0, stats.blast)
+	_ring.position.y = 0.06
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ring)
+
+
+func _show() -> void:
+	var world := get_parent()
+	var here := global_position
+	var wide: float = stats.blast
+	var color: Color = stats.color
+	match stats.look:
+		"quake", "fissure":
+			var big: bool = stats.look == "quake"
+			Sound.play("slam" if big else "hit")
+			var rock := Color(0.95, 0.42, 0.12) if stats.element == "fire" else Color(0.52, 0.42, 0.34)
+			Effects.spikes(world, here, wide * 0.75, 9 if big else 3, 0.75 if big else 0.65, rock)
+			Effects.burst(world, here + Vector3.UP * 0.2, rock.lightened(0.3), rock, 14 if big else 5, 7.0, 0.2, 0.6, 16.0, "stone")
+			if big:
+				Effects.wave(world, here, wide, Color(1.3, 1.0, 0.7, 0.9), 0.3)
+				Effects.dust(world, here, 14, 4.5)
+			if stats.element == "fire":
+				Effects.scorch(world, here, wide * 0.8)
+			else:
+				Effects.mark(world, here, wide * 0.8, Color(0.1, 0.07, 0.05, 0.5), 3.0)
+		"boom", "grenade":
+			Sound.play("explosion")
+			Effects.burst(world, here + Vector3.UP * 0.4, Color(1.0, 0.9, 0.35), Color(1.0, 0.25, 0.05, 0.2), int(8 + wide * 5), 5.0 + wide * 1.5, 0.24, 0.45)
+			Effects.burst(world, here + Vector3.UP * 0.4, Color(0.3, 0.26, 0.26, 0.6), Color(0.2, 0.2, 0.2, 0.0), 6, 2.2, 0.6, 0.8, -2.0)
+			Effects.wave(world, here, wide, Color(1.6, 0.9, 0.3, 0.9))
+			Effects.scorch(world, here, wide)
+			Effects.flash(world, here + Vector3.UP, Color(1.0, 0.55, 0.15), wide * 3.0)
+		"rain":
+			Sound.play("arrow")
+			for i in 6:
+				var spot := here + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * sqrt(randf()) * wide
+				_falling_arrow(world, spot)
+		"cloud":
+			if _cloud == null:
+				Sound.play("poison")
+				_cloud = Effects.trail(self, Color(0.55, 0.95, 0.25, 0.32), Color(0.25, 0.5, 0.1, 0.0), int(14 * wide), 0.75, 1.3, 0.6)
+				_cloud.emission_sphere_radius = wide * 0.85
+				_cloud.scale.y = 0.25
+				_cloud.position.y = 0.4
+				Effects.mark(world, here, wide, Color(0.35, 0.65, 0.12, 0.4), stats.ticks * stats.every + 0.8)
+		"burning":
+			if _cloud == null:
+				_cloud = Effects.trail(self, Color(1.0, 0.7, 0.2, 0.8), Color(0.9, 0.12, 0.02, 0.0), int(9 * wide), 0.32, 0.6, 3.0)
+				_cloud.emission_sphere_radius = wide * 0.8
+				_cloud.scale.y = 0.15
+				_cloud.position.y = 0.2
+				Effects.scorch(world, here, wide)
+		"spirit":
+			Sound.play("spirit")
+			Effects.burst(world, here + Vector3.UP * 0.3, Color(0.85, 0.7, 1.0), Color(0.45, 0.2, 0.9, 0.0), int(8 + wide * 4), 6.5, 0.26, 0.8, -3.0)
+			Effects.wave(world, here, wide, Color(1.0, 0.7, 1.7, 0.95), 0.32)
+			Effects.mark(world, here, wide * 0.85, Color(0.25, 0.08, 0.4, 0.5), 1.8)
+			Effects.flash(world, here + Vector3.UP, color, wide * 2.5)
+		"shock":
+			Sound.play("lightning")
+			for i in 4:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0 + randf()) * wide * 0.8
+				Effects.spark(world, here + Vector3.UP * (4.0 if i == 0 else 0.6), here + Vector3.UP * 0.2 + (Vector3.ZERO if i == 0 else way))
+			Effects.wave(world, here, wide, Color(1.0, 1.0, 1.9, 0.95), 0.25)
+			Effects.flash(world, here + Vector3.UP, Color(0.6, 0.65, 1.0), wide * 3.0)
+		"cold":
+			Sound.play("frost")
+			Effects.spikes(world, here, wide, int(6 + wide * 2), 0.5)
+			Effects.frost(world, here, wide)
+			Effects.wave(world, here, wide, Color(0.8, 1.2, 1.6, 0.95), 0.25)
+		_:   # a shockwave
+			Sound.play("swing")
+			Effects.wave(world, here, wide, Color(color * 1.4, 0.95), 0.25)
+			Effects.dust(world, here, 8, 3.5)
+
+
+func _falling_arrow(world: Node, spot: Vector3) -> void:
+	var arrow := Node3D.new()
+	arrow.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	Shapes.part(arrow, "stick", Vector3(0, 0.45, 0), Vector3(0.03, 0.45, 0.03), Shapes.paint(Color(0.55, 0.4, 0.25)))
+	Shapes.part(arrow, "ball", Vector3(0, 0.85, 0), Vector3(0.09, 0.14, 0.09), Shapes.paint(Color(stats.color.lightened(0.2))))
+	arrow.position = spot + Vector3(1.2, 7.0, -1.2)
+	arrow.rotation = Vector3(-0.16, 0, -0.16)
+	world.add_child(arrow)
+	var tween := arrow.create_tween()
+	tween.tween_interval(randf() * 0.12)
+	tween.tween_property(arrow, "position", spot, 0.13)
+	tween.tween_interval(0.5)
+	tween.tween_property(arrow, "scale", Vector3.ONE * 0.01, 0.2)
+	tween.tween_callback(arrow.queue_free)

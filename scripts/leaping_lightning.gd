@@ -5,6 +5,7 @@ const Effects := preload("res://scripts/effects.gd")
 
 var stats := {}
 var way := Vector3.FORWARD
+var ignore: Node3D    # started by a rule of the skill tree: any monster around is fine, but not this one
 var mine := true   # false: made by another player, it only looks real
 
 
@@ -25,7 +26,7 @@ func _ready() -> void:
 		return
 	for i in struck.size():
 		var push := (points[i + 1] - points[i]).normalized()
-		struck[i].take_hit(stats.damage, push * Tuning.lightning_knockback, false, stats.element, stats.power, stats.boost)
+		Triggers.strike(struck[i], stats, push * stats.knockback)
 	if not struck.is_empty():
 		get_viewport().get_camera_3d().shake()
 	_show_bolt(points)
@@ -38,7 +39,11 @@ func _first_target() -> Node3D:
 		var gap := enemy.global_position - global_position
 		gap.y = 0.0
 		var angle := way.angle_to(gap)
-		if gap.length() > Tuning.lightning_range or (angle > 0.45 and gap.length() > 1.5):
+		if enemy == ignore or gap.length() > (Tuning.lightning_jump_range if stats.depth > 0 else Tuning.lightning_range):
+			continue
+		if stats.depth > 0:
+			angle = 0.0
+		elif angle > 0.45 and gap.length() > 1.5:
 			continue
 		var score := gap.length() + angle * 12.0
 		if score < best_score and _clear(global_position, enemy):

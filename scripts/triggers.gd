@@ -1,0 +1,177 @@
+extends Node
+## Every hit of the own hero goes through strike(): critical hits, poison, and the rules that make
+## one skill call another. The rules come from the skill tree and from active buffs, as a Dictionary "does":
+##   on: "hit", "kill", "cast", "basic" (free attack), "roll", "move" (landed after a movement skill), "hurt", "crit", "expire" (a minion is gone)
+##   or_on: a second event. or: a second "if"
+##   of: only for these skills, forms or elements ("minion" for hits of minions). if: "cold", "frozen", "shocked", "burning", "poisoned", "elite", "full" (health)
+##   nth: only each nth time. chance: 0.2 = 20%. pause: seconds until it can happen again
+##   do: "cast" (a new skill, with the numbers of `skills` in tuning.gd), "heal" (% health), "mana", "ready" (movement skills),
+##       "spread" (ailments and poison jump to others), "gain" (a short buff)
+## What a rule makes never starts other rules, except by killing something.
+
+const Burning := preload("res://scripts/burning.gd")
+const Effects := preload("res://scripts/effects.gd")
+const GOLD := Color(1.0, 0.72, 0.15)
+const PLAIN := Color(1.0, 0.92, 0.55)
+
+var number_color := PLAIN     # for the damage number of the hit that is counted right now
+var _counts := {}
+var _last := {}
+var _made := 0                # extra skills in the last moment
+var _made_left := 0.0
+
+
+func _process(delta: float) -> void:
+	_made_left -= delta
+	if _made_left <= 0.0:
+		_made_left = 0.25
+		_made = 0
+
+
+## One hit on one monster. part: 0.5 = half of the damage.
+func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> void:
+	if not is_instance_valid(enemy) or not enemy.is_in_group("enemies"):
+		return
+	var hero: Node3D = Net.local_hero
+	var damage: float = stats.damage * part
+	if stats.cold_bonus > 0.0 and enemy.is_cold():
+		damage *= 1.0 + stats.cold_bonus
+	if Passives.has("ranger_shatter") and is_instance_valid(hero):
+		damage *= 1.0 + 0.5 * clampf(enemy.global_position.distance_to(hero.global_position) / 14.0, 0.0, 1.0)
+	if Passives.has("assassin_wildfire") and enemy.health_part() > 0.99:
+		damage *= 2.0
+	var lucky: bool = randf() * 100.0 < Gear.total("crit") + stats.crit
+	if lucky:
+		damage *= 1.0 + Tuning.crit_damage + Gear.total("crit_damage") / 100.0
+		number_color = GOLD
+		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.9, 0.4), Color(1.0, 0.6, 0.1, 0.0), 6, 6.0, 0.13, 0.3)
+	if Passives.has("assassin_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
+		damage = maxf(damage, enemy.full_health())
+	enemy.take_hit(damage, push, false, stats.element, stats.power, stats.boost)
+	number_color = PLAIN
+	var venom: float = stats.poison + (Gear.total("poison_hit") / 100.0 if stats.depth == 0 else 0.0)
+	if venom > 0.0:
+		poison(enemy, damage * venom)
+	if stats.burn > 0.0 and enemy.is_in_group("enemies"):
+		_add_burn(enemy, damage * stats.burn, false)
+	if is_instance_valid(hero) and stats.depth == 0:
+		hero.heal(Gear.total("leech"))
+	if stats.depth > 0:
+		return
+	fire("hit", enemy.global_position, enemy, stats)
+	if lucky:
+		fire("crit", enemy.global_position, enemy, stats)
+
+
+func poison(enemy: Node3D, damage: float) -> void:
+	if enemy.is_in_group("enemies"):
+		_add_burn(enemy, damage * (1.0 + Gear.total("poison") / 100.0), true)
+
+
+func _add_burn(enemy: Node3D, damage: float, green: bool) -> void:
+	var same := enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.poison == green)
+	if same.size() >= Tuning.poison_most:
+		same.pick_random().damage += damage * 0.5
+		return
+	var fresh := Burning.new()
+	fire_of(fresh, enemy, damage, green, same.is_empty())
+	enemy.add_child(fresh)
+
+
+func fire_of(burn: Node, enemy: Node3D, damage: float, green: bool, shown: bool) -> void:
+	burn.enemy = enemy
+	burn.damage = damage
+	burn.poison = green
+	burn.shown = shown
+
+
+func is_poisoned(enemy: Node3D) -> bool:
+	return enemy.get_children().any(func(child: Node) -> bool: return child is Burning and child.poison)
+
+
+## A monster died not far from the own hero.
+func died(enemy: Node3D) -> void:
+	fire("kill", enemy.global_position, enemy, {})
+
+
+## Something happened: does a rule wait for it?
+func fire(event: String, spot: Vector3, enemy: Node3D, stats: Dictionary) -> void:
+	var hero: Node3D = Net.local_hero
+	if not is_instance_valid(hero) or hero.is_dead():
+		return
+	for rule: Array in Passives.rules + Skills.buff_rules():
+		var does: Dictionary = rule[1]
+		if event not in [does.on, does.get("or_on", "")] or not _fits(does, enemy, stats):
+			continue
+		var now := Time.get_ticks_msec()
+		if now - int(_last.get(rule[0], -100000)) < does.get("pause", 0.1) * 1000.0:
+			continue
+		if does.has("nth"):
+			_counts[rule[0]] = _counts.get(rule[0], 0) + 1
+			if _counts[rule[0]] < does.nth:
+				continue
+			_counts[rule[0]] = 0
+		if randf() > does.get("chance", 1.0):
+			continue
+		_last[rule[0]] = now
+		_act(rule[0], does, spot, enemy, stats)
+
+
+func _fits(does: Dictionary, enemy: Node3D, stats: Dictionary) -> bool:
+	if does.has("of") and not does.of.any(func(tag: String) -> bool:
+			return tag != "" and tag in [stats.get("id", ""), stats.get("form", ""), stats.get("element", ""), stats.get("role", ""), "minion" if stats.get("form", "") == "minion" else ""]):
+		return false
+	return _state(does.get("if", ""), enemy, stats) or (does.has("or") and _state(does.or, enemy, stats))
+
+
+func _state(which: String, enemy: Node3D, _stats: Dictionary) -> bool:
+	match which:
+		"cold": return enemy.is_cold()
+		"frozen": return enemy.is_frozen()
+		"shocked": return enemy.ailments.is_shocked()
+		"burning": return enemy.ailments.is_burning()
+		"poisoned": return is_poisoned(enemy)
+		"elite": return enemy.rank == "rare" or enemy.is_in_group("boss")
+		"full": return Net.local_hero.health >= Net.local_hero.max_health() * 0.95
+	return true
+
+
+func _act(id: String, does: Dictionary, spot: Vector3, enemy: Node3D, _stats: Dictionary) -> void:
+	var hero: Node3D = Net.local_hero
+	match does.do:
+		"cast":
+			_made += 1
+			if _made > Tuning.trigger_most:
+				return
+			var made: Dictionary = Gems.trigger_stats(does)
+			if does.has("part"):   # a part of the full health of the dead monster
+				made.damage = enemy.full_health() * does.part
+			var way: Vector3 = hero.aim()
+			if made.around:
+				way = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+			if made.form == "line" and enemy:
+				way = (spot - hero.global_position).normalized()
+			# A moment later: it can be seen better, and the monster list is not changed while it is read.
+			get_tree().create_timer(does.get("later", 0.07), false).timeout.connect(
+					_cast_now.bind(made, spot, way, enemy.get_instance_id() if enemy else 0, Net.map_seed))
+		"heal": hero.heal(hero.max_health() * does.amount / 100.0)
+		"mana": hero.mana = minf(hero.mana + does.amount, hero.max_mana())
+		"ready": Skills.make_ready()
+		"gain": Skills.gain("tree_" + id, does.gives, does.life)
+		"spread": _spread(does, spot, enemy)
+
+
+func _spread(does: Dictionary, spot: Vector3, from: Node3D) -> void:
+	var hot: float = Gear.weapon_damage() * does.get("damage", 1.0) * (1.0 + Gear.total("spell") / 100.0) * Passives.damage_factor(true)
+	Effects.wave(Net.world, spot, does.blast, Color(0.6, 1.4, 0.3, 0.9), 0.35)
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if enemy != from and enemy.global_position.distance_to(spot) < does.blast + enemy.body_radius():
+			poison(enemy, hot)
+
+
+## The monster may be gone by now, or even the whole map.
+func _cast_now(made: Dictionary, spot: Vector3, way: Vector3, enemy_id: int, his_seed: int) -> void:
+	var hero: Node3D = Net.local_hero
+	if his_seed != Net.map_seed or not is_instance_valid(hero) or not hero.is_inside_tree():
+		return
+	hero.spawn(made, spot, way, instance_from_id(enemy_id) as Node3D if is_instance_id_valid(enemy_id) else null)

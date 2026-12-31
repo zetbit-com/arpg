@@ -195,7 +195,10 @@ func _show_create() -> void:
 	_list.add_child(box)
 	box.grab_focus.call_deferred()
 	var picked := ["mage"]   # a list, so the buttons below can change it
-	var row := HBoxContainer.new()
+	var row := GridContainer.new()
+	row.columns = 3
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 8)
 	_list.add_child(row)
 	var about := Label.new()
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

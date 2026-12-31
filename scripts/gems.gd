@@ -19,16 +19,8 @@ const SKILL_SLOTS := 5
 const SUPPORT_SOCKETS := 3
 const MAX_LEVEL := 20
 
-const SKILLS := {
-	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire",
-			"supports": ["multi", "damage", "heavy", "haste", "blast", "focus", "burn", "pierce", "homing", "echo", "storm", "zenith", "cheap"]},
-	"lightning": {"name": "Chain Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff", "element": "shock",
-			"supports": ["chain", "damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]},
-	"comet": {"name": "Comet", "color": Color(0.6, 0.88, 1.0), "weapon": "staff", "element": "cold",
-			"supports": ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
-	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff", "element": "cold",
-			"supports": ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
-}
+const SkillList := preload("res://scripts/skill_list.gd")
+const SKILLS := SkillList.SKILLS
 const SUPPORTS := {
 	"damage": {"name": "More Damage", "color": Color(0.95, 0.3, 0.3)},
 	"heavy": {"name": "Heavy Casting", "color": Color(0.8, 0.35, 0.2)},
@@ -45,6 +37,9 @@ const SUPPORTS := {
 	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
 	"burn": {"name": "Lasting Flames", "color": Color(1.0, 0.4, 0.1)},
 	"chain": {"name": "More Chains", "color": Color(0.7, 0.8, 0.25)},
+	"lasting": {"name": "Long Lasting", "color": Color(0.55, 0.75, 0.95)},
+	"ready": {"name": "Always Ready", "color": Color(0.95, 0.85, 0.4)},
+	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 }
 const OLD_NAMES := {"leap": "chain"}
 
@@ -181,6 +176,9 @@ func support_text(id: String, tier: int) -> String:
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"homing": text = "Curves towards monsters, up to %d degrees per second." % value
 		"burn": text = "Monsters burn for 3 seconds and take %d%% of the damage again." % value
+		"lasting": text = "Lasts %d%% longer." % value
+		"ready": text = "You wait %d%% less before you can use it again." % value
+		"horde": text = "One more minion at the same time. Each deals %d%% less damage." % value
 		"chain": text = "Chains to %d more monster%s." % [value, "" if value == 1 else "s"]
 	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
@@ -473,7 +471,8 @@ func unsocket_skill(skill_slot: int) -> void:
 
 ## The hero used a spell of this element (for Rising Storm).
 func note_element(spell: String) -> void:
-	_elements[SKILLS[spell].element] = Time.get_ticks_msec()
+	if SKILLS[spell].element != "":
+		_elements[SKILLS[spell].element] = Time.get_ticks_msec()
 
 
 func elements_used(own: String) -> int:
@@ -484,39 +483,39 @@ func elements_used(own: String) -> int:
 	return count
 
 
+## Every number a skill can have. What it does not need stays as it is here.
+const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Color.WHITE, "damage": 0.0, "mana": 0.0, "time": 0.4,
+	"blast": 0.35, "power": 1.0, "boost": 1.0, "knockback": 3.0, "jumps": 0, "echo": 0.0, "burn": 0.0, "poison": 0.0, "crit": 0.0,
+	"cascade": false, "fall": 1.0, "look": "ball", "big": 1.0, "speed": 24.0, "range": 13.0, "catch": 0.85, "projectiles": 1, "fan": 13.0, "around": false,
+	"pierce": 0, "homing": 0.0, "ricochet": 0, "fork": false, "back": false, "strikes": 0, "cold_bonus": 0.0,
+	"ticks": 1, "every": 0.5, "delay": 0.0, "again": 0.0, "again_wait": 0.6, "steps": 1, "ahead": 0.0, "ring_of": 0,
+	"reach": 2.8, "angle": 100.0, "targets": 99, "splash": 0.0, "windup": 0.07,
+	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0}
+
+
+func _fresh_stats(numbers: Dictionary) -> Dictionary:
+	var stats := EMPTY.duplicate()
+	stats.merge(numbers, true)
+	stats.chased = []   # shared by all shots of one cast
+	return stats
+
+
 func spell_stats(spell: String) -> Dictionary:
-	var stats := {
-		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
-		"blast": Tuning.fireball_blast, "jumps": 0, "echo": 0.0, "projectiles": 1, "pierce": 0, "homing": 0.0,
-		"burn": 0.0, "cascade": false, "element": SKILLS[spell].element, "power": Tuning.ailment_power[spell], "boost": 1.0, "fall": 1.0,
-		"color": Color(1.0, 0.5, 0.12), "catch": Tuning.fireball_catch, "knockback": Tuning.fireball_knockback,
-		"chased": [],   # shared by all balls of one cast
-	}
-	match spell:
-		"frost":
-			stats.damage = Tuning.frost_damage
-			stats.mana = Tuning.frost_mana
-			stats.time = Tuning.frost_time
-			stats.blast = Tuning.frost_size
-		"lightning":
-			stats.damage = Tuning.lightning_damage
-			stats.mana = Tuning.lightning_mana
-			stats.time = Tuning.lightning_time
-			stats.jumps = Tuning.lightning_jumps
-		"comet":
-			stats.damage = Tuning.comet_damage
-			stats.mana = Tuning.comet_mana
-			stats.time = Tuning.comet_time
-			stats.blast = Tuning.comet_size
+	var info: Dictionary = SKILLS[spell]
+	var stats := _fresh_stats(Tuning.skills[spell])
+	stats.id = spell
+	for key: String in ["role", "form", "element", "color"]:
+		stats[key] = info[key]
 	stats.percent = stats.damage
 	stats.damage *= Gear.weapon_damage()
 	var gem := socketed_skill(spell)
 	if gem.is_empty():
 		return stats
-	var element: String = SKILLS[spell].element
-	stats.damage *= 1.0 + (Gear.total("spell") + Gear.total(element)) / 100.0
+	var element: String = info.element
+	stats.damage *= _gear_factor(element)
 	stats.mana *= 1.0 + Tuning.mana_per_gem_level * (gem.level - 1)
-	stats.time /= 1.0 + Gear.total("cast_speed") / 100.0
+	var faster: float = 1.0 + Gear.total("cast_speed") / 100.0
+	stats.time /= faster
 	var more: float = 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
 	for i in SUPPORT_SOCKETS:
 		var id: String = gem.supports[i]
@@ -534,7 +533,10 @@ func spell_stats(spell: String) -> Dictionary:
 				if mind_full:
 					more *= 1.0 + part
 			"storm": more *= 1.0 + part * elements_used(element)
-			"haste": stats.time /= 1.0 + part
+			"haste":
+				stats.time /= 1.0 + part
+				if info.form == "minion":
+					stats.every /= 1.0 + part
 			"cheap": stats.mana *= 1.0 - part
 			"blast": stats.blast *= 1.0 + part
 			"focus":
@@ -552,11 +554,15 @@ func spell_stats(spell: String) -> Dictionary:
 			"homing": stats.homing = value
 			"burn": stats.burn = part
 			"chain": stats.jumps += int(value)
+			"lasting": stats.life *= 1.0 + part
+			"ready": stats.wait *= 1.0 - part
+			"horde":
+				stats.most += 1
+				more *= 1.0 - part
 	more *= Passives.damage_factor(true, element)
-	stats.blast *= 1.0 + Gear.total("area") / 100.0
 	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
-	stats.power *= 1.0 + Gear.total("build_" + element) / 100.0
-	stats.boost = Passives.ailment_strength(element)
+	stats.wait /= 1.0 + Gear.total("ready") / 100.0
+	_add_tree(stats)
 	match spell:
 		"fireball": stats.projectiles += int(Gear.total("projectiles"))
 		"lightning": stats.jumps += int(Gear.total("chain"))
@@ -564,15 +570,80 @@ func spell_stats(spell: String) -> Dictionary:
 			if Passives.has("deep"):
 				stats.fall = 0.5
 				stats.blast *= 1.25
+	match info.form:
+		"minion":
+			more *= 1.0 + Gear.total("minion_damage") / 100.0
+			stats.most += int(Gear.total("minions"))
+			stats.life *= 1.0 + Gear.total("minion_life") / 100.0
+			if is_instance_valid(Net.local_hero):
+				stats.health = Net.local_hero.max_health() * Tuning.minion_health
+		"buff": stats.life *= 1.0 + Gear.total("buff_time") / 100.0
 	stats.percent *= more
 	stats.damage *= more
 	return stats
 
 
-## The free basic attack of a staff: one small bolt.
-func bolt_stats(damage: float, time: float) -> Dictionary:
-	return {"damage": damage, "time": time, "blast": 0.35, "projectiles": 1, "pierce": 0, "homing": 0.0, "burn": 0.0, "element": "", "power": 0.0, "boost": 1.0,
-			"color": Color(0.75, 0.5, 1.0), "catch": 0.85, "knockback": Tuning.bolt_knockback, "chased": []}
+## What gear and tree add to the damage of skills. Physical counts for skills without an element.
+func _gear_factor(element: String) -> float:
+	return 1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0
+
+
+## The numbers of the skill tree that change how something works, for skills and free attacks.
+func _add_tree(stats: Dictionary) -> void:
+	stats.blast *= 1.0 + Gear.total("area") / 100.0
+	stats.splash *= 1.0 + Gear.total("area") / 100.0
+	stats.reach *= 1.0 + Gear.total("reach") / 100.0
+	if stats.element != "":
+		stats.power *= 1.0 + Gear.total("build_" + stats.element) / 100.0
+		stats.boost = Passives.ailment_strength(stats.element)
+	if stats.form == "shot":
+		stats.projectiles += int(Gear.total("shots"))
+		stats.ricochet += int(Gear.total("ricochet"))
+		stats.homing = maxf(stats.homing, Gear.total("homing"))
+		stats.fork = stats.fork or Gear.total("fork") > 0.0
+		stats.back = stats.back or Gear.total("back") > 0.0
+	elif stats.form == "area":
+		var again := Gear.total("again") / 100.0
+		if again > 0.0:
+			stats.again += again
+
+
+## The free attack of the weapon in the hand.
+func basic_stats(damage: float, time: float) -> Dictionary:
+	var weapon: String = Gear.weapon_type()
+	var stats := _fresh_stats(Tuning.basics[weapon])
+	stats.id = SkillList.BASICS[weapon]
+	stats.role = "basic"
+	stats.form = "strike" if weapon in ["sword", "dagger"] else "shot"
+	stats.color = SkillList.BASIC_INFO[stats.id][3]
+	_add_tree(stats)
+	stats.damage = damage
+	stats.time = time
+	return stats
+
+
+## A skill that a rule of the tree or a buff casts, see triggers.gd. It is as strong as your best gem.
+func trigger_stats(does: Dictionary) -> Dictionary:
+	var stats := _fresh_stats(does)
+	stats.depth = 1
+	if not does.has("color"):
+		stats.color = {"fire": Color(1.0, 0.5, 0.12), "cold": Color(0.6, 0.88, 1.0), "shock": Color(0.65, 0.62, 1.0)}.get(stats.element, Color(0.85, 0.7, 1.0))
+	stats.damage *= Gear.weapon_damage() * _gear_factor(stats.element) * Passives.damage_factor(true, stats.element) \
+			* (1.0 + Tuning.damage_per_gem_level * (best_gem() - 1))
+	stats.blast *= 1.0 + Gear.total("area") / 100.0
+	if stats.element != "":
+		stats.boost = Passives.ailment_strength(stats.element)
+	if stats.form == "minion" and is_instance_valid(Net.local_hero):
+		stats.damage *= 1.0 + Gear.total("minion_damage") / 100.0
+		stats.health = Net.local_hero.max_health() * Tuning.minion_health
+	return stats
+
+
+func best_gem() -> int:
+	var best := 1
+	for skill: Dictionary in skill_slots:
+		best = maxi(best, skill.get("level", 1))
+	return best
 
 
 # --- Drops ---
@@ -609,7 +680,9 @@ func boss_drops(boss_level: int) -> Array:
 		var rarity := 2 if i == 0 or randf() < Tuning.boss_rare_chance else 1
 		drops.append(Gear.make(Gear.SLOTS.pick_random(), rarity, boss_level))
 	drops.append(_shards(Tuning.boss_shards))
-	if not gem_dropped or randf() < Tuning.boss_gem_chance:
+	if not _has_no_spell() and _skill_gems() < 4:
+		drops.append(_raw_skill(boss_level))   # until the hero has a skill for everything
+	elif not gem_dropped or randf() < Tuning.boss_gem_chance:
 		if _has_no_spell() or randf() < 0.5:
 			drops.append(_raw_skill(boss_level))
 		else:
@@ -650,3 +723,11 @@ func _has_no_spell() -> bool:
 		if not item.is_empty() and item.kind in ["skill", "raw_skill"]:
 			return false
 	return true
+
+
+func _skill_gems() -> int:
+	var count := 0
+	for item: Dictionary in skill_slots + bag:
+		if item.get("supports", null) != null or item.get("kind", "") in ["skill", "raw_skill"]:
+			count += item.get("count", 1)
+	return count

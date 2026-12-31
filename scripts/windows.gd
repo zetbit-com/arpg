@@ -17,6 +17,7 @@ var _craft_item := {}         # the gear being crafted, {} = none
 var _selected: Variant = null  # a bag slot (number), a worn slot (text), or null for nothing
 var _craft_kind := "prefix"
 var _craft_place := 0
+var _other_weapons := false   # which skills are shown for a raw gem
 var _craft_added := -1        # the place that was just filled, for "Craft again", -1 = none
 var _craft_result := {}       # a new roll waiting for "keep old" or "keep new", {} = none
 var _recycling := false       # choosing what to recycle
@@ -479,12 +480,19 @@ func _make_clickable(row: Control, action: Callable) -> void:
 
 func _stats_text(id: String) -> String:
 	var stats := Gems.spell_stats(id)
-	var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
-	if stats.projectiles > 1:
-		text += " x %d" % stats.projectiles
-	if stats.jumps > 0:
-		text += " x %d" % (stats.jumps + 1)
-	return text + ", %d mana, %.1f casts/s" % [ceili(stats.mana), 1.0 / stats.time]
+	var parts: Array[String] = []
+	if stats.damage > 0.0:
+		var text := "%d damage (%d%% of weapon)" % [roundi(stats.damage), roundi(stats.percent * 100)]
+		var times: int = maxi(stats.projectiles, stats.ticks) if stats.jumps == 0 else stats.jumps + 1
+		parts.append(text + (" x %d" % times if times > 1 else ""))
+	parts.append("%d mana" % ceili(stats.mana))
+	if stats.form == "minion":
+		parts.append("at most %d" % stats.most)
+	elif stats.wait > 0.0:
+		parts.append("every %.1f s" % stats.wait)
+	else:
+		parts.append("%.1f per second" % (1.0 / stats.time))
+	return ", ".join(parts)
 
 
 # --- Left side: cutting a raw gem ---
@@ -503,7 +511,15 @@ func _fill_cutting() -> void:
 
 
 func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
+	# First the skills of the weapon in the hand. The others only when asked for, there are many.
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 22)
+	grid.add_theme_constant_override("v_separation", 6)
+	list.add_child(grid)
 	for id: String in Gems.SKILLS:
+		if (Gems.SKILLS[id].weapon == Gear.weapon_type()) == _other_weapons:
+			continue
 		var owned := Gems.socketed_skill(id)
 		var text := "Make a new level %d gem" % raw.level
 		var useless := false
@@ -513,15 +529,25 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 					else "Raise yours from level %d to %d" % [owned.level, raw.level]
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		list.add_child(row)
+		grid.add_child(row)
 		var action := _cut.bind(Gems.cut_skill.bind(_cutting, id))
 		var picture := _skill_button(id, 64)
 		picture.disabled = useless
 		picture.pressed.connect(action)
 		row.add_child(picture)
-		row.add_child(_make_choice(Gems.SKILLS[id].name + "\n" + text, Gems.SKILLS[id].color, useless, action))
+		var kind: String = {"single": "one target", "area": "many targets", "buff": "buff", "move": "movement"}[Gems.SKILLS[id].role]
+		if Gems.SKILLS[id].form == "minion":
+			kind = "minions"
+		row.add_child(_make_choice("%s  (%s)\n%s" % [Gems.SKILLS[id].name, kind if not _other_weapons else Gems.SKILLS[id].weapon, text], Gems.SKILLS[id].color.lightened(0.15), useless, action))
+		picture.mouse_entered.connect(func() -> void: tooltip.show_for(picture, Skills.describe(id), _left))
+		picture.mouse_exited.connect(tooltip.hide_for)
 		row.modulate.a = 0.5 if useless else 1.0
-	list.add_child(_back_button("Back", 200, _open.bind(_page)))
+	_action(list, "Skills for your %s" % Gear.WEAPON_NAMES[Gear.weapon_type()].to_lower() if _other_weapons else "Skills for other weapons", func() -> void:
+		_other_weapons = not _other_weapons
+		_rebuild.call_deferred())
+	list.add_child(_back_button("Back", 200, func() -> void:
+		_other_weapons = false
+		_open(_page)))
 
 
 ## One row for each tier, with the supports that start to exist there.
@@ -1066,7 +1092,7 @@ func _add_actions(list: VBoxContainer) -> void:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
 
 
-func _action(row: HBoxContainer, text: String, action: Callable) -> void:
+func _action(row: Control, text: String, action: Callable) -> void:
 	var button := _square(40)
 	button.text = "  %s  " % text
 	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1263,6 +1289,16 @@ func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
 		"burn":   # a flame
 			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -0.7) * r, c + Vector2(0.42, 0.0) * r, c + Vector2(0.36, 0.45) * r,
 					c + Vector2(0, 0.65) * r, c + Vector2(-0.38, 0.42) * r, c + Vector2(-0.42, -0.02) * r, c + Vector2(-0.14, -0.15) * r]), ink)
+		"lasting":   # an hourglass
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, -0.6) * r, c + Vector2(0.45, -0.6) * r, c]), ink)
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, 0.6) * r, c + Vector2(0.45, 0.6) * r, c]), ink)
+		"ready":   # an arrow around
+			on.draw_arc(c, 0.5 * r, -PI * 0.3, PI * 1.35, 20, ink, wide, true)
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -0.65) * r, c + Vector2(0.6, -0.55) * r, c + Vector2(0.28, -0.1) * r]), ink)
+		"horde":   # three heads
+			dot.call(0.0, -0.3, 0.26)
+			dot.call(-0.38, 0.3, 0.22)
+			dot.call(0.38, 0.3, 0.22)
 		"chain":   # a bolt from one to the next
 			line.call([Vector2(-0.55, 0.4), Vector2(-0.15, -0.35), Vector2(0.15, 0.3), Vector2(0.55, -0.4)])
 			dot.call(-0.55, 0.4, 0.14)
@@ -1278,6 +1314,21 @@ func _draw_gear(button: Button, slot: String, color: Color, side: float) -> void
 		"staff":
 			button.draw_line(c + Vector2(-0.9, 0.9) * r, c + Vector2(0.45, -0.45) * r, color.darkened(0.3), side * 0.08, true)
 			button.draw_circle(c + Vector2(0.6, -0.6) * r, r * 0.36, color)
+		"bow":
+			button.draw_arc(c + Vector2(-0.45, 0.45) * r, r * 1.25, -PI * 0.55, PI * 0.05, 20, color, side * 0.08, true)
+			button.draw_line(c + Vector2(-0.65, -0.78) * r, c + Vector2(0.78, 0.65) * r, color.darkened(0.3), 2.0, true)
+			button.draw_line(c + Vector2(-0.6, 0.6) * r, c + Vector2(0.9, -0.9) * r, color.darkened(0.15), side * 0.04, true)
+		"crossbow":
+			button.draw_line(c + Vector2(-0.8, 0.8) * r, c + Vector2(0.7, -0.7) * r, color.darkened(0.3), side * 0.09, true)
+			button.draw_arc(c + Vector2(-0.1, 0.1) * r, r * 0.85, -PI * 0.62, PI * 0.12, 20, color, side * 0.08, true)
+		"dagger":
+			button.draw_line(c + Vector2(-0.1, 0.1) * r, c + Vector2(0.75, -0.75) * r, color, side * 0.1, true)
+			button.draw_line(c + Vector2(-0.45, -0.25) * r, c + Vector2(0.25, 0.45) * r, color.darkened(0.3), side * 0.07, true)
+			button.draw_line(c + Vector2(-0.7, 0.7) * r, c + Vector2(-0.2, 0.2) * r, color.darkened(0.3), side * 0.09, true)
+		"sceptre":
+			button.draw_line(c + Vector2(-0.85, 0.85) * r, c + Vector2(0.3, -0.3) * r, color.darkened(0.3), side * 0.08, true)
+			button.draw_arc(c + Vector2(0.55, -0.55) * r, r * 0.42, 0, TAU, 20, color, side * 0.07, true)
+			button.draw_circle(c + Vector2(0.55, -0.55) * r, r * 0.17, color)
 		"sword":
 			button.draw_line(c + Vector2(-0.6, 0.6) * r, c + Vector2(0.95, -0.95) * r, color, side * 0.09, true)
 			button.draw_line(c + Vector2(-0.75, 0.05) * r, c + Vector2(-0.05, 0.75) * r, color.darkened(0.3), side * 0.08, true)

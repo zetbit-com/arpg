@@ -288,6 +288,19 @@ func heroes() -> Array[Node3D]:
 	return all
 
 
+## What a monster goes for: a hero, or a minion that is clearly closer.
+func nearest_target(spot: Vector3, minions := true) -> Node3D:
+	var best := nearest_hero(spot)
+	if not minions or not is_instance_valid(best):
+		return best
+	var gap := best.global_position.distance_to(spot) - 1.5
+	for minion: Node3D in get_tree().get_nodes_in_group("minions"):
+		if minion.global_position.distance_to(spot) < gap:
+			gap = minion.global_position.distance_to(spot)
+			best = minion
+	return best
+
+
 func nearest_hero(spot: Vector3) -> Node3D:
 	var best: Node3D = local_hero
 	var best_distance := INF

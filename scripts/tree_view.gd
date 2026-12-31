@@ -333,7 +333,9 @@ func _tint(node: Dictionary) -> Color:
 	return {"flame": Color(1.0, 0.45, 0.15), "flake": Color(0.42, 0.80, 1.0), "bolt": Color(0.66, 0.60, 1.0), "star": Color(0.80, 0.50, 1.0),
 			"drop": Color(0.30, 0.52, 1.0), "heart": Color(0.95, 0.32, 0.36), "clock": Color(0.45, 0.85, 0.85), "ring": Color(0.95, 0.75, 0.35),
 			"boot": Color(0.50, 0.85, 0.50), "flask": Color(0.90, 0.45, 0.65), "coin": Color(1.0, 0.80, 0.30), "skull": Color(0.85, 0.80, 0.72),
-			"roll": Color(0.55, 0.75, 0.95)}.get(node.icon, Color.GRAY)
+			"roll": Color(0.55, 0.75, 0.95), "burst": Color(1.0, 0.62, 0.30), "link": Color(0.80, 0.88, 0.45), "shield": Color(0.70, 0.76, 0.88),
+			"fang": Color(0.55, 0.92, 0.40), "sword": Color(0.92, 0.50, 0.42), "bow": Color(0.75, 0.88, 0.42), "crossbow": Color(0.95, 0.68, 0.36),
+			"dagger": Color(0.50, 0.85, 0.62)}.get(node.icon, Color.GRAY)
 
 
 ## Simple white pictures. Points are given in a square from -1 to 1.
@@ -386,6 +388,21 @@ func _draw_icon(icon: String, c: Vector2, r: float, ink: Color) -> void:
 		"roll":
 			draw_arc(c, r * 0.75, -PI * 0.4, PI * 1.25, 24, ink, wide, true)
 			fill.call([[0.0, -1.1], [0.75, -0.72], [0.05, -0.3]])
+		"burst":
+			var star := []
+			for i in 16:
+				var at := Vector2.UP.rotated(TAU * i / 16.0) * (1.0 if i % 2 == 0 else 0.5)
+				star.append([at.x, at.y])
+			fill.call(star)
+		"link":
+			line.call([[-0.85, 0.6], [-0.15, -0.55], [0.2, 0.45], [0.85, -0.6]])
+			for at: Vector2 in [Vector2(-0.85, 0.6), Vector2(-0.15, -0.55), Vector2(0.2, 0.45), Vector2(0.85, -0.6)]:
+				draw_circle(c + at * r, r * 0.2, ink, true, -1.0, true)
+		"shield": fill.call([[-0.75, -0.75], [0, -0.95], [0.75, -0.75], [0.7, 0.15], [0.35, 0.7], [0, 0.98], [-0.35, 0.7], [-0.7, 0.15]])
+		"fang":
+			fill.call([[-0.8, -0.8], [-0.2, -0.8], [-0.42, 0.45]])
+			fill.call([[0.2, -0.8], [0.8, -0.8], [0.42, 0.45]])
+			draw_circle(c + Vector2(0.42, 0.8) * r, r * 0.16, ink, true, -1.0, true)
 		# The weapons of the classes:
 		"staff":
 			line.call([[-0.7, 0.9], [0.4, -0.45]])

@@ -3,11 +3,13 @@ extends Node
 ## One point for each hero level (60 at level 60). Taking and giving back is free.
 ##
 ## The tree is round: a middle for everybody, and one zone for each class around it.
-## So far only the zone of the Mage works, the others are shown but locked.
+## What stands in the zones is in tree_zones.gd.
 ## stats are added to those of the gear (see Gear.total). Nodes with a rule are asked for with has("id").
 
 signal changed
 
+const ZONES := preload("res://scripts/tree_zones.gd").ZONES
+const LAYOUT := preload("res://scripts/tree_zones.gd").LAYOUT
 const SAVE_FILE := "passives.cfg"
 ## Class zones clockwise, the first one points up. Only classes with nodes in ZONES work.
 const CLASSES := [
@@ -19,8 +21,8 @@ const CLASSES := [
 	{"id": "ranger", "name": "Ranger", "weapon": "bow", "color": Color(0.70, 0.85, 0.35)},
 ]
 const TEXT := {
-	"spell": "%s%% more spell damage", "fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
-	"all_damage": "%s%% more damage", "cast_speed": "%s%% faster casting", "mana": "+%s mana", "mana_percent": "%s%% more mana",
+	"spell": "%s%% more skill damage", "phys": "%s%% more physical damage", "fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
+	"all_damage": "%s%% more damage", "cast_speed": "%s%% faster skills", "attack_speed": "%s%% faster basic attacks", "mana": "+%s mana", "mana_percent": "%s%% more mana",
 	"mana_regen": "+%s mana per second", "mana_cheap": "Spells cost %s%% less mana", "area": "%s%% bigger blasts",
 	"ignite": "Ignite burns %s%% harder", "freeze": "Freeze lasts %s%% longer", "shocked": "Shock is %s%% stronger",
 	"build_fire": "Ignites %s%% faster", "build_cold": "Freezes %s%% faster", "build_shock": "Shocks %s%% faster",
@@ -28,74 +30,38 @@ const TEXT := {
 	"health": "+%s health", "health_percent": "%s%% more health", "health_regen": "+%s health per second",
 	"move_speed": "%s%% faster walking", "roll": "Rolls %s%% farther", "potion": "Potions give %s%% more",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot",
+	"crit": "+%s%% critical chance", "crit_damage": "Critical hits deal %s%% more", "poison": "Poison deals %s%% more",
+	"poison_hit": "Every hit poisons for %s%% of its damage", "leech": "+%s health for each hit",
+	"guard": "%s%% less damage taken", "dodge": "+%s%% chance to avoid a hit", "frail": "%s%% less health",
+	"reach": "Melee attacks reach %s%% farther", "shots": "+%s projectile for all shots", "ricochet": "Projectiles jump to %s more monsters",
+	"homing": "Projectiles curve towards monsters", "fork": "Projectiles split in two", "back": "Projectiles come back to you",
+	"again": "Area skills strike again for %s%%", "ready": "Movement and buff skills are ready %s%% sooner", "buff_time": "Buffs last %s%% longer",
+	"minion_damage": "Minions deal %s%% more damage", "minion_speed": "Minions attack and run %s%% faster", "minion_life": "Minions stay %s%% longer",
+	"minion_guard": "Minions take %s%% less damage", "minions": "+%s minions at the same time",
 	"elite": "%s%% more damage to elites and bosses", "armour": "+%s armour",
 }
 ## Groups of 4: three small nodes with the same stats, and a big one behind them. In a class zone the place is
 ## [sideways, distance from the middle], in the middle it is only an angle.
 const MIDDLE := [
-	{"id": "speed", "icon": "boot", "small": {"move_speed": 3}, "name": "Quick Feet", "big": {"move_speed": 8, "roll": 25}},
+	{"id": "speed", "icon": "boot", "small": {"move_speed": 3}, "name": "Quick Feet", "big": {"move_speed": 8, "roll": 25},
+			"rule": "Every 3rd roll makes your movement skill ready again.", "does": {"on": "roll", "nth": 3, "do": "ready"}},
 	{"id": "potion", "icon": "flask", "small": {"potion": 12}, "name": "Alchemist", "big": {"potion": 25},
 			"rule": "Drinking a potion gives 25% more damage for 6 seconds."},
-	{"id": "life", "icon": "heart", "small": {"health": 16}, "name": "Hardy", "big": {"health_percent": 14, "health_regen": 4}},
-	{"id": "hunter", "icon": "skull", "small": {"elite": 8}, "name": "Giant Slayer", "big": {"elite": 25}},
+	{"id": "life", "icon": "heart", "small": {"health": 16}, "name": "Hardy", "big": {"health_percent": 12, "health_regen": 3},
+			"rule": "When you are hit, sharp thorns fly out in all directions.",
+			"does": {"on": "hurt", "pause": 1.0, "do": "cast", "form": "shot", "look": "bone", "big": 0.5, "projectiles": 8, "around": true, "damage": 0.9, "range": 6.0}},
+	{"id": "hunter", "icon": "skull", "small": {"elite": 8}, "name": "Giant Slayer", "big": {"elite": 15},
+			"rule": "Every 6th hit on an elite or a boss calls a comet on it.",
+			"does": {"on": "hit", "if": "elite", "nth": 6, "pause": 0.5, "do": "cast", "form": "comet", "element": "cold", "damage": 2.0, "blast": 2.0, "fall": 0.7}},
 	{"id": "luck", "icon": "coin", "small": {"health_kill": 3, "mana_kill": 2}, "name": "Treasure Hunter", "big": {"luck": 25},
 			"rule": "Shards fly to you by themselves."},
 	{"id": "phantom", "icon": "roll", "small": {"all_damage": 5}, "name": "Phantom Step", "big": {"all_damage": 6},
 			"rule": "Your first attack after a roll deals 70% more damage."},
 ]
-const ZONES := {
-	"mage": {
-		"path": {
-			"m1": {"at": [-115, 525], "from": ["start"], "icon": "star", "stats": {"spell": 8}},
-			"m2": {"at": [0, 545], "from": ["start"], "icon": "drop", "stats": {"mana": 15, "mana_regen": 1}},
-			"m3": {"at": [115, 525], "from": ["start"], "icon": "clock", "stats": {"cast_speed": 4}},
-			"h1": {"at": [0, 640], "from": ["m2"], "icon": "star", "stats": {"spell": 8}},
-			"h2": {"at": [0, 760], "from": ["h1"], "icon": "bolt", "stats": {"shock": 10}},
-		},
-		"groups": [
-			{"id": "embers", "at": [-290, 690], "from": "m1", "icon": "flame", "small": {"fire": 10},
-					"name": "Pyromancer", "big": {"fire": 25, "build_fire": 40}},
-			{"id": "searing", "at": [-405, 900], "from": "embers", "icon": "flame", "small": {"ignite": 20, "fire": 5},
-					"name": "Split Flame", "big": {"fire": 10, "projectiles": 1}},
-			{"id": "chill", "at": [290, 690], "from": "m3", "icon": "flake", "small": {"cold": 10},
-					"name": "Winter's Touch", "big": {"cold": 25, "build_cold": 40}},
-			{"id": "deep", "at": [405, 900], "from": "chill", "icon": "flake", "small": {"freeze": 12, "cold": 6},
-					"name": "Falling Sky", "big": {"cold": 10}, "rule": "Comet falls twice as fast and its blast is 25% bigger."},
-			{"id": "might", "at": [-115, 765], "from": "h1", "icon": "star", "small": {"spell": 9},
-					"name": "Arcane Might", "big": {"spell": 28}},
-			{"id": "well", "at": [115, 765], "from": "h1", "icon": "drop", "small": {"mana": 18, "mana_regen": 1},
-					"name": "Flowing Mind", "big": {"mana_percent": 20, "mana_cheap": 15}},
-			{"id": "quick", "at": [-195, 975], "from": "might", "icon": "clock", "small": {"cast_speed": 5},
-					"name": "Twin Cast", "big": {"cast_speed": 6}, "rule": "Every 4th spell is cast a second time for free."},
-			{"id": "wide", "at": [195, 975], "from": "well", "icon": "ring", "small": {"area": 6, "spell": 4},
-					"name": "Wide Magic", "big": {"area": 20, "spell": 10}},
-			{"id": "storm", "at": [0, 930], "from": "h2", "icon": "bolt", "small": {"shock": 10},
-					"name": "Stormcaller", "big": {"shock": 25, "build_shock": 40}},
-			{"id": "far", "at": [0, 1150], "from": "storm", "icon": "bolt", "small": {"shocked": 14, "shock": 6},
-					"name": "Far Storm", "big": {"shock": 10, "chain": 2}},
-			{"id": "cruel", "at": [-350, 1235], "from": "quick", "icon": "skull", "small": {"ignite": 10, "freeze": 8, "shocked": 8},
-					"name": "Cruel Elements", "big": {"build_fire": 25, "build_cold": 25, "build_shock": 25, "spell": 12}},
-			{"id": "dance", "at": [350, 1235], "from": "wide", "icon": "star", "small": {"fire": 6, "cold": 6, "shock": 6},
-					"name": "Elemental Dance", "big": {"cast_speed": 6}, "rule": "14% more damage for each other element you used in the last 8 seconds."},
-		],
-		"keys": [
-			{"id": "wildfire", "at": [-500, 1100], "from": "searing", "icon": "flame", "name": "Wildfire",
-					"rule": "When a burning monster dies, the fire jumps to all monsters close to it."},
-			{"id": "shatter", "at": [500, 1100], "from": "deep", "icon": "flake", "name": "Shatter",
-					"rule": "Frozen monsters burst when they die, and hurt monsters around them for 25% of their full health."},
-			{"id": "living", "at": [0, 1340], "from": "far", "icon": "bolt", "name": "Living Storm",
-					"rule": "Hitting a shocked monster sends a spark to another one close by, for 40% of the damage."},
-			{"id": "glass", "at": [-180, 1170], "from": "quick", "icon": "star", "name": "Glass Soul",
-					"rule": "40% more spell damage on top of everything.\nBut you have 35% less health."},
-			{"id": "skin", "at": [180, 1170], "from": "wide", "icon": "drop", "name": "Mana Skin",
-					"rule": "40% of the damage you take is paid with mana, as long as you have some."},
-		],
-	},
-}
-
 var nodes := {}          # id -> {at, kind, name, icon, stats, rule, links, zone, locked}
 var taken := {}          # id -> true, without the start
 var _sums := {}
+var rules: Array = []    # [id, does] of all taken nodes that make one skill call another
 # What some rules remember for a moment:
 var rolled_at := -10000
 var drank_at := -10000
@@ -127,27 +93,28 @@ func _build() -> void:
 		_build_zone(i)
 
 
-## Classes that do not exist yet get the shape of the Mage, but locked.
 func _build_zone(i: int) -> void:
 	var zone: String = CLASSES[i].id
 	var turn := TAU * i / CLASSES.size()
-	var locked := not ZONES.has(zone)
-	var plan: Dictionary = ZONES[zone if not locked else "mage"]
+	var plan: Dictionary = ZONES[zone]
 	var pre := "" if zone == "mage" else zone + "_"
 	var place := func(at: Array) -> Vector2: return Vector2(at[0], -at[1]).rotated(turn)
 	_node(start_of(zone), place.call([0, 430]), "start", CLASSES[i].name, CLASSES[i].weapon, {}, "", zone)
 	_link(start_of(zone), "ring%d" % i)
 	for id: String in plan.path:
-		var step: Dictionary = plan.path[id]
-		_node(pre + id, place.call(step.at), "small", "", step.icon, step.stats, "", zone, locked)
-		for from: String in step.from:
-			_link(pre + id, start_of(zone) if from == "start" else pre + from)
-	for group: Dictionary in plan.groups:
-		_group(group, place.call(group.at), Vector2(0, -1).rotated(turn), zone, locked, pre)
-		_link(pre + group.id + "1", pre + group.from)
-	for key: Dictionary in plan["keys"]:
-		_node(pre + key.id, place.call(key.at), "key", key.name, key.icon, {}, key.rule, zone, locked)
-		_link(pre + key.id, pre + key.from)
+		_node(pre + id, place.call(LAYOUT.path[id][0]), "small", "", plan.path[id][0], plan.path[id][1], "", zone)
+		var from: String = LAYOUT.path[id][1]
+		_link(pre + id, start_of(zone) if from == "start" else pre + from)
+	for id: String in plan.groups:
+		var one: Array = plan.groups[id]
+		_group({"id": id, "icon": one[0], "small": one[1], "name": one[2], "big": one[3], "rule": one[4] if one.size() > 4 else "", "does": one[5] if one.size() > 5 else {}},
+				place.call(LAYOUT.groups[id][0]), Vector2(0, -1).rotated(turn), zone, false, pre)
+		_link(pre + id + "1", pre + LAYOUT.groups[id][1])
+	for id: String in plan["keys"]:
+		var one: Array = plan["keys"][id]
+		_node(pre + id, place.call(LAYOUT["keys"][id][0]), "key", one[1], one[0], one[3] if one.size() > 3 else {}, one[2], zone)
+		nodes[pre + id].does = one[4] if one.size() > 4 else {}
+		_link(pre + id, pre + LAYOUT["keys"][id][1])
 
 
 ## Three small nodes and a big one, as a diamond. The big one has the id of the group.
@@ -158,12 +125,13 @@ func _group(group: Dictionary, middle: Vector2, way: Vector2, zone: String, lock
 	_node(id + "2", middle + side, "small", "", group.icon, group.small, "", zone, locked)
 	_node(id + "3", middle - side, "small", "", group.icon, group.small, "", zone, locked)
 	_node(id, middle + way * 66.0, "big", group.name, group.icon, group.big, group.get("rule", ""), zone, locked)
+	nodes[id].does = group.get("does", {})
 	for link: Array in [["1", "2"], ["1", "3"], ["2", ""], ["3", ""]]:
 		_link(id + link[0], id + link[1])
 
 
 func _node(id: String, at: Vector2, kind: String, title: String, icon: String, stats: Dictionary, rule := "", zone := "", locked := false) -> void:
-	nodes[id] = {"at": at, "kind": kind, "name": title, "icon": icon, "stats": stats, "rule": rule, "zone": zone, "locked": locked, "links": []}
+	nodes[id] = {"at": at, "kind": kind, "name": title, "icon": icon, "stats": stats, "rule": rule, "zone": zone, "locked": locked, "links": [], "does": {}}
 
 
 func _link(a: String, b: String) -> void:
@@ -290,7 +258,10 @@ func _save() -> void:
 
 func _add_up() -> void:
 	_sums = {}
+	rules = []
 	for id: String in taken:
+		if not nodes[id].does.is_empty():
+			rules.append([id, nodes[id].does])
 		for stat: String in nodes[id].stats:
 			_sums[stat] = _sums.get(stat, 0.0) + nodes[id].stats[stat]
 	changed.emit()
@@ -314,14 +285,20 @@ func has(id: String) -> bool:
 func stat_text(stat: String, value: float) -> String:
 	if stat == "projectiles":
 		return "Fireball throws %d more fireball%s" % [value, "" if value == 1 else "s"]
+	if value < 0.0:
+		return TEXT[stat].replace("more", "less").replace("faster", "slower").replace("+%s", "-%s") % String.num(-value, 1).trim_suffix(".0")
 	return TEXT[stat] % String.num(value, 1).trim_suffix(".0")
 
 
 ## Everything that multiplies the damage of an attack right now.
 func damage_factor(is_spell: bool, element := "") -> float:
 	var factor := 1.0 + total("all_damage") / 100.0
-	if not is_spell and Gear.weapon_type() == "sword":
-		factor *= 1.0 + Tuning.sword_bonus_per_level * (Progress.level - 1)
+	factor *= 1.0 + Skills.buff_total("all_damage") / 100.0
+	var hero: Node3D = Net.local_hero
+	if has("warrior_living") and is_instance_valid(hero):
+		factor *= 1.0 + 0.6 * (1.0 - clampf(hero.health / hero.max_health(), 0.0, 1.0))
+	if has("hunter_glass") and is_instance_valid(hero) and hero.velocity.length() < 0.5:
+		factor *= 1.45
 	if has("glass") and is_spell:
 		factor *= 1.0 + Tuning.tree_glass_damage
 	if has("potion") and _since(drank_at) < Tuning.tree_potion_time:

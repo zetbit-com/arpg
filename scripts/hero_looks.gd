@@ -25,7 +25,11 @@ static func build(hero_class: String, cloth: StandardMaterial3D) -> Node3D:
 	var boots := Shapes.paint(LEATHER)
 	for side: float in [-1.0, 1.0]:
 		MonsterLooks._limb(body, walk, Vector3(0.16 * side, 0.5, 0), 0.4, 0.11, cloth, 0.0 if side > 0 else PI, boots, 1.3)
-	var arm := _warrior(body, cloth, walk) if hero_class == "warrior" else _mage(body, cloth, walk)
+	var arm: Node3D
+	match hero_class:
+		"warrior": arm = _warrior(body, cloth, walk)
+		"mage": arm = _mage(body, cloth, walk)
+		_: arm = _light(body, cloth, walk, hero_class)
 	root.set_meta("hand_arm", arm)
 	root.set_meta("walk", walk)
 	return root
@@ -53,6 +57,50 @@ static func _mage(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	Shapes.part(body, "cone", Vector3(0, 1.87, 0.06), Vector3(0.265, 0.28, 0.26), cloth, Vector3(8, 0, 0))
 	Shapes.part(body, "cone", Vector3(0.06, 2.1, 0.17), Vector3(0.11, 0.17, 0.11), cloth, Vector3(48, 0, -18))
 	return MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.11, cloth, 0.0, Shapes.paint(SKIN), 1.05)
+
+
+## The four with leather and cloth: each has his own head and back.
+static func _light(body: Node3D, cloth: StandardMaterial3D, walk: Node, hero_class: String) -> Node3D:
+	var leather := Shapes.paint(LEATHER)
+	var dark := Shapes.paint(DARK.lightened(0.08))
+	var gold := Shapes.paint(GOLD)
+	Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.33, 0.34, 0.26), leather if hero_class in ["ranger", "hunter"] else cloth)
+	Shapes.part(body, "cone", Vector3(0, 0.7, 0), Vector3(0.36, 0.34, 0.31), cloth)
+	Shapes.part(body, "stick", Vector3(0, 0.78, 0), Vector3(0.28, 0.045, 0.24), leather if hero_class != "ranger" else dark)
+	_face(body)
+	match hero_class:
+		"ranger":   # a green hood with a feather, and a quiver
+			Shapes.part(body, "ball", Vector3(0, 1.47, 0.07), Vector3(0.33, 0.32, 0.32), cloth)
+			Shapes.part(body, "cone", Vector3(0, 1.62, 0.33), Vector3(0.18, 0.26, 0.18), cloth, Vector3(62, 0, 0))
+			Shapes.part(body, "ball", Vector3(0.25, 1.68, 0.12), Vector3(0.03, 0.2, 0.06), Shapes.paint(Color(0.95, 0.85, 0.35)), Vector3(35, 0, -20))
+			Shapes.part(body, "stick", Vector3(0.1, 1.12, 0.32), Vector3(0.11, 0.3, 0.11), leather, Vector3(-15, 0, 22))
+			for i in 3:
+				Shapes.part(body, "ball", Vector3(-0.06 + i * 0.07, 1.48, 0.38), Vector3(0.035, 0.09, 0.035), Shapes.paint(WHITE))
+		"hunter":   # a wide hat, a scarf and grenades at the belt
+			Shapes.part(body, "stick", Vector3(0, 1.57, 0.0), Vector3(0.52, 0.03, 0.5), leather, Vector3(-6, 0, 0))
+			Shapes.part(body, "stick", Vector3(0, 1.70, 0.02), Vector3(0.27, 0.14, 0.27), leather, Vector3(-6, 0, 0))
+			Shapes.part(body, "stick", Vector3(0, 1.62, 0.01), Vector3(0.285, 0.04, 0.285), cloth, Vector3(-6, 0, 0))
+			Shapes.part(body, "ball", Vector3(0, 1.18, -0.02), Vector3(0.3, 0.11, 0.28), cloth)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "ball", Vector3(0.27 * side, 0.72, -0.17), Vector3.ONE * 0.09, Shapes.paint(Color(0.3, 0.3, 0.34)))
+		"assassin":   # a dark hood, a mask and a long scarf
+			Shapes.part(body, "ball", Vector3(0, 1.46, 0.06), Vector3(0.33, 0.33, 0.33), cloth)
+			Shapes.part(body, "ball", Vector3(0, 1.29, -0.1), Vector3(0.24, 0.14, 0.22), dark)
+			Shapes.part(body, "ball", Vector3(0, 1.17, 0.02), Vector3(0.27, 0.09, 0.25), Shapes.paint(Color(0.75, 0.16, 0.2)))
+			Shapes.part(body, "ball", Vector3(0.12, 1.02, 0.36), Vector3(0.08, 0.05, 0.3), Shapes.paint(Color(0.75, 0.16, 0.2)), Vector3(-28, 14, 0))
+			Shapes.part(body, "box", Vector3(0, 0.98, -0.24), Vector3(0.035, 0.26, 0.02), dark, Vector3(0, 0, 38))
+			Shapes.part(body, "ball", Vector3(0, 0.8, -0.24), Vector3.ONE * 0.05, gold)
+		_:   # the summoner: a skull mask with horns under a hood
+			Shapes.part(body, "cone", Vector3(0, 0.6, 0), Vector3(0.43, 0.5, 0.38), cloth)
+			Shapes.part(body, "ball", Vector3(0, 1.47, 0.09), Vector3(0.34, 0.33, 0.32), cloth)
+			var bone := Shapes.paint(Color(0.94, 0.92, 0.84))
+			Shapes.part(body, "ball", Vector3(0, 1.41, -0.14), Vector3(0.24, 0.23, 0.17), bone)
+			Shapes.part(body, "box", Vector3(0, 1.24, -0.2), Vector3(0.11, 0.06, 0.07), bone)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "ball", Vector3(0.095 * side, 1.43, -0.29), Vector3(0.06, 0.065, 0.04), Shapes.paint(Color(0.9, 0.35, 1.8), true))
+				Shapes.part(body, "cone", Vector3(0.3 * side, 1.72, 0.0), Vector3(0.06, 0.2, 0.06), bone, Vector3(0, 0, -28.0 * side))
+				Shapes.part(body, "ball", Vector3(0.36 * side, 1.16, 0), Vector3(0.15, 0.1, 0.16), bone)
+	return MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.1, cloth, 0.0, Shapes.paint(SKIN) if hero_class != "assassin" else dark, 1.1)
 
 
 ## Iron plates, a helmet with a plume and a round shield.
@@ -113,3 +161,47 @@ static func staff(look: Node3D) -> void:
 	for side: float in [-1.0, 1.0]:
 		Shapes.part(look, "cone", Vector3(0.15 * side, 0, -1.86), Vector3(0.04, 0.2, 0.04), wood, Vector3(-90, 12.0 * side, 0))
 	Shapes.part(look, "ball", Vector3(0, 0, -1.93), Vector3.ONE * 0.13, Shapes.paint(Color(0.8, 0.55, 1.0), true))
+
+
+static func dagger(look: Node3D) -> void:
+	Shapes.part(look, "stick", Vector3(0, 0, -0.56), Vector3(0.045, 0.13, 0.045), Shapes.paint(DARK.lightened(0.15)), Vector3(90, 0, 0))
+	Shapes.part(look, "box", Vector3(0, 0, -0.7), Vector3(0.13, 0.04, 0.035), Shapes.paint(GOLD))
+	var steel := Shapes.paint(Color(0.74, 0.92, 0.78))
+	Shapes.part(look, "box", Vector3(0, 0, -0.93), Vector3(0.065, 0.02, 0.22), steel)
+	Shapes.part(look, "cone", Vector3(0, 0, -1.26), Vector3(0.065, 0.13, 0.02), steel, Vector3(-90, 0, 0))
+
+
+## Held a bit tilted, so it can be seen from above.
+static func bow(look: Node3D) -> void:
+	var rig := Node3D.new()
+	rig.position.z = -0.56
+	rig.rotation.z = 0.75
+	look.add_child(rig)
+	var wood := Shapes.paint(Color(0.52, 0.33, 0.18))
+	Shapes.part(rig, "stick", Vector3.ZERO, Vector3(0.05, 0.16, 0.05), Shapes.paint(LEATHER))
+	for side: float in [-1.0, 1.0]:
+		Shapes.part(rig, "stick", Vector3(0, 0.36 * side, 0.05), Vector3(0.04, 0.26, 0.04), wood, Vector3(14.0 * side, 0, 0))
+		Shapes.part(rig, "stick", Vector3(0, 0.74 * side, 0.21), Vector3(0.032, 0.2, 0.032), wood, Vector3(36.0 * side, 0, 0))
+		Shapes.part(rig, "stick", Vector3(0, 0.44 * side, 0.32), Vector3(0.008, 0.45, 0.008), Shapes.paint(WHITE, true))
+		Shapes.part(rig, "ball", Vector3(0, 0.9 * side, 0.32), Vector3.ONE * 0.045, Shapes.paint(GOLD))
+
+
+static func crossbow(look: Node3D) -> void:
+	var wood := Shapes.paint(Color(0.48, 0.30, 0.18))
+	Shapes.part(look, "box", Vector3(0, 0.02, -0.72), Vector3(0.06, 0.06, 0.42), wood)
+	Shapes.part(look, "box", Vector3(0, -0.05, -0.4), Vector3(0.05, 0.1, 0.1), wood)
+	for side: float in [-1.0, 1.0]:
+		Shapes.part(look, "stick", Vector3(0.24 * side, 0.05, -1.03), Vector3(0.04, 0.26, 0.04), Shapes.paint(IRON), Vector3(0, 24.0 * side, 90))
+		Shapes.part(look, "stick", Vector3(0.22 * side, 0.06, -0.85), Vector3(0.008, 0.25, 0.008), Shapes.paint(WHITE, true), Vector3(0, -22.0 * side, 90))
+	Shapes.part(look, "stick", Vector3(0, 0.1, -0.95), Vector3(0.025, 0.25, 0.025), Shapes.paint(Color(0.9, 0.85, 0.7)), Vector3(90, 0, 0))
+	Shapes.part(look, "cone", Vector3(0, 0.1, -1.26), Vector3(0.06, 0.08, 0.06), Shapes.paint(IRON), Vector3(-90, 0, 0))
+
+
+static func sceptre(look: Node3D) -> void:
+	Shapes.part(look, "stick", Vector3(0, 0, -0.8), Vector3(0.04, 0.42, 0.04), Shapes.paint(Color(0.32, 0.24, 0.36)), Vector3(90, 0, 0))
+	Shapes.part(look, "ball", Vector3(0, 0, -1.2), Vector3(0.09, 0.09, 0.06), Shapes.paint(GOLD))
+	var bone := Shapes.paint(Color(0.94, 0.92, 0.84))
+	Shapes.part(look, "ball", Vector3(0, 0.02, -1.4), Vector3(0.16, 0.15, 0.17), bone)
+	Shapes.part(look, "box", Vector3(0, -0.1, -1.46), Vector3(0.08, 0.05, 0.08), bone)
+	for side: float in [-1.0, 1.0]:
+		Shapes.part(look, "ball", Vector3(0.07 * side, 0.09, -1.5), Vector3(0.045, 0.04, 0.045), Shapes.paint(Color(0.9, 0.35, 1.8), true))

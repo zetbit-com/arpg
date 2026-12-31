@@ -9,8 +9,18 @@ var hero_mana_per_level := 1.5
 var hero_damage_per_level := 0.03    # all damage grows 3% with every hero level
 ## The class decides the first weapon.
 var classes := {
-	"mage": {"name": "Mage", "weapon": "staff", "about": "Starts with a staff. Uses all the spells: Fireball, Chain Lightning, Comet, Frost Ring."},
-	"warrior": {"name": "Warrior", "weapon": "sword", "about": "Starts with a sword. Has only the sword swing for now, more skills come later."},
+	"mage": {"name": "Mage", "weapon": "staff", "color": Color(0.22, 0.42, 0.85), "bonus": {"mana_percent": 15},
+			"about": "Staff. Fire, ice and lightning from a distance. Fragile, but nothing stands for long."},
+	"warrior": {"name": "Warrior", "weapon": "sword", "color": Color(0.78, 0.20, 0.17), "bonus": {"health_percent": 25, "guard": 12},
+			"about": "Sword. Breaks the ground and jumps into the middle of them. Takes a lot of damage."},
+	"ranger": {"name": "Ranger", "weapon": "bow", "color": Color(0.36, 0.60, 0.22), "bonus": {"move_speed": 6, "crit": 5},
+			"about": "Bow. Quick feet and many arrows, from far away."},
+	"hunter": {"name": "Hunter", "weapon": "crossbow", "color": Color(0.80, 0.50, 0.20), "bonus": {"health_percent": 8, "area": 8},
+			"about": "Crossbow. Grenades, ballistas and big explosions."},
+	"assassin": {"name": "Assassin", "weapon": "dagger", "color": Color(0.27, 0.42, 0.40), "bonus": {"crit": 8, "dodge": 10, "guard": 6},
+			"about": "Dagger. Poison, critical hits and a dash through everything."},
+	"summoner": {"name": "Summoner", "weapon": "sceptre", "color": Color(0.45, 0.24, 0.62), "bonus": {"mana_percent": 10, "minion_damage": 10},
+			"about": "Sceptre. Skeletons fight for you while you throw bones and souls."},
 }
 var start_weapon_damage := 10
 var weapon_drop_same := 0.8          # chance that a dropped weapon is the type you use
@@ -32,32 +42,79 @@ var potion_time := 0.8               # it works over this many seconds
 var potion_per_kill := 0.25          # 0.25 = four kills refill one potion
 var potion_per_second := 0.04        # 0.04 = one potion every 25 seconds
 
-# --- Fireball (right click) ---
-var fireball_mana := 15.0
-var fireball_damage := 2.0           # 2.0 = 200% of the weapon damage
-var fireball_blast := 2.0            # size of the explosion
-var fireball_catch := 1.0             # how close it must pass to explode on a monster
-var fireball_speed := 19.0
-var fireball_range := 16.0
-var fireball_knockback := 8.0
-var fireball_time := 0.4             # time between casts
+# --- Skills ---
+# damage: 2.0 = 200% of the weapon damage. time: between two casts. wait: before the same skill can be used again.
+# blast: radius. The texts and colors are in skill_list.gd.
+## The free attack of each weapon.
+var basics := {
+	"staff": {"damage": 1.0, "time": 0.42, "speed": 19.0, "range": 16.0, "look": "ball", "knockback": 4.0},
+	"sword": {"damage": 1.0, "time": 0.38, "reach": 2.8, "angle": 130.0, "knockback": 7.0},
+	"bow": {"damage": 1.05, "time": 0.42, "speed": 27.0, "range": 17.0, "look": "arrow", "knockback": 3.0},
+	"crossbow": {"damage": 1.3, "time": 0.54, "speed": 30.0, "range": 16.0, "look": "quarrel", "knockback": 8.0},
+	"dagger": {"damage": 0.85, "time": 0.27, "reach": 2.5, "angle": 85.0, "knockback": 3.0},
+	"sceptre": {"damage": 0.95, "time": 0.42, "speed": 15.0, "range": 16.0, "look": "wisp", "homing": 160.0, "knockback": 3.0},
+}
+var skills := {
+	# Mage
+	"fireball": {"damage": 2.0, "mana": 15.0, "time": 0.4, "blast": 2.0, "speed": 19.0, "range": 16.0, "catch": 1.0, "knockback": 8.0, "look": "ball"},
+	"lightning": {"damage": 1.5, "mana": 14.0, "time": 0.45, "jumps": 3, "knockback": 3.0},
+	"comet": {"damage": 4.2, "mana": 30.0, "time": 0.95, "blast": 2.8, "range": 13.0, "knockback": 5.0},
+	"frost": {"damage": 1.4, "mana": 20.0, "time": 0.5, "blast": 4.2, "power": 2.0, "knockback": 3.0},
+	"lance": {"damage": 2.4, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 17.0, "look": "lance", "cold_bonus": 0.6, "knockback": 5.0},
+	"surge": {"mana": 25.0, "time": 0.35, "life": 9.0, "wait": 14.0, "gives": {"cast_speed": 30, "mana_regen": 4},
+			"does": {"on": "cast", "nth": 3, "do": "cast", "form": "shot", "look": "ball", "projectiles": 3, "fan": 40.0, "homing": 260.0, "damage": 0.6}},
+	"blink": {"damage": 1.6, "mana": 16.0, "time": 0.2, "blast": 2.6, "wait": 2.2, "range": 10.0, "style": "blink", "look": "shock"},
+	# Warrior
+	"breaker": {"damage": 4.4, "mana": 12.0, "time": 0.6, "reach": 3.2, "angle": 80.0, "targets": 1, "splash": 2.4, "windup": 0.14, "knockback": 10.0},
+	"quake": {"damage": 1.4, "mana": 18.0, "time": 0.6, "blast": 3.4, "ahead": 2.0, "again": 1.3, "again_wait": 1.1, "delay": 0.12, "knockback": 4.0, "look": "quake"},
+	"fissure": {"damage": 2.1, "mana": 15.0, "time": 0.5, "blast": 1.5, "steps": 7, "knockback": 5.0, "look": "fissure"},
+	"cry": {"mana": 20.0, "time": 0.4, "life": 10.0, "wait": 15.0, "gives": {"all_damage": 25, "guard": 20},
+			"does": {"on": "hit", "of": ["strike"], "nth": 3, "do": "cast", "form": "area", "look": "wave", "blast": 3.0, "damage": 0.9}},
+	"leap": {"damage": 2.3, "mana": 13.0, "time": 0.2, "blast": 3.0, "wait": 2.2, "range": 10.0, "style": "leap", "fly": 0.42, "high": 3.0, "knockback": 7.0, "look": "quake"},
+	# Ranger
+	"snipe": {"damage": 3.9, "mana": 15.0, "time": 0.75, "speed": 38.0, "range": 20.0, "pierce": 20, "look": "arrow", "big": 1.7, "knockback": 9.0},
+	"rain": {"damage": 0.55, "mana": 20.0, "time": 0.55, "blast": 3.2, "range": 14.0, "ticks": 8, "every": 0.25, "delay": 0.35, "look": "rain", "knockback": 0.0},
+	"static": {"damage": 1.5, "mana": 13.0, "time": 0.42, "speed": 27.0, "range": 17.0, "strikes": 3, "look": "arrow", "knockback": 3.0},
+	"wind": {"mana": 22.0, "time": 0.3, "life": 10.0, "wait": 15.0, "gives": {"attack_speed": 20, "cast_speed": 20, "move_speed": 20, "shots": 1}},
+	"vault": {"damage": 1.1, "mana": 14.0, "time": 0.2, "wait": 2.2, "range": 7.0, "style": "vault", "fly": 0.34, "high": 1.6, "projectiles": 5, "fan": 14.0,
+			"speed": 25.0, "power": 2.5, "look": "arrow", "knockback": 6.0},
+	# Hunter
+	"siege": {"damage": 4.3, "mana": 16.0, "time": 0.8, "speed": 34.0, "range": 18.0, "look": "quarrel", "big": 1.8, "knockback": 16.0},
+	"scatter": {"damage": 0.62, "mana": 14.0, "time": 0.5, "speed": 30.0, "range": 9.0, "projectiles": 7, "fan": 7.0, "look": "quarrel", "big": 0.6, "knockback": 6.0},
+	"grenade": {"damage": 2.5, "mana": 16.0, "time": 0.5, "blast": 2.7, "range": 13.0, "delay": 0.5, "look": "grenade", "knockback": 9.0},
+	"ballista": {"damage": 0.8, "mana": 24.0, "time": 0.4, "life": 14.0, "most": 2, "count": 1, "range": 11.0, "every": 0.55, "speed": 30.0, "look": "ballista", "wait": 1.0},
+	"rounds": {"mana": 22.0, "time": 0.3, "life": 9.0, "wait": 14.0, "gives": {"fire": 15},
+			"does": {"on": "hit", "of": ["shot"], "pause": 0.12, "do": "cast", "form": "area", "look": "boom", "element": "fire", "blast": 1.9, "damage": 0.7}},
+	"rocket": {"damage": 1.6, "mana": 14.0, "time": 0.2, "blast": 2.8, "wait": 2.4, "range": 11.0, "style": "rocket", "fly": 0.48, "high": 3.4, "knockback": 10.0, "look": "boom"},
+	# Assassin
+	"viper": {"damage": 1.5, "mana": 9.0, "time": 0.34, "reach": 2.8, "angle": 90.0, "targets": 1, "windup": 0.06, "poison": 0.9, "knockback": 2.0},
+	"knives": {"damage": 1.0, "mana": 15.0, "time": 0.48, "speed": 24.0, "range": 9.0, "projectiles": 10, "fan": 36.0, "pierce": 1, "look": "knife", "knockback": 4.0},
+	"flask": {"damage": 0.45, "mana": 18.0, "time": 0.5, "blast": 3.0, "range": 12.0, "ticks": 9, "every": 0.4, "delay": 0.4, "poison": 0.4, "look": "cloud", "knockback": 0.0},
+	"shade": {"mana": 20.0, "time": 0.25, "life": 8.0, "wait": 14.0, "gives": {"dodge": 35, "crit": 20, "move_speed": 15}},
+	"step": {"damage": 2.4, "mana": 10.0, "time": 0.12, "wait": 1.6, "range": 9.0, "style": "dash", "fly": 0.15, "knockback": 2.0},
+	# Summoner
+	"spear": {"damage": 2.7, "mana": 13.0, "time": 0.48, "speed": 28.0, "range": 17.0, "pierce": 2, "look": "bone", "knockback": 5.0},
+	"raise": {"damage": 0.55, "mana": 22.0, "time": 0.5, "life": 30.0, "most": 5, "count": 2, "every": 0.7, "look": "skeleton", "wait": 1.0},
+	"spirit": {"damage": 1.8, "mana": 18.0, "time": 0.55, "blast": 2.8, "range": 13.0, "delay": 0.15, "look": "spirit", "knockback": 4.0},
+	"pact": {"mana": 24.0, "time": 0.35, "life": 10.0, "wait": 15.0, "gives": {"minion_damage": 60, "minion_speed": 35, "all_damage": 12}},
+	"grave": {"damage": 1.8, "mana": 15.0, "time": 0.2, "blast": 3.0, "wait": 2.4, "range": 10.0, "style": "blink", "look": "spirit", "bring": true},
+}
+## Damage of attacks and skills is physical, fire, cold or lightning.
+var buff_per_gem_level := 0.02       # buffs give 2% more of everything with each gem level
+var poison_time := 3.0
+var poison_most := 10                # poisons on one monster at the same time
+var crit_damage := 1.0               # a critical hit deals 100% more
+var minion_health := 0.6             # compared to the hero
+var minion_see := 12.0
+var arrow_strike_damage := 0.6       # Lightning Arrow: each jump
+var arrow_strike_range := 6.0
+var melee_splash := 0.5              # Bone Breaker: the monsters next to it
+var trigger_most := 14               # most extra spells from the skill tree in a quarter of a second
 
-# --- Frost Ring ---
-var frost_mana := 20.0
-var frost_damage := 1.4
-var frost_size := 4.2
-var frost_time := 0.5
 var frost_slow := 0.5                # 0.5 = half speed
-var frost_knockback := 3.0
-
-# --- Chain Lightning ---
-var lightning_mana := 14.0
-var lightning_damage := 1.5
-var lightning_time := 0.45
 var lightning_range := 11.0
-var lightning_jumps := 3             # monsters hit after the first one
 var lightning_jump_range := 5.5
-var lightning_knockback := 3.0
+var comet_fall_time := 0.55
 
 # --- Sound ---
 var sound_volume := 0.7              # 0 = silent, 1 = full
@@ -124,6 +181,8 @@ var gear_stats := {
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"shock": {"kind": "prefix", "stat": "shock", "word": "Crackling", "slots": JEWEL_SLOTS,
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
+	"phys": {"kind": "prefix", "stat": "phys", "word": "Brutal", "slots": JEWEL_SLOTS,
+			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"weapon_percent": {"kind": "prefix", "stat": "weapon_percent", "word": "Heavy", "slots": ["weapon"],
 			"tiers": [[8, 11], [12, 16], [17, 22], [23, 30], [31, 39], [40, 49], [50, 60]]},
 	"attack_speed": {"kind": "suffix", "stat": "attack_speed", "word": "of Fury", "slots": ["weapon", "gloves", "ring"],
@@ -145,7 +204,6 @@ var gear_stats := {
 }
 
 # --- Special nodes of the skill tree (the nodes themselves are in passives.gd) ---
-var sword_bonus_per_level := 0.02     # only until the sword has its own zone in the tree
 var tree_glass_damage := 0.4         # Glass Soul
 var tree_glass_health := 0.35
 var tree_skin_part := 0.4            # Mana Skin: this part of the damage is paid with mana
@@ -166,7 +224,6 @@ var tree_wildfire_range := 4.0
 # --- Ailments, like Path of Exile 2 ---
 # Hits fill a bar. It is full after this part of the health of the monster in that element.
 var ailment_threshold := {"fire": 0.35, "cold": 0.6, "shock": 0.5}
-var ailment_power := {"fireball": 1.0, "lightning": 1.0, "comet": 1.0, "frost": 2.0}   # 2.0 = fills it twice as fast
 var ailment_fade := 0.06             # the bars go down by this much each second
 var ignite_time := 4.0
 var ignite_damage := 0.8             # all of it together, compared to the hit that ignited
@@ -196,6 +253,9 @@ var supports := {
 	"homing": {"from": 5, "mana": 1.1, "values": [110, 140, 170, 200, 230, 260, 300]},   # degrees per second
 	"burn": {"from": 6, "mana": 1.1, "values": [25, 30, 35, 41, 48, 56, 66]},        # % of the damage again in 3 seconds
 	"chain": {"from": 7, "mana": 1.1, "values": [1, 2, 2, 3, 3, 4, 5]},              # more monsters
+	"lasting": {"from": 7, "mana": 1.1, "values": [20, 26, 32, 38, 44, 50, 60]},     # % longer buffs and minions
+	"ready": {"from": 6, "mana": 1.0, "values": [15, 19, 23, 27, 31, 35, 40]},       # % shorter wait
+	"horde": {"from": 6, "mana": 1.2, "values": [30, 27, 24, 21, 18, 15, 10]},       # % less damage, 1 more minion
 }
 var support_heavy_slower := 0.85     # casting speed with Heavy Casting
 var support_focus_size := 0.7        # size of the blast with Focused Blast
@@ -205,15 +265,6 @@ var support_projectile_spread := 13.0  # degrees between projectiles
 var support_echo_delay := 0.3
 var support_storm_time := 8.0        # an element counts this long after it was used
 var support_zenith_mana := 0.9       # 0.9 = 90% of the mana
-
-# --- Comet ---
-var comet_mana := 30.0
-var comet_damage := 4.2              # 4.2 = 420% of the weapon damage
-var comet_size := 2.8
-var comet_time := 0.95               # slow to cast
-var comet_fall_time := 0.55
-var comet_range := 13.0
-var comet_knockback := 5.0
 
 # --- Dodge roll (space) ---
 var roll_distance := 4.6
@@ -307,20 +358,10 @@ var boss_gem_chance := 0.35          # when a gem already dropped in this map, o
 var hero_speed := 7.0
 var hero_acceleration := 70.0        # higher = starts and stops more sharply
 
-# --- Magic Bolt (free basic attack with a staff) ---
-var bolt_damage := 1.0               # 1.0 = 100% of the weapon damage
-var bolt_time := 0.42
-var bolt_knockback := 4.0
-
-# --- Sword swing (free basic attack with a sword) ---
-var attack_damage := 1.0             # 1.0 = 100% of the weapon damage
+# --- Attacks ---
 var basic_damage_per_level := 0.026  # basic attacks have no gem, so they grow with your level
-var attack_range := 2.8              # how far the swing reaches
-var attack_angle := 130.0            # width of the swing, in degrees
-var attack_time := 0.38              # time between swings
-var attack_windup := 0.07            # delay between the click and the hit
-var attack_move_factor := 0.45       # walking speed while swinging (1 = full speed)
-var attack_knockback := 7.0
+var attack_windup := 0.07            # delay between the click and the hit of a melee attack
+var attack_move_factor := 0.45       # walking speed while attacking (1 = full speed)
 var attack_click_memory := 0.2       # a click this early still counts
 
 # --- Hit effects ---

@@ -7,6 +7,9 @@ const Fireball := preload("res://scripts/fireball.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
+const AreaHit := preload("res://scripts/area_hit.gd")
+const Minion := preload("res://scripts/minion.gd")
+const SkillList := preload("res://scripts/skill_list.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const Effects := preload("res://scripts/effects.gd")
 const HeroLooks := preload("res://scripts/hero_looks.gd")
@@ -34,6 +37,12 @@ var _class := ""
 var _sword_pivot: Node3D
 var _sword_look: Node3D
 var _staff_look: Node3D
+var _swing := {}               # the melee attack that is landing
+var _dash := {}               # the movement skill in the air: stats, from, to, left
+var _hop_left := 0.0           # how long the body still flies, and how high
+var _hop_time := 1.0
+var _hop_high := 0.0
+var _buff_ring: MeshInstance3D
 var _slash: MeshInstance3D
 var _slash_material: StandardMaterial3D
 var _attack_left := 0.0       # time until the next swing is allowed
@@ -97,6 +106,7 @@ func _physics_process(delta: float) -> void:
 	_safe_left -= delta
 	_model.visible = _safe_left <= 0.0 or fmod(_safe_left, 0.24) < 0.17   # blinks while safe
 	_recover(delta)
+	_show_buffs(delta)
 	Gems.mind_full = mana >= max_mana() * Tuning.support_zenith_mana
 	_attack_left -= delta
 	for slot in _held.size():
@@ -104,6 +114,9 @@ func _physics_process(delta: float) -> void:
 		_held[slot] = _held[slot] and Skills.is_down(slot)
 	_roll_press_left -= delta
 	_roll_pause_left -= delta
+	if not _dash.is_empty():
+		_fly(delta)
+		return
 	if _roll_left <= 0.0 and _roll_press_left > 0.0 and _roll_pause_left <= 0.0:
 		_start_roll()
 	if _roll_left > 0.0:
@@ -129,7 +142,7 @@ func max_health() -> float:
 		return _net[3] if not _net.is_empty() else 1.0
 	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
 	var most: float = (base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0)
-	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("glass") else 1.0))
+	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("glass") else 1.0) * (1.0 - Gear.total("frail") / 100.0))
 
 
 func max_mana() -> float:
@@ -142,16 +155,24 @@ func blocked() -> float:
 	return armour / (armour + Tuning.armour_base + Tuning.armour_per_level * Progress.level)
 
 
-## Damage of the free basic attack: a sword swing or a magic bolt.
+## Damage of the free basic attack.
 func basic_damage() -> float:
-	var percent: float = Tuning.bolt_damage if Gear.weapon_type() == "staff" else Tuning.attack_damage
+	var percent: float = Tuning.basics[Gear.weapon_type()].damage
 	percent *= 1.0 + Tuning.basic_damage_per_level * (Progress.level - 1)
 	return Gear.weapon_damage() * percent * (1.0 + Gear.total("sword") / 100.0) * Passives.damage_factor(false)
 
 
 func basic_time() -> float:
-	var time: float = Tuning.bolt_time if Gear.weapon_type() == "staff" else Tuning.attack_time
-	return time / (1.0 + Gear.total("attack_speed") / 100.0)
+	return Tuning.basics[Gear.weapon_type()].time / (1.0 + Gear.total("attack_speed") / 100.0)
+
+
+func aim() -> Vector3:
+	return _aim
+
+
+func heal(amount: float) -> void:
+	if not is_dead():
+		health = minf(health + amount, max_health())
 
 
 func walk_speed() -> float:
@@ -183,7 +204,6 @@ func apply_state(state: Array) -> void:
 func _become_copy() -> void:
 	set_process_unhandled_input(false)
 	collision_mask = 0
-	_body_material.albedo_color = Color(0.25, 0.62, 0.35)
 	var label := Label3D.new()
 	label.name = "Name"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -204,11 +224,11 @@ func _follow_news(delta: float) -> void:
 		global_position = spot
 		reset_physics_interpolation()
 	velocity = (spot - global_position) * 10.0
+	_hop(delta)
 	global_position = global_position.lerp(spot, 1.0 - exp(-18.0 * delta))
 	if _windup_left >= 0.0:
 		_windup_left -= delta
 		if _windup_left < 0.0:
-			Sound.play("swing")
 			_show_slash()
 	if _roll_left > 0.0:
 		_roll_left -= delta
@@ -228,13 +248,9 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 			_roll_left = Tuning.roll_time
 			Sound.play("roll")
 			Effects.dust(get_parent(), global_position, 10)
-		"sword": _start_attack()
-		"bolt":
-			Sound.play("bolt")
-			_raise_hand("bolt", stats.color, stats.time)
-			_throw_fireballs(stats)
-		_:
-			_release(action, stats)
+		"spawn": _make(stats, stats.at, way)
+		"hop": _start_hop(stats.time, stats.high)
+		_: _release(action, stats)
 
 
 ## Back to life in the same map, close to where he died.
@@ -243,6 +259,8 @@ func revive() -> void:
 	mana = max_mana()
 	_healing = 0.0
 	_model.transform = Transform3D.IDENTITY
+	_dash = {}
+	_hop_left = 0.0
 	if _hurt_tween:
 		_hurt_tween.kill()
 	_body_material.emission_energy_multiplier = 0.0
@@ -278,16 +296,18 @@ func _use_skills() -> void:
 				Sound.play("no_mana")
 			no_mana_left = 0.4
 			continue
+		if Skills.wait_left(skill) > 0.0:
+			continue
 		if mana < Skills.mana_cost(skill):
 			if no_mana_left <= 0.0:
 				Sound.play("no_mana")
 			no_mana_left = 0.25
 			continue
 		mana -= Skills.mana_cost(skill)
-		match skill:
-			"sword": _start_attack()
-			"bolt": _shoot_bolt()
-			_: _cast(skill)
+		if Skills.is_basic(skill):
+			_attack()
+		else:
+			_cast(skill)
 		return
 
 
@@ -389,13 +409,32 @@ func _recover(delta: float) -> void:
 	mana = minf(mana + drink + (Tuning.mana_regen + Gear.total("mana_regen")) * delta, max_mana())
 
 
+## The free attack of the weapon.
+func _attack() -> void:
+	var stats := Gems.basic_stats(basic_damage(), basic_time())
+	_attack_left = stats.time
+	_release(stats.id, stats)
+	Triggers.fire("basic", global_position, null, stats)
+	if stats.form == "shot":   # a melee attack uses up the bonus after a roll when it lands
+		Passives.attacked()
+
+
 func _cast(spell: String) -> void:
 	Gems.note_element(spell)
 	var stats := Gems.spell_stats(spell)
-	stats.spot = _reachable(_aim_spot)
+	stats.spot = _reachable(_aim_spot, stats.range)
 	_attack_left = stats.time
+	Skills.start_wait(spell, stats.wait)
 	_release(spell, stats)
-	Passives.attacked()
+	if stats.form == "buff":
+		Skills.start_buff(spell, stats)
+	elif stats.form == "move":
+		_start_dash(stats)
+	Triggers.fire("cast", stats.spot, null, stats)
+	if stats.form != "strike":
+		Passives.attacked()
+	if stats.role in ["move", "buff"] or stats.form == "minion":
+		return
 	if Passives.casts_twice():
 		var twin := stats.duplicate(true)
 		create_tween().tween_callback(func() -> void:
@@ -411,36 +450,237 @@ func _cast(spell: String) -> void:
 				_release(spell, repeat))
 
 
-func _release(spell: String, stats: Dictionary) -> void:
+## The movement of the body, and then the skill itself. Also for the copies of other players.
+func _release(skill: String, stats: Dictionary) -> void:
 	if player == 0:
-		Net.hero_does(spell, stats, _aim)
-	_raise_hand(spell, Gems.SKILLS[spell].color, stats.time)
+		Net.hero_does(skill, stats, _aim)
+	var weapon: String = SkillList.SKILLS[skill].weapon if SkillList.SKILLS.has(skill) else SkillList.BASICS.find_key(skill)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
-	match spell:
-		"fireball":
-			Sound.play("fire_cast")
-			_throw_fireballs(stats)
-		"frost":
-			for place in _blast_places(stats, chest):
-				var ring := FrostRing.new()
-				ring.stats = stats
-				ring.mine = player == 0
-				ring.position = place
-				get_parent().add_child(ring)
-		"comet":
-			for place in _blast_places(stats, stats.spot):
-				var comet := Comet.new()
-				comet.stats = stats
-				comet.mine = player == 0
-				comet.position = place
-				get_parent().add_child(comet)
-		"lightning":
+	if stats.form == "strike":
+		_start_attack(stats)
+		return
+	if weapon in ["bow", "crossbow"] and stats.form != "buff":
+		_point_weapon(stats.time)
+	elif weapon in ["sword", "dagger"] and stats.form != "buff":
+		_swing_weapon(stats.role != "basic" and skill in ["quake", "fissure"])
+	else:
+		_raise_hand(skill, stats.color, stats.time)
+	match stats.form:
+		"buff": _show_shout(skill, stats)
+		"move": pass
+		"ring", "comet", "area":
+			var middle: Vector3 = chest if stats.form == "ring" else stats.spot
+			if stats.ahead > 0.0:
+				middle = _before_wall(global_position, _aim * stats.ahead)
+			for place in _blast_places(stats, middle):
+				_make(stats, place, _aim)
+			if skill == "spirit":
+				_burst_minions(stats)
+		"line": _make(stats, global_position, _aim)
+		"minion": _make(stats, stats.spot, _aim)
+		_: _make(stats, _hand_spot(), _aim)
+
+
+## A skill that starts somewhere else than in the hand: the landing of a jump, or a rule of the skill tree.
+func spawn(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null) -> void:
+	stats.at = spot
+	Net.hero_does("spawn", stats, way)
+	_make(stats, spot, way, ignore)
+
+
+func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null) -> void:
+	match stats.form:
+		"shot": _throw(stats, Vector3(spot.x, maxf(spot.y, CHEST_HEIGHT), spot.z), way, ignore, player == 0)
+		"ring": _add(FrostRing.new(), stats, Vector3(spot.x, CHEST_HEIGHT, spot.z))
+		"comet": _add(Comet.new(), stats, Vector3(spot.x, 0, spot.z))
+		"chain":
 			var bolt := Lightning.new()
-			bolt.stats = stats
-			bolt.mine = player == 0
-			bolt.way = _aim
-			bolt.position = _hand_spot()
-			get_parent().add_child(bolt)
+			bolt.way = way
+			if stats.depth > 0:
+				bolt.ignore = ignore
+			_add(bolt, stats, Vector3(spot.x, maxf(spot.y, CHEST_HEIGHT), spot.z))
+		"area":
+			var places: Array[Vector3] = [spot]
+			if stats.ring_of > 0:
+				places.clear()
+				for i: int in stats.ring_of:
+					places.append(_before_wall(spot, way.rotated(Vector3.UP, TAU * i / stats.ring_of) * stats.blast * 1.3))
+			for place in places:
+				var area := AreaHit.new()
+				if stats.depth == 0 and stats.look in ["grenade", "cloud"]:
+					area.from = _hand_spot()
+				area.ignore = ignore if stats.look != "cloud" and stats.look != "burning" else null
+				_add(area, stats, place)
+		"line":
+			for k: int in stats.steps:
+				var step: Vector3 = way * (1.7 + k * stats.blast * 1.05)
+				var place := _before_wall(spot, step)
+				if place.distance_to(spot) < step.length() - 0.1:
+					break
+				var part := stats.duplicate()
+				part.delay = 0.08 + k * 0.05
+				_add(AreaHit.new(), part, place)
+		"minion": _call_minions(stats, spot)
+		"none": pass
+
+
+func _add(thing: Node3D, stats: Dictionary, spot: Vector3) -> void:
+	thing.stats = stats
+	thing.mine = player == 0
+	thing.position = spot
+	get_parent().add_child(thing)
+
+
+# --- Minions ---
+
+func my_minions(look := "") -> Array:
+	return get_tree().get_nodes_in_group("minions").filter(func(one: Node3D) -> bool:
+		return one.owner_hero == self and (look == "" or one.kind == look))
+
+
+## The oldest ones make room.
+func _call_minions(stats: Dictionary, spot: Vector3) -> void:
+	Sound.play("chest" if stats.look == "ballista" else "spirit")
+	var have := my_minions(stats.look)
+	while have.size() > maxi(stats.most - stats.count, 0):
+		have.pop_front().go()
+	for i: int in stats.count:
+		var minion := Minion.new()
+		minion.owner_hero = self
+		var place := spot
+		if stats.look != "ballista" and stats.count > 1:
+			place = _before_wall(spot, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 1.2)
+		_add(minion, stats, Vector3(place.x, 0, place.z))
+
+
+## Spirit Blast also bursts around each minion.
+func _burst_minions(stats: Dictionary) -> void:
+	var small := stats.duplicate()
+	small.damage *= 0.5
+	small.blast *= 0.8
+	for minion: Node3D in my_minions():
+		_add(AreaHit.new(), small, minion.global_position)
+
+
+# --- Movement skills ---
+
+func _start_dash(stats: Dictionary) -> void:
+	var goal: Vector3 = stats.spot
+	if stats.style == "vault":
+		goal = _before_wall(global_position, -_aim * stats.range)
+		_release_part(stats, "shot", _hand_spot())
+	elif stats.style in ["blink", "rocket"]:
+		_release_part(stats, "area", global_position)
+	Passives.rolled_at = Time.get_ticks_msec()
+	Sound.play("roll")
+	_dash = {"stats": stats, "from": global_position, "to": Vector3(goal.x, 0, goal.z), "left": maxf(stats.fly, 0.01), "time": maxf(stats.fly, 0.01)}
+	collision_layer = 0
+	if stats.fly > 0.0:
+		Effects.dust(get_parent(), global_position, 12, 3.5)
+		_start_hop(stats.fly, stats.high)
+		Net.hero_does("hop", {"time": stats.fly, "high": stats.high}, _aim)
+
+
+## A part of a movement skill as a skill of its own.
+func _release_part(stats: Dictionary, form: String, spot: Vector3) -> void:
+	var part := stats.duplicate()
+	part.form = form
+	if form == "area":
+		part.delay = 0.0
+	spawn(part, spot, _aim)
+
+
+func _fly(delta: float) -> void:
+	_dash.left -= delta
+	var done := clampf(1.0 - _dash.left / _dash.time, 0.0, 1.0)
+	global_position = _dash.from.lerp(_dash.to, done)
+	_hop(delta)
+	if done < 1.0:
+		return
+	var stats: Dictionary = _dash.stats
+	var from: Vector3 = _dash.from
+	_dash = {}
+	collision_layer = 2
+	velocity = Vector3.ZERO
+	_attack_left = 0.06
+	_model.position = Vector3.ZERO
+	if stats.style == "blink":
+		reset_physics_interpolation()
+	if stats.style in ["blink", "leap", "rocket"]:
+		_release_part(stats, "area", global_position)
+	elif stats.style == "dash":
+		_cut_through(from, stats)
+	if stats.bring:
+		for minion: Node3D in my_minions("skeleton"):
+			minion.global_position = _before_wall(global_position, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 1.6)
+	Triggers.fire("move", global_position, null, stats)
+
+
+## Shadow Step: everything between the start and the end is hit.
+func _cut_through(from: Vector3, stats: Dictionary) -> void:
+	Sound.play("swing")
+	var way := global_position - from
+	for i in 6:
+		var place := from + way * i / 5.0
+		Effects.burst(get_parent(), place + Vector3.UP * 0.8, Color(0.55, 0.4, 0.85, 0.8), Color(0.15, 0.08, 0.25, 0.0), 6, 2.0, 0.35, 0.5, -1.0)
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var near := Geometry3D.get_closest_point_to_segment(enemy.global_position, from, global_position)
+		if near.distance_to(enemy.global_position) < 1.5 + enemy.body_radius():
+			Triggers.strike(enemy, stats, Vector3.ZERO)
+
+
+func _start_hop(time: float, high: float) -> void:
+	_hop_left = time
+	_hop_time = time
+	_hop_high = high
+
+
+func _hop(delta: float) -> void:
+	if _hop_left <= 0.0:
+		return
+	_hop_left -= delta
+	_model.position.y = sin(clampf(_hop_left / _hop_time, 0.0, 1.0) * PI) * _hop_high
+
+
+# --- Buffs ---
+
+func _show_shout(skill: String, stats: Dictionary) -> void:
+	var world := get_parent()
+	Sound.play("roar" if skill == "cry" else "level_up")
+	Effects.wave(world, global_position, 5.0 if skill == "cry" else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
+	Effects.burst(world, global_position + Vector3.UP * 0.4, stats.color.lightened(0.5), Color(stats.color, 0.0), 26, 5.0, 0.16, 0.8, -1.0)
+	Effects.flash(world, global_position + Vector3.UP, stats.color, 8.0)
+	if skill == "cry" and player == 0:
+		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+			var gap := enemy.global_position - global_position
+			if gap.length() < 5.0:
+				enemy.take_hit(basic_damage() * 0.3, gap.normalized() * 13.0)
+
+
+## A ring at the feet as long as a buff is active.
+func _show_buffs(delta: float) -> void:
+	var best := ""
+	for id: String in Skills.buffs:
+		if Gems.SKILLS.has(id):
+			best = id
+	if best == "":
+		if _buff_ring:
+			_buff_ring.visible = false
+		return
+	if _buff_ring == null:
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.72
+		torus.outer_radius = 0.82
+		torus.rings = 6    # corners, so it can be seen turning
+		_buff_ring = MeshInstance3D.new()
+		_buff_ring.mesh = torus
+		_buff_ring.position.y = 0.08
+		_buff_ring.material_override = Effects._see_through(Color.WHITE)
+		_buff_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_buff_ring)
+	_buff_ring.visible = Skills.buffs[best].left > 1.5 or fmod(Skills.buffs[best].left, 0.3) > 0.12
+	_buff_ring.material_override.albedo_color = Color(Gems.SKILLS[best].color * 1.5, 0.85)
+	_buff_ring.rotation.y += delta * 2.0
 
 
 ## Stretches the free hand out, or up to the sky for a comet, with magic glowing in it.
@@ -464,6 +704,8 @@ func _raise_hand(spell: String, color: Color, time: float) -> void:
 	_hand_tween.tween_callback(_hand_glow.hide)
 	_hand_tween.tween_property(arm, "rotation", Vector3.ZERO, 0.18)
 	_hand_tween.tween_callback(func() -> void: walk.busy = null)
+	if _sword_pivot.visible:
+		_lift_weapon()
 	Effects.burst(get_parent(), _hand_spot(), color.lightened(0.5), Color(color, 0.0), 8, 2.6, 0.12, 0.35, 0.0)
 	Effects.flash(get_parent(), _hand_spot(), color, 4.0, 2.5)
 
@@ -498,10 +740,10 @@ func _blast_places(stats: Dictionary, middle: Vector3) -> Array[Vector3]:
 
 
 ## The spot itself, or the last place before a wall or the end of the range.
-func _reachable(spot: Vector3) -> Vector3:
+func _reachable(spot: Vector3, far: float) -> Vector3:
 	var step := (spot - global_position)
 	step.y = 0.0
-	step = step.limit_length(Tuning.comet_range)
+	step = step.limit_length(far)
 	var end := _before_wall(global_position, step)
 	return Vector3(end.x, 0.0, end.z)
 
@@ -516,24 +758,23 @@ func _before_wall(from: Vector3, step: Vector3) -> Vector3:
 	return Vector3(there.x, from.y, there.z)
 
 
-func _shoot_bolt() -> void:
-	_attack_left = basic_time()
-	Sound.play("bolt")
-	var stats := Gems.bolt_stats(basic_damage(), basic_time())
-	Net.hero_does("bolt", stats, _aim)
-	_raise_hand("bolt", stats.color, stats.time)
-	_throw_fireballs(stats)
-	Passives.attacked()
-
-
-func _throw_fireballs(stats: Dictionary) -> void:
+func _throw(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D, mine: bool) -> void:
+	if stats.look != "ballista":
+		Sound.play({"ball": "fire_cast" if stats.blast > 1.0 else "bolt", "wisp": "bolt", "lance": "frost", "bone": "bolt", "rock": "bolt"}.get(stats.look, "arrow"))
 	for i: int in stats.projectiles:
-		var turn: float = (i - (stats.projectiles - 1) / 2.0) * Tuning.support_projectile_spread
+		var turn: float = (i - (stats.projectiles - 1) / 2.0) * stats.fan
+		if stats.around:
+			turn = 360.0 * i / stats.projectiles
 		var ball := Fireball.new()
 		ball.stats = stats
-		ball.mine = player == 0
-		ball.way = _aim.rotated(Vector3.UP, deg_to_rad(turn))
-		ball.position = _hand_spot()
+		if stats.look == "ballista":
+			ball.stats = stats.duplicate()
+			ball.stats.look = "quarrel"
+		ball.mine = mine
+		ball.owner_hero = self
+		ball.ignore = ignore
+		ball.way = way.rotated(Vector3.UP, deg_to_rad(turn))
+		ball.position = spot
 		get_parent().add_child(ball)
 
 
@@ -541,9 +782,14 @@ func take_hit(damage: float) -> void:
 	if player != 0:
 		Net.hurt_player(player, damage)
 		return
-	if is_dead() or _roll_left > 0.0 or _safe_left > 0.0:
+	if is_dead() or _roll_left > 0.0 or _safe_left > 0.0 or not _dash.is_empty():
+		return
+	if randf() * 100.0 < minf(Gear.total("dodge"), 65.0):
+		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
 	damage *= 1.0 - blocked()
+	damage *= 1.0 - minf(Gear.total("guard") + (4.0 * my_minions().size() if Passives.has("summoner_living") else 0.0), 60.0) / 100.0
+	Triggers.fire("hurt", global_position, null, {})
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
 	health = maxf(health - (damage - from_mana), 0.0)
@@ -586,7 +832,7 @@ func _start_roll() -> void:
 	_windup_left = -1.0
 	if _swing_tween:
 		_swing_tween.kill()
-	_sword_pivot.rotation.y = -0.7
+	_rest_weapon()
 	_update_aim()
 	_roll_way = _walk_wish()
 	if _roll_way == Vector3.ZERO:
@@ -613,6 +859,7 @@ func _roll(delta: float) -> void:
 		collision_layer = 2
 		velocity = _walk_wish() * walk_speed()
 		_roll_pause_left = Tuning.roll_pause
+		Triggers.fire("roll", global_position, null, {})
 
 
 func _tumble(done: float) -> void:
@@ -661,45 +908,97 @@ func _update_aim() -> void:
 		_model.rotation.y = atan2(-_aim.x, -_aim.z)
 
 
-func _start_attack() -> void:
-	_attack_left = basic_time()
-	_windup_left = Tuning.attack_windup
+func _start_attack(stats: Dictionary) -> void:
+	_windup_left = stats.windup
+	_swing = stats
 	_swing_side = -_swing_side
-	if player == 0:
-		Net.hero_does("sword", {}, _aim)
+	_swing_weapon(stats.role != "basic", deg_to_rad(stats.angle) / 2.0)
 
-	var half := deg_to_rad(Tuning.attack_angle) / 2.0
+
+## heavy: from high above, otherwise from one side to the other.
+func _swing_weapon(heavy: bool, half := 1.1) -> void:
+	_rest_weapon()
+	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	if heavy:
+		_sword_pivot.rotation = Vector3(0.6, -0.1, 0)
+		_swing_tween.tween_property(_sword_pivot, "rotation:x", 1.5, 0.07)
+		_swing_tween.tween_property(_sword_pivot, "rotation:x", -0.45, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_swing_tween.tween_interval(0.12)
+	else:
+		_sword_pivot.rotation.y = -half * _swing_side
+		_swing_tween.tween_property(_sword_pivot, "rotation:y", half * _swing_side, 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_swing_tween.tween_property(_sword_pivot, "rotation", Vector3(0, -0.7, 0), 0.18)
+
+
+func _rest_weapon() -> void:
 	if _swing_tween:
 		_swing_tween.kill()
-	_sword_pivot.rotation.y = -half * _swing_side
+	_sword_pivot.rotation = Vector3(0, -0.7, 0)
+
+
+## Bow and crossbow: at the target, a small kick, and back to the side.
+func _point_weapon(time: float) -> void:
+	_rest_weapon()
+	_sword_pivot.rotation = Vector3.ZERO
 	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	_swing_tween.tween_property(_sword_pivot, "rotation:y", half * _swing_side, 0.15) \
-			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_swing_tween.tween_property(_sword_pivot, "rotation:y", -0.7, 0.18)
+	_swing_tween.tween_property(_sword_pivot, "position:z", 0.16, 0.05)
+	_swing_tween.tween_property(_sword_pivot, "position:z", 0.0, 0.12)
+	_swing_tween.tween_interval(time)
+	_swing_tween.tween_property(_sword_pivot, "rotation", Vector3(0, -0.7, 0), 0.2)
+
+
+## Sceptre: held up while casting.
+func _lift_weapon() -> void:
+	_rest_weapon()
+	_swing_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_swing_tween.tween_property(_sword_pivot, "rotation", Vector3(0.8, -0.35, 0), 0.07)
+	_swing_tween.tween_interval(0.16)
+	_swing_tween.tween_property(_sword_pivot, "rotation", Vector3(0, -0.7, 0), 0.2)
 
 
 func _land_attack() -> void:
-	Sound.play("swing")
+	var stats := _swing
 	_show_slash()
-	var half := deg_to_rad(Tuning.attack_angle) / 2.0
-	var hit_something := false
+	var half := deg_to_rad(stats.angle) / 2.0
+	var found: Array[Node3D] = []
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		var to_enemy := enemy.global_position - global_position
 		to_enemy.y = 0.0
 		var distance := to_enemy.length()
-		if distance > Tuning.attack_range + enemy.body_radius():
+		if distance > stats.reach + enemy.body_radius():
 			continue
 		# Something touching the hero is hit even at the edge of the swing.
 		if distance > 1.1 and _aim.angle_to(to_enemy) > half:
 			continue
-		if _wall_between(enemy):
-			continue
-		var push := to_enemy.normalized() if distance > 0.01 else _aim
-		enemy.take_hit(basic_damage(), push * Tuning.attack_knockback)
-		hit_something = true
+		if not _wall_between(enemy):
+			found.append(enemy)
+	found.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _strike_score(a) < _strike_score(b))
+	for enemy in found.slice(0, stats.targets):
+		var push: Vector3 = enemy.global_position - global_position
+		push.y = 0.0
+		if stats.splash > 0.0:
+			_splash(enemy, stats)
+		Triggers.strike(enemy, stats, push.normalized() * stats.knockback)
 	Passives.attacked()
-	if hit_something:
+	if not found.is_empty():
 		get_viewport().get_camera_3d().shake()
+
+
+func _strike_score(enemy: Node3D) -> float:
+	var gap := enemy.global_position - global_position
+	return gap.length() + _aim.angle_to(gap) * 1.5
+
+
+func _splash(enemy: Node3D, stats: Dictionary) -> void:
+	var world := get_parent()
+	Sound.play("slam")
+	Effects.wave(world, enemy.global_position, stats.splash, Color(1.5, 1.3, 0.9, 0.9), 0.25)
+	Effects.burst(world, enemy.global_position + Vector3.UP * 0.3, Color(0.95, 0.9, 0.75), Color(0.6, 0.5, 0.4, 0.2), 12, 6.0, 0.18, 0.5, 14.0, "stone")
+	var small := stats.duplicate()
+	small.depth = 1
+	for other: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if other != enemy and other.global_position.distance_to(enemy.global_position) < stats.splash + other.body_radius():
+			Triggers.strike(other, small, (other.global_position - enemy.global_position).normalized() * 5.0, Tuning.melee_splash)
 
 
 func _wall_between(enemy: Node3D) -> bool:
@@ -710,8 +1009,11 @@ func _wall_between(enemy: Node3D) -> bool:
 
 
 func _show_slash() -> void:
+	Sound.play("swing")
+	var wide: float = _swing.angle / 130.0
+	_slash.scale = Vector3(_swing.reach / 2.8 * wide, 1.0, _swing.reach / 2.8)
+	_slash_material.albedo_color = Color(_swing.color.lightened(0.35), 0.75)
 	_slash.visible = true
-	_slash_material.albedo_color.a = 0.75
 	var tween := create_tween()
 	tween.tween_property(_slash_material, "albedo_color:a", 0.0, 0.16)
 	tween.tween_callback(_slash.hide)
@@ -740,7 +1042,6 @@ func _build_body() -> void:
 	_model.add_child(_sword_pivot)
 	_sword_look = Node3D.new()
 	_sword_pivot.add_child(_sword_look)
-	HeroLooks.sword(_sword_look)
 	# The staff stands upright next to him, spells come from the other hand.
 	_staff_rig = Node3D.new()
 	_model.add_child(_staff_rig)
@@ -775,6 +1076,11 @@ func _show_weapon() -> void:
 func _hold(weapon: String) -> void:
 	_staff_rig.visible = weapon == "staff"
 	_sword_pivot.visible = weapon != "staff"
+	if weapon != "staff" and _sword_look.name != weapon:
+		for old in _sword_look.get_children():
+			old.queue_free()
+		_sword_look.name = weapon
+		HeroLooks.new().call(weapon, _sword_look)
 
 
 ## The body of a class. A copy of another player learns his class from the news.
@@ -782,6 +1088,8 @@ func _wear_class(hero_class: String) -> void:
 	if hero_class == _class:
 		return
 	_class = hero_class
+	var color: Color = Tuning.classes[hero_class].color
+	_body_material.albedo_color = color if player == 0 else color.lerp(Color(0.25, 0.62, 0.35), 0.35)
 	if _hand_tween:
 		_hand_tween.kill()
 	if _looks:
@@ -799,11 +1107,11 @@ func _wear_class(hero_class: String) -> void:
 ## A flat crescent that matches the real reach and width of the swing.
 func _make_slash_mesh() -> ArrayMesh:
 	var steps := 24
-	var outer: float = Tuning.attack_range
+	var outer := 2.8
 	var points := PackedVector3Array()
 	for i in steps + 1:
 		var t := float(i) / steps
-		var angle := deg_to_rad(Tuning.attack_angle) * (t - 0.5)
+		var angle := deg_to_rad(130.0) * (t - 0.5)
 		var direction := Vector3(sin(angle), 0, -cos(angle))
 		var thickness := sin(t * PI) * outer * 0.4
 		points.append(direction * (outer - thickness))

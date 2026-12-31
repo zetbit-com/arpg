@@ -232,13 +232,13 @@ static func spark(world: Node, from: Vector3, to: Vector3) -> void:
 
 
 ## Ice spikes that shoot out of the ground in a circle and sink again.
-static func spikes(world: Node, spot: Vector3, radius: float, count: int, height: float) -> void:
+static func spikes(world: Node, spot: Vector3, radius: float, count: int, height: float, color := Color(0.62, 0.88, 1.0)) -> void:
 	for i in count:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + randf_range(-0.3, 0.3)) / count)
 		var tall := height * randf_range(0.6, 1.1)
 		var spike := MeshInstance3D.new()
 		spike.mesh = Shapes.mesh("cone")
-		spike.material_override = Shapes.paint(Color(0.62, 0.88, 1.0) if i % 2 == 0 else Color(0.82, 0.95, 1.0))
+		spike.material_override = Shapes.paint(color if i % 2 == 0 else color.lightened(0.3))
 		spike.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		spike.position = Vector3(spot.x, -tall, spot.z) + way * radius * randf_range(0.82, 0.98)
 		spike.scale = Vector3(tall * 0.32, tall, tall * 0.32)
