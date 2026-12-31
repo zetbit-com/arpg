@@ -371,15 +371,15 @@ func bolt_stats(damage: float, time: float) -> Dictionary:
 # --- Drops ---
 
 ## Which gem a dead monster leaves, {} = nothing. The very first one is always a skill gem.
-func roll_drop(monster_level: int) -> Dictionary:
+func roll_drop(monster_level: int, luck := 1.0) -> Dictionary:
 	if _has_no_spell() and get_tree().get_nodes_in_group("loot").is_empty():
 		gem_dropped = true
 		return {"kind": "raw_skill", "id": "", "level": 1}
 	var roll := randf()
-	if roll < Tuning.drop_support_gem:
+	if roll < Tuning.drop_support_gem * luck:
 		gem_dropped = true
 		return {"kind": "raw_support", "id": "", "level": 1}
-	if roll < Tuning.drop_support_gem + Tuning.drop_skill_gem:
+	if roll < (Tuning.drop_support_gem + Tuning.drop_skill_gem) * luck:
 		gem_dropped = true
 		return _raw_skill(monster_level)
 	return {}
@@ -406,8 +406,20 @@ func boss_drops(boss_level: int) -> Array:
 	return drops
 
 
-func roll_shards() -> Dictionary:
-	if randf() >= Tuning.drop_shards:
+func chest_drops(level: int, golden: bool) -> Array:
+	var drops := [{"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.chest_shards[0], Tuning.chest_shards[1])}]
+	if golden:
+		drops.append(Gear.make(Gear.SLOTS.pick_random(), 2, level))
+	elif randf() < Tuning.chest_gear_chance:
+		drops.append(Gear.make(Gear.SLOTS.pick_random(), 1 if randf() < 0.75 else 2, level))
+	if randf() < Tuning.chest_gem_chance:
+		gem_dropped = true
+		drops.append(_raw_skill(level) if randf() < 0.35 else {"kind": "raw_support", "id": "", "level": 1})
+	return drops
+
+
+func roll_shards(luck := 1.0) -> Dictionary:
+	if randf() >= Tuning.drop_shards * luck:
 		return {}
 	return {"kind": "shards", "id": "", "level": 1, "count": randi_range(Tuning.shards_smallest, Tuning.shards_biggest)}
 

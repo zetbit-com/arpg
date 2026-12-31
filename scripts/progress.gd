@@ -28,7 +28,7 @@ func _save() -> void:
 
 
 func needed() -> float:
-	return Tuning.kills_first_level + Tuning.kills_more_each_level * (level - 1)
+	return Tuning.at_level(Tuning.kills_for_level, level)
 
 
 func gain_kill(worth := 1.0) -> void:

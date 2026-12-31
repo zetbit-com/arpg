@@ -198,6 +198,9 @@ func _pick_up() -> void:
 	for loot: Node3D in get_tree().get_nodes_in_group("loot"):
 		if loot.global_position.distance_to(global_position) <= Tuning.pickup_range:
 			loot.fly_to(self)
+	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
+		if chest.global_position.distance_to(global_position) <= Tuning.chest_range:
+			chest.open()
 
 
 ## A potion is never wasted when the bar is already full.

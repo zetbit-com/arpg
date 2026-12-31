@@ -2,6 +2,7 @@ extends Node3D
 ## Starts a map: light, the random map, the hero, camera, screen info, monsters and the portal.
 
 const Map := preload("res://scripts/map.gd")
+const Chest := preload("res://scripts/chest.gd")
 const Portal := preload("res://scripts/portal.gd")
 const Hero := preload("res://scripts/hero.gd")
 const Boss := preload("res://scripts/boss.gd")
@@ -37,16 +38,56 @@ func _ready() -> void:
 	boss.defeated.connect(_open_portal)
 	add_child(boss)
 
+	for spot: Vector3 in _map.chests:
+		var chest := Chest.new()
+		chest.hero = _hero
+		chest.golden = randf() < Tuning.chest_golden_chance
+		chest.position = spot
+		add_child(chest)
+
+	# Some groups are magic, and some have a rare monster in them.
+	var ranks: Array[String] = []
+	for i in roundi(Tuning.at_level(Tuning.magic_groups, Progress.level)):
+		ranks.append("magic")
+	for i in roundi(Tuning.at_level(Tuning.rare_monsters, Progress.level)):
+		ranks.append("rare")
+	while ranks.size() < _map.packs.size():
+		ranks.append("normal")
+	ranks = ranks.slice(0, _map.packs.size())
+	ranks.shuffle()
 	for pack: PackedVector3Array in _map.packs:
+		var rank: String = ranks.pop_back()
+		var abilities: Array = Monster.ABILITIES.duplicate()
+		abilities.shuffle()
+		abilities = abilities.slice(0, Tuning.monster_ranks[rank].abilities)
 		var friends: Array[Node3D] = []
+		var special := _pick_kind()
 		for spot in pack:
 			var monster := Monster.new()
+			# Every group is a mix of brutes and one other kind.
+			monster.set_kind(special if randf() < 0.5 else "brute")
+			if rank == "magic" or (rank == "rare" and friends.is_empty()):
+				monster.set_rank(rank, abilities)
 			monster.hero = _hero
 			monster.map = _map
 			monster.position = spot
 			monster.pack = friends
 			friends.append(monster)
 			add_child(monster)
+
+
+func _pick_kind() -> String:
+	var kinds: Array = Tuning.monster_kinds.keys().filter(func(kind: String) -> bool:
+		return Progress.level >= Tuning.monster_kinds[kind].from_level)
+	var sum := 0.0
+	for kind: String in kinds:
+		sum += Tuning.monster_kinds[kind].weight
+	var roll := randf() * sum
+	for kind: String in kinds:
+		roll -= Tuning.monster_kinds[kind].weight
+		if roll <= 0.0:
+			return kind
+	return "brute"
 
 
 func _open_portal() -> void:

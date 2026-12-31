@@ -65,13 +65,20 @@ func _play(hero, kills: int) -> void:
 	for i in kills:
 		var gem: Dictionary = Gems.roll_drop(Progress.level)
 		_take(hero, gem)
-		_take(hero, Gear.roll_drop(Progress.level))
-		# A boss after about every 30 kills at level 1, 95 at level 60. It counts for 10 kills.
+		# About one kill in five is a magic monster.
+		_take(hero, Gear.roll_drop(Progress.level, 2.5 if randf() < 0.2 else 1.0))
+		# One map for each level, with a boss and chests.
 		_kills += 1
-		if _kills >= 20 + Progress.level * 1.1:
+		if _kills >= Progress.needed():
 			_kills = 0
 			for drop: Dictionary in Gems.boss_drops(Progress.level):
 				_take(hero, drop)
+			for rare in roundi(Tuning.at_level(Tuning.rare_monsters, Progress.level)):
+				_take(hero, Gear.roll_drop(Progress.level, 10.0))
+				_take(hero, Gems.roll_drop(Progress.level, 10.0))
+			for chest in 2:
+				for drop: Dictionary in Gems.chest_drops(Progress.level, randf() < Tuning.chest_golden_chance):
+					_take(hero, drop)
 			Gems.gem_dropped = false
 
 

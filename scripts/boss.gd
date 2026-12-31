@@ -5,8 +5,6 @@ extends "res://scripts/monster.gd"
 signal defeated
 
 const Monster := preload("res://scripts/monster.gd")
-const DangerCircle := preload("res://scripts/danger_circle.gd")
-const Orb := preload("res://scripts/enemy_orb.gd")
 const TITLES := ["Morvath the Hollow", "Ashmaw", "The Pale Warden", "Grulk Bonegrinder", "Sister Cinder", "Old Thornback"]
 
 var title: String = TITLES.pick_random()
@@ -128,6 +126,7 @@ func chill(freeze_time: float, slow_time: float) -> void:
 
 func take_hit(damage: float, push: Vector3) -> void:
 	super(damage, push * 0.12)
+	_bar.visible = false   # it has the big bar at the top
 	if _dead:
 		return
 	if (_calls_done == 0 and health_part() < 0.66) or (_calls_done == 1 and health_part() < 0.33):

@@ -13,8 +13,9 @@ var weapon_drop_same := 0.8          # chance that a dropped weapon is the type 
 
 # --- Levels ---
 var max_level := 60
-var kills_first_level := 8.0         # kills needed for level 2
-var kills_more_each_level := 1.6     # every next level needs this many more
+# Experience for the next level, about one map (its monsters, and 10 for the boss).
+# Values at level 1, 10, 20, 30, 40, 50 and 60.
+var kills_for_level := [39.0, 50.0, 70.0, 77.0, 103.0, 114.0, 140.0]
 var armour_base := 50.0              # armour / (armour + base + per level) = part of the damage that is blocked
 var armour_per_level := 8.0
 var mana_regen := 3.0                # mana that comes back each second
@@ -66,6 +67,7 @@ var gem_level_every := 3.2           # dropped skill gems are one level higher f
 var drop_support_gem := 0.03         # chance for each dead monster, 0.03 = 3 in 100
 var drop_skill_gem := 0.015
 var pickup_range := 8.0              # how far F reaches
+var chest_range := 4.5               # how close you must be to open a chest
 
 # --- Gear ---
 var drop_gear := 0.04                # chance for each dead monster
@@ -169,8 +171,8 @@ var easy_damage := 0.75
 # --- Monster ---
 # Monsters are always at your level. These follow what a hero with average drops can do
 # (measured with tools/balance.gd). Values at level 1, 10, 20, 30, 40, 50 and 60.
-var monster_health := [30.0, 73.0, 182.0, 377.0, 712.0, 1259.0, 2428.0]
-var monster_damage := [8.0, 21.5, 33.5, 46.0, 64.5, 86.5, 121.0]
+var monster_health := [30.0, 89.0, 203.0, 399.0, 731.0, 1332.0, 2562.0]
+var monster_damage := [8.0, 23.5, 34.0, 49.0, 67.5, 90.5, 123.0]
 var monster_speed := 4.6
 var monster_attack_range := 1.7      # starts its attack this close
 var monster_attack_reach := 2.3      # the strike can hit this far
@@ -178,6 +180,40 @@ var monster_windup := 0.5            # warning time (orange glow) before the str
 var monster_rest := 0.8              # pause after a strike
 var monster_lunge_speed := 7.0
 var monster_wake_range := 17.5       # waits until you are this close (the top of the screen is about 14 away)
+
+## The kinds of monsters. health, damage: compared to the normal one. weight: how common.
+## range: how close it comes before it attacks. windup: the warning. rest: the pause afterwards.
+var monster_kinds := {
+	"brute": {"from_level": 1, "weight": 10.0, "size": 1.0, "health": 1.0, "damage": 1.0, "speed": 4.6,
+			"range": 1.7, "windup": 0.5, "rest": 0.8, "color": Color(0.75, 0.25, 0.22)},
+	"spitter": {"from_level": 1, "weight": 4.0, "size": 0.95, "health": 0.7, "damage": 0.9, "speed": 3.8,
+			"range": 9.0, "windup": 0.6, "rest": 1.7, "color": Color(0.35, 0.65, 0.25)},
+	"charger": {"from_level": 3, "weight": 3.0, "size": 1.3, "health": 1.6, "damage": 1.5, "speed": 3.9,
+			"range": 7.5, "windup": 0.75, "rest": 1.4, "color": Color(0.8, 0.5, 0.15)},
+	"bomber": {"from_level": 5, "weight": 3.0, "size": 0.75, "health": 0.45, "damage": 1.8, "speed": 6.0,
+			"range": 1.8, "windup": 0.75, "rest": 1.0, "color": Color(0.95, 0.85, 0.2)},
+	"caster": {"from_level": 8, "weight": 2.5, "size": 1.05, "health": 0.8, "damage": 1.4, "speed": 3.4,
+			"range": 10.0, "windup": 0.9, "rest": 2.4, "color": Color(0.6, 0.3, 0.85)},
+}
+## Magic monsters come as a whole group with one ability, rare ones (elites) stand alone in a group with two.
+var magic_groups := [1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0]    # in a map, at level 1, 10, 20 ... 60
+var rare_monsters := [1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0]
+var monster_ranks := {
+	"normal": {"health": 1.0, "damage": 1.0, "size": 1.0, "worth": 1.0, "luck": 1.0, "abilities": 0},
+	"magic": {"health": 1.6, "damage": 1.15, "size": 1.08, "worth": 1.5, "luck": 2.5, "abilities": 1,
+			"color": Color(0.35, 0.55, 1.0)},
+	"rare": {"health": 5.0, "damage": 1.4, "size": 1.35, "worth": 5.0, "luck": 10.0, "abilities": 2,
+			"color": Color(1.0, 0.8, 0.2)},
+}
+var swift_speed := 1.35
+var sturdy_health := 1.5
+var savage_damage := 1.35
+var regenerating := 0.03             # part of its health each second
+var volatile_size := 2.8             # the circle it leaves when it dies
+var charge_speed := 16.0
+var charge_time := 0.6
+var bomb_size := 2.3
+var caster_circle_size := 2.0
 
 # --- Boss (all damage is compared to one hit of a normal monster) ---
 var boss_health := [14.0, 16.0, 18.0, 20.0, 22.0, 24.0, 26.0]   # times a normal monster, at level 1, 10 ... 60
@@ -234,7 +270,11 @@ var camera_look_ahead := 2.5         # higher = the hero stands lower on the scr
 var camera_follow_speed := 12.0      # higher = sticks closer to the hero
 
 # --- Map ---
-var map_steps := 9                   # number of straight parts, more = longer map
+var chests := [2, 3]                 # how many in a map
+var chest_golden_chance := 0.12      # a golden chest has a rare item
+var chest_gear_chance := 0.5
+var chest_gem_chance := 0.08
+var chest_shards := [3, 6]
 var map_width := 13.0                # average width of the path
 var map_rocks := 0.16                # how often a big stone stands in the path
 var first_pack_distance := 24.0      # no monsters closer to the start than this

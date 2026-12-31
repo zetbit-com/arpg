@@ -135,8 +135,8 @@ func take_off(slot: String) -> void:
 
 # --- Drops ---
 
-func roll_drop(item_level: int) -> Dictionary:
-	if randf() >= Tuning.drop_gear:
+func roll_drop(item_level: int, luck := 1.0) -> Dictionary:
+	if randf() >= Tuning.drop_gear * luck:
 		return {}
 	var roll := randf()
 	var rarity := 0

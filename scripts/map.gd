@@ -1,8 +1,9 @@
 extends Node3D
-## Makes a random linear map: a winding path from the start to a portal.
+## Makes a random linear map: a path of one of several shapes, from the start to the boss.
 ## The map is a grid of cells. The path is carved out, and rock surrounds it.
 
 const CELL := 2.0
+const SHAPES := ["winding", "s_curve", "zigzag", "circle", "spiral", "horseshoe", "rings"]
 const ROCK_THICKNESS := 6      # cells of rock around the path
 const WALL_HEIGHT := 1.3
 
@@ -23,6 +24,11 @@ void fragment() {
 
 var path := PackedVector3Array()      # middle of the path, one point every 2 metres
 var packs: Array[PackedVector3Array] = []   # where each group of monsters stands
+var branches: Array = []              # other ways that leave the path and join it again
+var chests: Array[Vector3] = []
+var shape := ""
+static var forced_shape := ""         # only for testing
+var _ways := AStarGrid2D.new()
 var _floor := {}
 var _rocks := {}
 
@@ -32,6 +38,8 @@ func _ready() -> void:
 	_carve()
 	_place_rocks()
 	_place_packs()
+	_place_chests()
+	_prepare_ways()
 	_build_floor()
 	_build_walls()
 
@@ -40,52 +48,118 @@ func end_point() -> Vector3:
 	return path[path.size() - 1]
 
 
-## The number of the path point closest to a spot.
-func nearest(spot: Vector3) -> int:
-	var best := 0
-	var best_distance := INF
-	for i in path.size():
-		var distance := path[i].distance_squared_to(spot)
-		if distance < best_distance:
-			best_distance = distance
-			best = i
-	return best
+## Lets monsters find their way around corners on any map shape.
+func _prepare_ways() -> void:
+	var area := Rect2i(_cell_of(path[0]), Vector2i.ONE)
+	for cell: Vector2i in _floor:
+		area = area.expand(cell)
+	area.size += Vector2i.ONE
+	_ways.region = area
+	_ways.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	_ways.update()
+	_ways.fill_solid_region(area, true)
+	for cell: Vector2i in _floor:
+		if not _rocks.has(cell):
+			_ways.set_point_solid(cell, false)
 
 
-## Where to walk to follow the path towards a goal that is out of sight.
+## Where to walk to reach a goal that is out of sight.
 func next_step(from: Vector3, goal: Vector3) -> Vector3:
-	var here := nearest(from)
-	var there := nearest(goal)
-	return path[here + clampi(there - here, -2, 2)]
+	var start := _cell_of(from)
+	var end := _cell_of(goal)
+	if not _ways.is_in_boundsv(start) or not _ways.is_in_boundsv(end):
+		return goal
+	var way := _ways.get_id_path(start, end, true)
+	return _spot_of(way[mini(2, way.size() - 1)]) if way.size() > 1 else goal
 
 
 # --- Planning ---
 
+## Every shape leads from the start to the boss without dead ends.
 func _plan_path() -> void:
-	var spot := Vector3.ZERO
-	var way := Vector3.FORWARD     # up on the screen
-	path.append(spot)
-	for step in int(Tuning.map_steps):
-		var length := randf_range(24.0, 32.0)
-		for i in int(length / CELL):
-			spot += way * CELL
-			path.append(spot)
-		# After going sideways always go up, so the path never crosses itself.
-		if way != Vector3.FORWARD or randf() < 0.25:
-			way = Vector3.FORWARD
-		else:
-			way = Vector3.LEFT if randf() < 0.5 else Vector3.RIGHT
+	shape = forced_shape if forced_shape != "" else SHAPES.pick_random()
+	var points := PackedVector3Array()
+	var mirror := -1.0 if randf() < 0.5 else 1.0
+	match shape:
+		"winding":
+			var spot := Vector3.ZERO
+			var way := Vector3.FORWARD
+			points.append(spot)
+			for step in 9:
+				spot += way * randf_range(22.0, 30.0)
+				points.append(spot)
+				if way != Vector3.FORWARD or randf() < 0.25:
+					way = Vector3.FORWARD
+				else:
+					way = Vector3.LEFT if randf() < 0.5 else Vector3.RIGHT
+		"s_curve":
+			var wide := randf_range(20.0, 28.0)
+			var bends := randf_range(1.0, 1.6)
+			for i in 81:
+				var t := i / 80.0
+				points.append(Vector3(sin(t * TAU * bends) * wide * mirror, 0, -t * 150.0))
+		"zigzag":
+			for i in 7:
+				points.append(Vector3((i % 2) * 30.0 * mirror, 0, -i * 27.0))
+		"circle":
+			# Almost a full round. The start and the boss are neighbours, with rock between them.
+			var radius := randf_range(38.0, 43.0)
+			for i in 81:
+				points.append(Vector3.BACK.rotated(Vector3.UP, i / 80.0 * TAU * 0.82 * mirror) * radius)
+		"spiral":
+			for i in 121:
+				var t := i / 120.0
+				points.append(Vector3.BACK.rotated(Vector3.UP, t * TAU * 1.25 * mirror) * lerpf(56.0, 12.0, t))
+		"horseshoe":
+			points = PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, -80), Vector3(12, 0, -98),
+					Vector3(32, 0, -104), Vector3(52, 0, -98), Vector3(64, 0, -80), Vector3(64, 0, -6)])
+			for i in points.size():
+				points[i].x *= mirror
+		"rings":
+			# Two rounds on the way: go left or right, both sides meet again.
+			points.append(Vector3.ZERO)
+			for ring in 2:
+				var middle := Vector3(0, 0, -44.0 - ring * 74.0)
+				var side := 1.0 if randf() < 0.5 else -1.0
+				var other := PackedVector3Array()
+				for i in 25:
+					var turn := Vector3.BACK.rotated(Vector3.UP, i / 24.0 * PI * side) * 24.0
+					points.append(middle + turn)
+					other.append(middle + Vector3(-turn.x, 0, turn.z))
+				branches.append(other)
+			points.append(Vector3(0, 0, -168))
+	# Turn the whole shape, so the way does not always lead up.
+	var turned := Basis(Vector3.UP, 0.0 if shape == "winding" else randi_range(0, 3) * PI / 2.0)
+	var start := points[0]
+	path = _even_steps(points, turned, start)
+	for i in branches.size():
+		branches[i] = _even_steps(branches[i], turned, start)
+
+
+## The same line with one point every 2 metres, starting at the hero.
+func _even_steps(points: PackedVector3Array, turned: Basis, start: Vector3) -> PackedVector3Array:
+	var even := PackedVector3Array()
+	var left := 0.0
+	for i in points.size() - 1:
+		var from := turned * (points[i] - start)
+		var step := turned * (points[i + 1] - start) - from
+		while left < step.length():
+			even.append(from + step.normalized() * left)
+			left += CELL
+		left -= step.length()
+	return even
 
 
 func _carve() -> void:
 	var noise := FastNoiseLite.new()
 	noise.seed = randi()
 	noise.frequency = 0.045
-	for i in path.size():
-		var width: float = Tuning.map_width / 2.0 * (1.0 + noise.get_noise_1d(i * 5.0) * 0.7)
-		if i == 0 or i == path.size() - 1:
-			width = 9.0 if i == 0 else 13.0   # room for the boss
-		_carve_circle(path[i], width)
+	for line: PackedVector3Array in [path] + branches:
+		for i in line.size():
+			var width: float = Tuning.map_width / 2.0 * (1.0 + noise.get_noise_1d(i * 5.0) * 0.7)
+			_carve_circle(line[i], maxf(width, 4.5))
+	_carve_circle(path[0], 9.0)
+	_carve_circle(end_point(), 13.0)   # room for the boss
 
 
 func _carve_circle(center: Vector3, radius: float) -> void:
@@ -97,29 +171,59 @@ func _carve_circle(center: Vector3, radius: float) -> void:
 				_floor[middle + Vector2i(x, y)] = true
 
 
+func _side_of(line: PackedVector3Array, i: int) -> Vector3:
+	return (line[i + 1] - line[i - 1]).normalized().cross(Vector3.UP) * (1.0 if randf() < 0.5 else -1.0)
+
+
+func _distance_to_path(spot: Vector3) -> float:
+	var best := INF
+	for line: PackedVector3Array in [path] + branches:
+		for point in line:
+			best = minf(best, point.distance_to(spot))
+	return best
+
+
 ## A few big stones to fight around. The middle of the path stays free.
 func _place_rocks() -> void:
-	for i in range(8, path.size() - 9):
-		if randf() > Tuning.map_rocks:
-			continue
-		var side := Vector3.RIGHT if absf(path[i].x - path[i - 1].x) < 0.1 else Vector3.BACK
-		var cell := _cell_of(path[i] + side * randf_range(4.0, 6.0) * (1.0 if randf() < 0.5 else -1.0))
-		if _floor.has(cell) and path[nearest(_spot_of(cell))].distance_to(_spot_of(cell)) > 3.0:
-			_rocks[cell] = true
+	for line: PackedVector3Array in [path] + branches:
+		for i in range(8, line.size() - 9):
+			if randf() > Tuning.map_rocks:
+				continue
+			var cell := _cell_of(line[i] + _side_of(line, i) * randf_range(4.0, 6.0))
+			var spot := _spot_of(cell)
+			if _floor.has(cell) and _distance_to_path(spot) > 3.0 and spot.distance_to(end_point()) > 14.0:
+				_rocks[cell] = true
 
 
 func _place_packs() -> void:
-	var i := int(Tuning.first_pack_distance / CELL)
 	var smallest := roundi(Tuning.at_level(Tuning.pack_smallest, Progress.level))
 	var biggest := roundi(Tuning.at_level(Tuning.pack_biggest, Progress.level))
-	while i < path.size() - 11:   # the last part belongs to the boss
-		_add_pack(i, randi_range(smallest, biggest))
-		i += int(Tuning.at_level(Tuning.pack_spacing, Progress.level) * randf_range(0.75, 1.25) / CELL)
+	for line: PackedVector3Array in [path] + branches:
+		var i := int(Tuning.first_pack_distance / CELL) if line == path else 6
+		while i < line.size() - 4:
+			if line[i].distance_to(end_point()) > 22.0:   # the last part belongs to the boss
+				_add_pack(line[i], randi_range(smallest, biggest))
+			i += int(Tuning.at_level(Tuning.pack_spacing, Progress.level) * randf_range(0.75, 1.25) / CELL)
 
 
-func _add_pack(at: int, count: int) -> void:
+func _place_chests() -> void:
+	var count := randi_range(Tuning.chests[0], Tuning.chests[1])
+	for try in 200:
+		if chests.size() >= count:
+			return
+		var line: PackedVector3Array = ([path] + branches).pick_random()
+		var i := randi_range(10, line.size() - 6)
+		var spot := _spot_of(_cell_of(line[i] + _side_of(line, i) * randf_range(3.0, 6.0)))
+		if not is_free(spot) or spot.distance_to(end_point()) < 16.0 or spot.length() < 20.0:
+			continue
+		if chests.any(func(other: Vector3) -> bool: return other.distance_to(spot) < 25.0):
+			continue
+		chests.append(spot)
+
+
+func _add_pack(at: Vector3, count: int) -> void:
 	var free: Array[Vector2i] = []
-	var middle := _cell_of(path[at])
+	var middle := _cell_of(at)
 	for x in range(-3, 4):
 		for y in range(-3, 4):
 			var cell := middle + Vector2i(x, y)

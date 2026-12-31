@@ -4,7 +4,7 @@ extends Node
 
 const FOLDER := "res://sounds/"
 const NAMES := ["swing", "hit", "kill", "hurt", "hero_death", "warning", "roll", "fire_cast", "explosion",
-		"frost", "lightning", "potion", "pickup", "socket", "cut", "no_mana", "level_up", "bolt", "roar"]
+		"frost", "lightning", "potion", "pickup", "socket", "cut", "no_mana", "level_up", "bolt", "roar", "chest"]
 
 var _streams := {}
 var _players: Array[AudioStreamPlayer] = []

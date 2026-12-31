@@ -32,6 +32,8 @@ First playable version only:
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
 - [x] Boss at the end of each map (`scripts/boss.gd`, extends `monster.gd`); the portal opens when it dies; more loot, a gem for certain if none dropped in the map
 - [x] Fewer monsters at low levels, more later (`pack_*` tables in `tuning.gd`)
+- [x] Map shapes (winding, s_curve, zigzag, circle, spiral, horseshoe, rings), turned at random, never a dead end; 2-3 chests; five kinds of monsters (`monster_kinds` in `tuning.gd`)
+- [x] Magic groups and rare elites with random abilities, like Torchlight Infinite (`monster_ranks`)
 - First version is complete: tune until fighting is fun, then basic items
 
 Later, in this order, ONLY when the owner says so: random-stat loot; inventory and equipment;
@@ -63,6 +65,8 @@ better graphics and sound.
 - Damage: the weapon has base damage, every skill deals a percentage of it (`Gear.weapon_damage`). Each skill needs a weapon type (`WEAPONS` in `skills.gd`): spells and Magic Bolt need a staff, the sword swing a sword. The hero starts with a staff.
 - Every level gives +8 health and +3% damage (owner asked that levels raise both), besides the skill point.
 - Difficulty: easier side while levelling, like Torchlight Infinite, but still a bit of a challenge (`easy_health`, `easy_damage`).
+- Map length: aim for about 2-3 minutes while levelling, faster when strong (Torchlight Infinite endgame maps take under a minute for strong heroes).
+- Pace: about one level per map (`kills_for_level`). If the number of monsters changes, change it too.
 - Balance: `tools/balance.gd` simulates heroes with average drops and prints the monster tables in `tuning.gd`. Run it again after changing drops, gear stats, tiers or level growth.
 - Tiers by item level (= monster level): T7 from 1, T6 from 10, T5 from 20, T4 from 30, T3 from 40, T2 from 50, T1 only at 60. Never guaranteed.
 - Drops must stay rare (owner asked to cut them a lot). All chances are in `tuning.gd`.

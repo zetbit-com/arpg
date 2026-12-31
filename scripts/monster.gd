@@ -2,12 +2,21 @@ extends CharacterBody3D
 ## Waits until the hero comes close, then chases, warns by glowing orange, then strikes. Can be killed.
 
 const DamageNumber := preload("res://scripts/damage_number.gd")
+const DangerCircle := preload("res://scripts/danger_circle.gd")
+const Orb := preload("res://scripts/enemy_orb.gd")
 const Loot := preload("res://scripts/loot.gd")
 const BAR_WIDTH := 1.1
 
 var hero: Node3D
 var map: Node3D
 var pack: Array[Node3D] = []       # the group it stands with, they wake up together
+const ABILITIES := ["Swift", "Sturdy", "Savage", "Volatile", "Splitting", "Regenerating"]
+
+var rank := "normal"               # normal, magic or rare, see monster_ranks in tuning.gd
+var abilities: Array = []
+var kind := "brute"                # see monster_kinds in tuning.gd
+var windup_time: float = Tuning.monster_windup
+var rest_time: float = Tuning.monster_rest
 var size := 1.0                    # 2 = twice as big
 var body_color := Color(0.75, 0.25, 0.22)
 var speed: float = Tuning.monster_speed
@@ -31,12 +40,37 @@ var _look_left := randf() * 0.2    # time until it looks for the hero again
 var _frozen_left := 0.0
 var _slow_left := 0.0
 var _windup_tween: Tween
+var _charging := false
+var _circle: Node3D                # the danger circle of a bomber
 
 var _model: Node3D
 var _material: StandardMaterial3D
 var _bar: Node3D
 var _bar_fill: MeshInstance3D
 var _flash_tween: Tween
+
+
+## Call this before adding it to the map.
+func set_kind(new_kind: String) -> void:
+	kind = new_kind
+	var data: Dictionary = Tuning.monster_kinds[kind]
+	size = data.size
+	body_color = data.color
+	speed = data.speed
+	attack_range = data.range
+	windup_time = data.windup
+	rest_time = data.rest
+
+
+## Call this after set_kind. Magic monsters of a group share their ability.
+func set_rank(new_rank: String, new_abilities: Array) -> void:
+	rank = new_rank
+	abilities = new_abilities
+	size *= Tuning.monster_ranks[rank].size
+	if abilities.has("Swift"):
+		speed *= Tuning.swift_speed
+		windup_time /= 1.15
+		rest_time /= Tuning.swift_speed
 
 
 func body_radius() -> float:
@@ -51,6 +85,7 @@ func _ready() -> void:
 	wall_min_slide_angle = 0.0
 	_side = 1.0 if randf() < 0.5 else -1.0
 	_build_body()
+	_add_rank_look()
 
 
 func _physics_process(delta: float) -> void:
@@ -67,6 +102,9 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		global_position.y = 0.0
 		return
+	if abilities.has("Regenerating") and _health < _max_health:
+		_health = minf(_health + _max_health * Tuning.regenerating * delta, _max_health)
+		_show_health()
 	_slow_left -= delta
 	var pace: float = Tuning.frost_slow if _slow_left > 0.0 else 1.0
 	delta *= pace
@@ -82,7 +120,10 @@ func _physics_process(delta: float) -> void:
 		if _windup_left < 0.0:
 			_strike()
 	elif _lunge_left > 0.0:
-		walk = _facing * Tuning.monster_lunge_speed
+		walk = _facing * (Tuning.charge_speed if _charging else Tuning.monster_lunge_speed)
+		if _charging and to_hero.length() < body_radius() + 0.9:
+			_charging = false
+			hero.take_hit(_strike_damage())
 	elif not hero.is_dead() and _rest_left <= 0.0:
 		_facing = to_hero.normalized()
 		if to_hero.length() < attack_range and _path_clear(to_hero):
@@ -126,6 +167,9 @@ func wake() -> void:
 	_awake = true
 	_level = Progress.level
 	_max_health = Tuning.at_level(Tuning.monster_health, _level)
+	_max_health *= Tuning.monster_kinds[kind].health * Tuning.monster_ranks[rank].health
+	if abilities.has("Sturdy"):
+		_max_health *= Tuning.sturdy_health
 	if _level < Tuning.max_level:
 		_max_health *= Tuning.easy_health
 	_health = _max_health
@@ -140,6 +184,8 @@ func chill(freeze_time: float, slow_time: float) -> void:
 	_slow_left = slow_time
 	_windup_left = -1.0
 	_lunge_left = 0.0
+	_charging = false
+	_remove_circle()
 	if _windup_tween:
 		_windup_tween.kill()
 	_model.rotation.x = 0.0
@@ -162,31 +208,79 @@ func take_hit(damage: float, push: Vector3) -> void:
 	_push = push
 	get_parent().add_child(DamageNumber.new().setup(damage, global_position + Vector3.UP * 2.0 * size))
 	_bar.visible = true
-	var part := clampf(_health / _max_health, 0.001, 1.0)
-	_bar_fill.scale.x = part
-	_bar_fill.position.x = -BAR_WIDTH * (1.0 - part) / 2.0
+	_show_health()
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
 	Sound.play("kill" if _health <= 0.0 else "hit")
 	if _health <= 0.0:
 		_die(push)
 
 
+func _show_health() -> void:
+	var part := clampf(_health / _max_health, 0.001, 1.0)
+	_bar_fill.scale.x = part
+	_bar_fill.position.x = -BAR_WIDTH * (1.0 - part) / 2.0
+
+
 func _start_windup() -> void:
-	_windup_left = Tuning.monster_windup
+	_windup_left = windup_time
+	if kind == "bomber":
+		_circle = _add_circle(global_position, Tuning.bomb_size, windup_time)
+	elif kind == "caster":
+		_add_circle(hero.global_position, Tuning.caster_circle_size, windup_time + 0.1)
 	Sound.play("warning")
-	_glow(Color(1.0, 0.45, 0.0), 1.6, Tuning.monster_windup)
+	_glow(Color(1.0, 0.45, 0.0), 1.6, windup_time)
 	# Lean back, then snap forward: the warning to roll away.
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_windup_tween = tween
 	if _slow_left > 0.0:
 		tween.set_speed_scale(Tuning.frost_slow)
-	tween.tween_property(_model, "rotation:x", 0.35, Tuning.monster_windup * 0.8)
-	tween.tween_property(_model, "rotation:x", -0.5, 0.07).set_delay(Tuning.monster_windup * 0.2)
+	tween.tween_property(_model, "rotation:x", 0.35, windup_time * 0.8)
+	tween.tween_property(_model, "rotation:x", -0.5, 0.07).set_delay(windup_time * 0.2)
 	tween.tween_property(_model, "rotation:x", 0.0, 0.2)
 
 
+func _add_circle(spot: Vector3, radius: float, time: float) -> Node3D:
+	var circle := DangerCircle.new()
+	circle.hero = hero
+	circle.radius = radius
+	circle.time = time
+	circle.damage = _strike_damage()
+	circle.position = spot
+	get_parent().add_child(circle)
+	return circle
+
+
+## A bomber that dies or freezes in time does not explode.
+func _remove_circle() -> void:
+	if is_instance_valid(_circle):
+		_circle.queue_free()
+	_circle = null
+
+
 func _strike() -> void:
-	_rest_left = Tuning.monster_rest
+	_rest_left = rest_time
+	match kind:
+		"spitter":
+			Sound.play("bolt")
+			var orb := Orb.new()
+			orb.hero = hero
+			orb.way = _facing
+			orb.damage = _strike_damage()
+			orb.color = Color(0.5, 1.0, 0.3)
+			orb.position = global_position + Vector3.UP * 0.9 + _facing * 0.6
+			get_parent().add_child(orb)
+			return
+		"charger":
+			_charging = true
+			_lunge_left = Tuning.charge_time
+			Sound.play("roll")
+			return
+		"bomber":
+			_circle = null   # it explodes now by itself
+			_die(Vector3.ZERO)
+			return
+		"caster":
+			return
 	_lunge_left = 0.1
 	var to_hero := hero.global_position - global_position
 	to_hero.y = 0.0
@@ -203,25 +297,45 @@ func _hit_damage() -> float:
 
 
 func _strike_damage() -> float:
-	return _hit_damage()
+	var damage: float = _hit_damage() * Tuning.monster_kinds[kind].damage * Tuning.monster_ranks[rank].damage
+	return damage * Tuning.savage_damage if abilities.has("Savage") else damage
 
 
 ## How many kills it counts for.
 func _worth() -> float:
-	return 1.0
+	return Tuning.monster_ranks[rank].worth
 
 
 func _drops() -> Array:
-	return [Gems.roll_drop(_level), Gear.roll_drop(_level), Gems.roll_shards()].filter(
+	var luck: float = Tuning.monster_ranks[rank].luck
+	return [Gems.roll_drop(_level, luck), Gear.roll_drop(_level, luck), Gems.roll_shards(luck)].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
+
+
+## Two small brutes jump out. They are worth nothing extra special.
+func _split(spot: Vector3) -> void:
+	for side: float in [-0.7, 0.7]:
+		var small: Node3D = load("res://scripts/monster.gd").new()
+		small.set_kind("brute")
+		small.size = 0.7
+		small.hero = hero
+		small.map = map
+		small.position = spot + Vector3(side, 0, 0)
+		hero.get_parent().add_child(small)
+		small.wake()
 
 
 func _die(push: Vector3) -> void:
 	_dead = true
+	_remove_circle()
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
 	hero.on_kill(_worth())
+	if abilities.has("Volatile"):
+		_add_circle(global_position, Tuning.volatile_size, 0.9)
+	if abilities.has("Splitting"):
+		_split.call_deferred(global_position)
 	var drops := _drops()
 	for i in drops.size():
 		var loot := Loot.new()
@@ -333,3 +447,37 @@ func _flat_material(color: Color) -> StandardMaterial3D:
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
 	return material
+
+
+## A glowing ring at the feet of magic and rare monsters, and the abilities of a rare one as text.
+func _add_rank_look() -> void:
+	if rank == "normal":
+		return
+	var color: Color = Tuning.monster_ranks[rank].color
+	var mesh := TorusMesh.new()
+	mesh.inner_radius = body_radius() + 0.12
+	mesh.outer_radius = body_radius() + 0.26
+	mesh.material = _flat_material(color)
+	var ring := MeshInstance3D.new()
+	ring.mesh = mesh
+	ring.position.y = 0.06
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(ring)
+	if rank != "rare":
+		return
+	var light := OmniLight3D.new()
+	light.light_color = color
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.position.y = 1.0
+	add_child(light)
+	var label := Label3D.new()
+	label.text = "%s %s" % [" ".join(abilities), kind.capitalize()]
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.font_size = 42
+	label.outline_size = 14
+	label.pixel_size = 0.007
+	label.modulate = color.lightened(0.2)
+	label.position.y = 2.1 * size + 0.45
+	add_child(label)
