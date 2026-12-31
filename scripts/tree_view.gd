@@ -245,6 +245,12 @@ func _point_at(id: String) -> void:
 			lines.append([Passives.stat_text(stat, node.stats[stat]), Color(0.72, 0.82, 1.0)])
 		if node.rule != "":
 			lines.append([node.rule, Color(1.0, 0.86, 0.55)])
+		if node.does.has("skill"):
+			var skill: String = Skills.NAMES[node.does.skill]
+			if Gems.socketed_skill(node.does.skill).is_empty():
+				lines.append(["Put a %s gem in a slot, and its level and supports count here too." % skill, GREY])
+			else:
+				lines.append(["Uses your %s gem with all its supports." % skill, Color(0.5, 0.95, 0.55)])
 		if node.kind == "start":
 			lines.append(["You start here." if id == Passives.my_start() else "The way into the zone of this class.", GREY])
 		if id == Passives.my_start():

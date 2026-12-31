@@ -523,9 +523,10 @@ func _fresh_stats(numbers: Dictionary) -> Dictionary:
 	return stats
 
 
-func spell_stats(spell: String) -> Dictionary:
+## small: other numbers instead of the usual ones, when a rule of the tree casts it. Gem level and supports count the same.
+func spell_stats(spell: String, small := {}) -> Dictionary:
 	var info: Dictionary = SKILLS[spell]
-	var stats := _fresh_stats(Tuning.skills[spell])
+	var stats := _fresh_stats(Tuning.skills[spell] if small.is_empty() else small)
 	stats.id = spell
 	for key: String in ["role", "form", "element", "color"]:
 		stats[key] = info[key]
@@ -670,8 +671,13 @@ func basic_stats(damage: float, time: float) -> Dictionary:
 	return stats
 
 
-## A skill that a rule of the tree or a buff casts, see triggers.gd. It is as strong as your best gem.
+## A skill that a rule of the tree or a buff casts, see triggers.gd. With the gem of that skill in a slot it has the level
+## and the supports of the gem. Otherwise it has no supports and is as strong as your best gem.
 func trigger_stats(does: Dictionary) -> Dictionary:
+	if does.has("skill") and not socketed_skill(does.skill).is_empty():
+		var own := spell_stats(does.skill, does)
+		own.depth = 1
+		return own
 	var stats := _fresh_stats(does)
 	stats.depth = 1
 	if not does.has("color"):

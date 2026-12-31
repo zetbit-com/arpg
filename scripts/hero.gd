@@ -501,6 +501,15 @@ func spawn(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 	_make(stats, spot, way, ignore)
 
 
+## The same with the support Side Blasts.
+func spawn_all(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null) -> void:
+	if stats.cascade and stats.ring_of == 0:
+		for place in _blast_places(stats, spot):
+			spawn(stats.duplicate(), place, way, ignore)
+	else:
+		spawn(stats, spot, way, ignore)
+
+
 func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null) -> void:
 	match stats.form:
 		"shot": _throw(stats, Vector3(spot.x, maxf(spot.y, CHEST_HEIGHT), spot.z), way, ignore, player == 0)

@@ -138,6 +138,7 @@ better graphics and sound.
 - A new skill: texts in `skill_list.gd`, numbers in `skills` in `tuning.gd` (all possible numbers: `EMPTY` in `gems.gd`), a picture in `_picture` in `icons.gd`. Usually no other code: `form` says how it works
   (shot = `fireball.gd`, area/line = `area_hit.gd`, strike, chain, ring, comet, minion = `minion.gd`, move, buff), `_make` in `hero.gd` builds it, also for the copies of other players.
 - Every hit of the own hero goes through `Triggers.strike` (`triggers.gd`): critical hits, poison, and rules (`does`) of the skill tree and of buffs that make one skill call another. What a rule makes starts no other rules, except by killing.
+  With `skill` in the rule it uses the level and all supports of that gem when it is in a slot, for any weapon (owner asked for this); its own numbers stay smaller than a normal cast.
 - `Gear.total(stat)` = gear + skill tree + class bonus + active buffs. "spell" and "cast_speed" count for all skills of all classes; "phys" is damage without an element.
 - Buffs and waiting times are in `skills.gd`. Minions belong to a hero, live only on his PC with damage, the others see a copy; monsters attack minions that are clearly closer (`Net.nearest_target`), bosses never.
 - A boss always drops a raw skill gem until the hero has 4 skills.

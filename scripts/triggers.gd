@@ -5,7 +5,7 @@ extends Node
 ##   or_on: a second event. or: a second "if"
 ##   of: only for these skills, forms or elements ("minion" for hits of minions). if: "cold", "frozen", "shocked", "burning", "poisoned", "elite", "full" (health)
 ##   nth: only each nth time. chance: 0.2 = 20%. pause: seconds until it can happen again
-##   do: "cast" (a new skill, with the numbers of `skills` in tuning.gd), "heal" (% health), "mana", "ready" (movement skills),
+##   do: "cast" (a new skill, with the numbers of `skills` in tuning.gd; skill: the gem whose level and supports count), "heal" (% health), "mana", "ready" (movement skills),
 ##       "spread" (ailments and poison jump to others), "gain" (a short buff)
 ## What a rule makes never starts other rules, except by killing something.
 
@@ -182,4 +182,9 @@ func _cast_now(made: Dictionary, spot: Vector3, way: Vector3, enemy_id: int, his
 	var hero: Node3D = Net.local_hero
 	if his_seed != Net.map_seed or not is_instance_valid(hero) or not hero.is_inside_tree():
 		return
-	hero.spawn(made, spot, way, instance_from_id(enemy_id) as Node3D if is_instance_id_valid(enemy_id) else null)
+	hero.spawn_all(made, spot, way, instance_from_id(enemy_id) as Node3D if is_instance_id_valid(enemy_id) else null)
+	if made.echo > 0.0:   # the support Echo
+		var repeat := made.duplicate()
+		repeat.damage *= made.echo
+		repeat.echo = 0.0
+		get_tree().create_timer(Tuning.support_echo_delay, false).timeout.connect(_cast_now.bind(repeat, spot, way, 0, his_seed))

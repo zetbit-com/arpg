@@ -52,7 +52,7 @@ const MIDDLE := [
 			"does": {"on": "hurt", "pause": 1.0, "do": "cast", "form": "shot", "look": "bone", "big": 0.5, "projectiles": 8, "around": true, "damage": 0.9, "range": 6.0}},
 	{"id": "hunter", "icon": "skull", "small": {"elite": 8}, "name": "Giant Slayer", "big": {"elite": 15},
 			"rule": "Every 6th hit on an elite or a boss calls a comet on it.",
-			"does": {"on": "hit", "if": "elite", "nth": 6, "pause": 0.5, "do": "cast", "form": "comet", "element": "cold", "damage": 2.0, "blast": 2.0, "fall": 0.7}},
+			"does": {"on": "hit", "if": "elite", "nth": 6, "pause": 0.5, "do": "cast", "skill": "comet", "form": "comet", "element": "cold", "damage": 2.0, "blast": 2.0, "fall": 0.7}},
 	{"id": "luck", "icon": "coin", "small": {"health_kill": 3, "mana_kill": 2}, "name": "Treasure Hunter", "big": {"luck": 25},
 			"rule": "Shards fly to you by themselves."},
 	{"id": "phantom", "icon": "roll", "small": {"all_damage": 5}, "name": "Phantom Step", "big": {"all_damage": 6},
