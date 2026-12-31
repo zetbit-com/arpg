@@ -15,6 +15,9 @@ var _lunge_left := 0.0
 var _facing := Vector3.BACK
 var _side := 1.0                   # which way it prefers to walk around walls
 var _dead := false
+var _frozen_left := 0.0
+var _slow_left := 0.0
+var _windup_tween: Tween
 
 var _model: Node3D
 var _material: StandardMaterial3D
@@ -36,9 +39,19 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	_push = _push.move_toward(Vector3.ZERO, Tuning.knockback_slowdown * delta)
+	_update_color()
+	if _frozen_left > 0.0:
+		_frozen_left -= delta
+		velocity = _push
+		move_and_slide()
+		global_position.y = 0.0
+		return
+	_slow_left -= delta
+	var pace: float = Tuning.frost_slow if _slow_left > 0.0 else 1.0
+	delta *= pace
 	_rest_left -= delta
 	_lunge_left -= delta
-	_push = _push.move_toward(Vector3.ZERO, Tuning.knockback_slowdown * delta)
 
 	var walk := Vector3.ZERO
 	var to_hero := hero.global_position - global_position
@@ -58,9 +71,29 @@ func _physics_process(delta: float) -> void:
 			walk = _find_way(to_hero) * Tuning.monster_speed
 
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-_facing.x, -_facing.z), 0.25)
-	velocity = walk + _push
+	velocity = walk * pace + _push
 	move_and_slide()
 	global_position.y = 0.0
+
+
+## Freezes at once, which also stops an attack, and slows afterwards.
+func chill(freeze_time: float, slow_time: float) -> void:
+	_frozen_left = maxf(_frozen_left, freeze_time)
+	_slow_left = slow_time
+	_windup_left = -1.0
+	_lunge_left = 0.0
+	if _windup_tween:
+		_windup_tween.kill()
+	_model.rotation.x = 0.0
+
+
+func _update_color() -> void:
+	if _frozen_left > 0.0:
+		_material.albedo_color = Color(0.35, 0.7, 1.0)
+	elif _slow_left > 0.0:
+		_material.albedo_color = BODY_COLOR.lerp(Color(0.35, 0.6, 1.0), 0.5)
+	else:
+		_material.albedo_color = BODY_COLOR
 
 
 func take_hit(damage: float, push: Vector3) -> void:
@@ -74,15 +107,20 @@ func take_hit(damage: float, push: Vector3) -> void:
 	_bar_fill.scale.x = part
 	_bar_fill.position.x = -BAR_WIDTH * (1.0 - part) / 2.0
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)
+	Sound.play("kill" if _health <= 0.0 else "hit")
 	if _health <= 0.0:
 		_die(push)
 
 
 func _start_windup() -> void:
 	_windup_left = Tuning.monster_windup
+	Sound.play("warning")
 	_glow(Color(1.0, 0.45, 0.0), 1.6, Tuning.monster_windup)
 	# Lean back, then snap forward: the warning to roll away.
 	var tween := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_windup_tween = tween
+	if _slow_left > 0.0:
+		tween.set_speed_scale(Tuning.frost_slow)
 	tween.tween_property(_model, "rotation:x", 0.35, Tuning.monster_windup * 0.8)
 	tween.tween_property(_model, "rotation:x", -0.5, 0.07).set_delay(Tuning.monster_windup * 0.2)
 	tween.tween_property(_model, "rotation:x", 0.0, 0.2)

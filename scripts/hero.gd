@@ -4,6 +4,8 @@ extends CharacterBody3D
 
 const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
+const FrostRing := preload("res://scripts/frost_ring.gd")
+const Lightning := preload("res://scripts/leaping_lightning.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
 
 var health: float = Tuning.hero_health
@@ -99,12 +101,14 @@ func _use_skills() -> void:
 			continue
 		_click_left[slot] = 0.0
 		if mana < Skills.mana_cost(skill):
+			if no_mana_left <= 0.0:
+				Sound.play("no_mana")
 			no_mana_left = 0.25
 			continue
 		mana -= Skills.mana_cost(skill)
 		match skill:
 			"sword": _start_attack()
-			"fireball": _cast_fireball()
+			_: _cast(skill)
 		return
 
 
@@ -130,6 +134,7 @@ func _pick_up() -> void:
 func _drink_health() -> void:
 	if is_dead() or health_potions < 1.0 or health + _healing >= Tuning.hero_health:
 		return
+	Sound.play("potion")
 	health_potions -= 1.0
 	_healing += Tuning.potion_health
 
@@ -137,6 +142,7 @@ func _drink_health() -> void:
 func _drink_mana() -> void:
 	if is_dead() or mana_potions < 1.0 or mana + _mana_coming >= Tuning.hero_mana:
 		return
+	Sound.play("potion")
 	mana_potions -= 1.0
 	_mana_coming += Tuning.potion_mana
 
@@ -152,9 +158,39 @@ func _recover(delta: float) -> void:
 	mana = minf(mana + drink + Tuning.mana_regen * delta, Tuning.hero_mana)
 
 
-func _cast_fireball() -> void:
-	var stats := Gems.fireball_stats()
+func _cast(spell: String) -> void:
+	var stats := Gems.spell_stats(spell)
 	_attack_left = stats.time
+	_release(spell, stats)
+	if stats.echo:
+		var repeat := stats.duplicate(true)
+		repeat.damage *= Tuning.support_echo_damage
+		var tween := create_tween()
+		tween.tween_interval(Tuning.support_echo_delay)
+		tween.tween_callback(func() -> void:
+			if not is_dead():
+				_release(spell, repeat))
+
+
+func _release(spell: String, stats: Dictionary) -> void:
+	var chest := global_position + Vector3.UP * CHEST_HEIGHT
+	match spell:
+		"fireball": _throw_fireballs(stats)
+		"frost":
+			var ring := FrostRing.new()
+			ring.stats = stats
+			ring.position = chest
+			get_parent().add_child(ring)
+		"lightning":
+			var bolt := Lightning.new()
+			bolt.stats = stats
+			bolt.way = _aim
+			bolt.position = chest
+			get_parent().add_child(bolt)
+
+
+func _throw_fireballs(stats: Dictionary) -> void:
+	Sound.play("fire_cast")
 	for i: int in stats.projectiles:
 		var turn: float = (i - (stats.projectiles - 1) / 2.0) * Tuning.support_projectile_spread
 		var ball := Fireball.new()
@@ -170,6 +206,7 @@ func take_hit(damage: float) -> void:
 	health = maxf(health - damage, 0.0)
 	get_parent().add_child(DamageNumber.new().setup(
 			damage, global_position + Vector3.UP * 2.0, Color(1.0, 0.35, 0.3)))
+	Sound.play("hero_death" if is_dead() else "hurt")
 	get_viewport().get_camera_3d().shake()
 	if _hurt_tween:
 		_hurt_tween.kill()
@@ -184,6 +221,7 @@ func take_hit(damage: float) -> void:
 ## Rolls where you walk, or where you aim when standing still.
 ## It cancels a swing, and passes through monsters so you never get trapped.
 func _start_roll() -> void:
+	Sound.play("roll")
 	_roll_press_left = 0.0
 	_roll_left = Tuning.roll_time
 	_attack_left = 0.0
@@ -271,6 +309,7 @@ func _start_attack() -> void:
 
 
 func _land_attack() -> void:
+	Sound.play("swing")
 	_show_slash()
 	var half := deg_to_rad(Tuning.attack_angle) / 2.0
 	var hit_something := false

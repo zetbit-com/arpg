@@ -17,19 +17,27 @@ const SUPPORT_SOCKETS := 3
 const MAX_LEVEL := 20
 
 const SKILLS := {
-	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12)},
+	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12),
+			"supports": ["multi", "haste", "damage", "blast", "pierce", "homing", "echo"]},
+	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0),
+			"supports": ["haste", "damage", "blast", "echo"]},
+	"lightning": {"name": "Leaping Lightning", "color": Color(0.6, 0.6, 1.0),
+			"supports": ["haste", "damage", "echo", "leap"]},
 }
 const SUPPORTS := {
 	"multi": {"name": "More Projectiles", "color": Color(0.35, 0.8, 0.35)},
 	"haste": {"name": "Faster Casting", "color": Color(0.35, 0.6, 1.0)},
 	"damage": {"name": "More Damage", "color": Color(0.95, 0.3, 0.3)},
-	"blast": {"name": "Bigger Explosion", "color": Color(1.0, 0.75, 0.2)},
+	"blast": {"name": "Bigger Blast", "color": Color(1.0, 0.75, 0.2)},
 	"pierce": {"name": "Pierce", "color": Color(0.3, 0.85, 0.75)},
 	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
+	"echo": {"name": "Echo", "color": Color(0.95, 0.55, 0.8)},
+	"leap": {"name": "More Leaps", "color": Color(0.7, 0.8, 0.25)},
 }
 
 var bag: Array = []
 var skill_slots: Array = []
+var chosen := 0   # supports from the bag go into the spell in this slot
 
 
 func _ready() -> void:
@@ -45,6 +53,7 @@ func _ready() -> void:
 			bag[i] = old_bag[i]
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
+	_choose_any()
 
 
 func _save() -> void:
@@ -88,11 +97,21 @@ func support_text(id: String) -> String:
 				Tuning.support_extra_projectiles, roundi((1.0 - Tuning.support_multi_damage) * 100)]
 		"haste": text = "Casts %d%% faster." % roundi((Tuning.support_cast_speed - 1.0) * 100)
 		"damage": text = "Deals %d%% more damage." % roundi((Tuning.support_more_damage - 1.0) * 100)
-		"blast": text = "The explosion is %d%% wider." % roundi((Tuning.support_blast_size - 1.0) * 100)
+		"blast": text = "The blast is %d%% wider." % roundi((Tuning.support_blast_size - 1.0) * 100)
 		"pierce": text = "Flies on through %d groups of monsters." % Tuning.support_pierce
 		"homing": text = "Curves towards monsters."
+		"echo": text = "Casts a second time by itself, with %d%% of the damage." % roundi(Tuning.support_echo_damage * 100)
+		"leap": text = "Leaps to %d more monsters." % Tuning.support_extra_jumps
 	var extra_cost := roundi((Tuning.support_mana_cost[id] - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
+
+
+func works_with(support: String) -> String:
+	var names: Array[String] = []
+	for id: String in SKILLS:
+		if SKILLS[id].supports.has(support):
+			names.append(SKILLS[id].name)
+	return ", ".join(names)
 
 
 # --- Bag ---
@@ -144,6 +163,7 @@ func cut_skill(bag_slot: int, id: String) -> void:
 	var owned := socketed_skill(id)
 	if not owned.is_empty() and owned.level >= level:
 		return
+	Sound.play("cut")
 	_take_one(bag_slot)
 	if owned.is_empty():
 		add_item({"kind": "skill", "id": id, "level": level})
@@ -157,6 +177,7 @@ func cut_support(bag_slot: int, id: String) -> void:
 	if bag[bag_slot].count > 1 and not has_room(gem):
 		message.emit("Your bag is full")
 		return
+	Sound.play("cut")
 	_take_one(bag_slot)
 	add_item(gem)
 
@@ -185,33 +206,43 @@ func _socket_skill(bag_slot: int, item: Dictionary) -> void:
 		message.emit("All skill slots are used")
 		return
 	skill_slots[free] = {"id": item.id, "level": item.level, "supports": ["", "", ""]}
+	chosen = free
+	Sound.play("socket")
 	_take_one(bag_slot)
 	_save()
 
 
-## Goes into the first spell with a free socket. A spell cannot hold the same support twice.
-func _socket_support(bag_slot: int, item: Dictionary) -> void:
-	var any_skill := false
-	var same := false
-	for skill: Dictionary in skill_slots:
-		if skill.is_empty():
-			continue
-		any_skill = true
-		if skill.supports.has(item.id):
-			same = true
-			continue
-		var free: int = skill.supports.find("")
-		if free >= 0:
-			skill.supports[free] = item.id
-			_take_one(bag_slot)
-			_save()
+func choose(skill_slot: int) -> void:
+	chosen = skill_slot
+	changed.emit()
+
+
+func _choose_any() -> void:
+	if not skill_slots[chosen].is_empty():
+		return
+	for i in skill_slots.size():
+		if not skill_slots[i].is_empty():
+			chosen = i
 			return
-	if not any_skill:
+
+
+## Goes into the chosen spell. A spell cannot hold the same support twice.
+func _socket_support(bag_slot: int, item: Dictionary) -> void:
+	_choose_any()
+	var skill: Dictionary = skill_slots[chosen]
+	if skill.is_empty():
 		message.emit("Socket a spell first")
-	elif same:
-		message.emit("This spell already has that support")
-	else:
+	elif not SKILLS[skill.id].supports.has(item.id):
+		message.emit("%s does not work with %s" % [SUPPORTS[item.id].name, SKILLS[skill.id].name])
+	elif skill.supports.has(item.id):
+		message.emit("%s already has that support" % SKILLS[skill.id].name)
+	elif not skill.supports.has(""):
 		message.emit("All 3 sockets are used. Click a support to take it out")
+	else:
+		skill.supports[skill.supports.find("")] = item.id
+		_take_one(bag_slot)
+		Sound.play("socket")
+		_save()
 
 
 func unsocket_support(skill_slot: int, socket: int) -> void:
@@ -220,6 +251,7 @@ func unsocket_support(skill_slot: int, socket: int) -> void:
 	if not has_room(gem):
 		message.emit("Your bag is full")
 		return
+	Sound.play("socket")
 	skill.supports[socket] = ""
 	add_item(gem)
 
@@ -234,20 +266,33 @@ func unsocket_skill(skill_slot: int) -> void:
 	if bag.count({}) < gems.size():
 		message.emit("Your bag is full")
 		return
+	Sound.play("socket")
 	skill_slots[skill_slot] = {}
+	_choose_any()
 	for gem: Dictionary in gems:
 		add_item(gem)
 
 
-# --- What the spell does with its level and supports ---
+# --- What a spell does with its level and supports ---
 
-func fireball_stats() -> Dictionary:
+func spell_stats(spell: String) -> Dictionary:
 	var stats := {
 		"damage": Tuning.fireball_damage, "mana": Tuning.fireball_mana, "time": Tuning.fireball_time,
-		"blast": Tuning.fireball_blast, "projectiles": 1, "pierce": 0, "homing": false,
+		"blast": Tuning.fireball_blast, "jumps": 0, "echo": false, "projectiles": 1, "pierce": 0, "homing": false,
 		"chased": [],   # shared by all balls of one cast
 	}
-	var gem := socketed_skill("fireball")
+	match spell:
+		"frost":
+			stats.damage = Tuning.frost_damage
+			stats.mana = Tuning.frost_mana
+			stats.time = Tuning.frost_time
+			stats.blast = Tuning.frost_size
+		"lightning":
+			stats.damage = Tuning.lightning_damage
+			stats.mana = Tuning.lightning_mana
+			stats.time = Tuning.lightning_time
+			stats.jumps = Tuning.lightning_jumps
+	var gem := socketed_skill(spell)
 	if gem.is_empty():
 		return stats
 	stats.damage *= 1.0 + Tuning.damage_per_gem_level * (gem.level - 1)
@@ -264,6 +309,8 @@ func fireball_stats() -> Dictionary:
 			"blast": stats.blast *= Tuning.support_blast_size
 			"pierce": stats.pierce += Tuning.support_pierce
 			"homing": stats.homing = true
+			"echo": stats.echo = true
+			"leap": stats.jumps += Tuning.support_extra_jumps
 	return stats
 
 

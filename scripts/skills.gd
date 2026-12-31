@@ -4,7 +4,7 @@ extends Node
 
 const SAVE_PATH := "user://ability_bar.cfg"
 const SLOT_NAMES := ["Left", "Middle", "Right", "Q", "E"]
-const NAMES := {"sword": "Sword swing", "fireball": "Fireball"}
+const NAMES := {"sword": "Sword swing", "fireball": "Fireball", "frost": "Frost Ring", "lightning": "Leaping Lightning"}
 
 signal changed
 
@@ -45,7 +45,7 @@ func _match_gems() -> void:
 
 
 func mana_cost(skill: String) -> float:
-	return Gems.fireball_stats().mana if skill == "fireball" else 0.0
+	return Gems.spell_stats(skill).mana if Gems.SKILLS.has(skill) else 0.0
 
 
 ## If the skill is already in another slot, the two slots swap.

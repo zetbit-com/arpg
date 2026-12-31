@@ -80,6 +80,7 @@ func _pick_target() -> Node3D:
 
 
 func _explode() -> void:
+	Sound.play("explosion")
 	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + 0.45:

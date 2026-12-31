@@ -24,6 +24,28 @@ var fireball_range := 16.0
 var fireball_knockback := 8.0
 var fireball_time := 0.4             # time between casts
 
+# --- Frost Ring ---
+var frost_mana := 20.0
+var frost_damage := 14.0
+var frost_size := 4.2
+var frost_time := 0.5
+var frost_freeze_time := 1.0         # monsters cannot move or attack
+var frost_slow_time := 2.5           # afterwards they are slow for this long
+var frost_slow := 0.5                # 0.5 = half speed
+var frost_knockback := 3.0
+
+# --- Leaping Lightning ---
+var lightning_mana := 14.0
+var lightning_damage := 15.0
+var lightning_time := 0.45
+var lightning_range := 11.0
+var lightning_jumps := 3             # monsters hit after the first one
+var lightning_jump_range := 5.5
+var lightning_knockback := 3.0
+
+# --- Sound ---
+var sound_volume := 0.7              # 0 = silent, 1 = full
+
 # --- Gems ---
 var damage_per_gem_level := 0.12     # 0.12 = 12% more damage for each spell level
 var drop_support_gem := 0.15         # chance for each dead monster
@@ -40,8 +62,12 @@ var support_more_damage := 1.35
 var support_blast_size := 1.5
 var support_pierce := 2
 var support_homing_turn := 200.0     # degrees per second
+var support_echo_delay := 0.3
+var support_echo_damage := 0.6      # damage of the repeat
+var support_extra_jumps := 3
 var support_mana_cost := {           # 1.2 = the spell costs 20% more mana
 	"multi": 1.2, "haste": 1.1, "damage": 1.2, "blast": 1.1, "pierce": 1.1, "homing": 1.1,
+	"echo": 1.3, "leap": 1.1,
 }
 
 # --- Dodge roll (space) ---

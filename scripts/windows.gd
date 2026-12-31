@@ -78,28 +78,31 @@ func _fill_skills(list: VBoxContainer) -> void:
 		middle.custom_minimum_size.x = 330
 		row.add_child(middle)
 		middle.add_child(_text("%s, level %d" % [Gems.SKILLS[skill.id].name, skill.level], 22))
-		middle.add_child(_text(_stats_text(), 16, Color(0.75, 0.75, 0.8)))
+		middle.add_child(_text(_stats_text(skill.id), 16, Color(0.75, 0.75, 0.8)))
 		for socket in Gems.SUPPORT_SOCKETS:
 			var id: String = skill.supports[socket]
 			var color: Color = Gems.SUPPORTS[id].color if id != "" else Color.TRANSPARENT
 			var button := _gem_button(color, 56)
 			if id != "":
 				button.pressed.connect(Gems.unsocket_support.bind(i, socket))
+				button.mouse_entered.connect(_describe_support.bind(id))
+			else:
+				button.pressed.connect(Gems.choose.bind(i))
+				if i == Gems.chosen:
+					_gold_border(button)
 			row.add_child(button)
-		for id: String in skill.supports:
-			if id != "":
-				list.add_child(_text("     %s: %s" % [Gems.SUPPORTS[id].name, Gems.support_text(id)],
-						16, Gems.SUPPORTS[id].color.lightened(0.35)))
-	list.add_child(_text("Click a gem in the bag to socket it. Click a socketed gem to take it out.",
+	list.add_child(_text("Click a gem in the bag to socket it. Click a socketed gem to take it out.\nSupports go into the spell with the gold sockets. Click an empty socket to choose another spell.",
 			16, Color(0.6, 0.6, 0.65)))
 
 
-func _stats_text() -> String:
-	var stats := Gems.fireball_stats()
+func _stats_text(id: String) -> String:
+	var stats := Gems.spell_stats(id)
 	var text := "%d damage" % roundi(stats.damage)
 	if stats.projectiles > 1:
 		text += " x %d" % stats.projectiles
-	return text + ", %d mana, %.1f casts per second" % [ceili(stats.mana), 1.0 / stats.time]
+	if stats.jumps > 0:
+		text += ", hits up to %d" % (stats.jumps + 1)
+	return text + ", %d mana, %.1f casts/s" % [ceili(stats.mana), 1.0 / stats.time]
 
 
 # --- Left side: cutting a raw gem ---
@@ -119,7 +122,7 @@ func _fill_cutting(list: VBoxContainer) -> void:
 			_add_choice(list, text, Gems.SKILLS[id].color, useless, Gems.cut_skill.bind(_cutting, id))
 	else:
 		for id: String in Gems.SUPPORTS:
-			_add_choice(list, "%s\n%s" % [Gems.SUPPORTS[id].name, Gems.support_text(id)],
+			_add_choice(list, "%s   (for %s)\n%s" % [Gems.SUPPORTS[id].name, Gems.works_with(id), Gems.support_text(id)],
 					Gems.SUPPORTS[id].color, false, Gems.cut_support.bind(_cutting, id))
 	_add_choice(list, "Back", Color.WHITE, false, Callable())
 
@@ -170,6 +173,18 @@ func _fill_bag(list: VBoxContainer) -> void:
 
 func _describe(item: Dictionary, info: Label) -> void:
 	info.text = Gems.item_name(item) + "\n" + Gems.item_text(item)
+
+
+func _describe_support(id: String) -> void:
+	if _info:
+		_info.text = Gems.SUPPORTS[id].name + "\n" + Gems.support_text(id) + " Click to take it out."
+
+
+func _gold_border(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		var box: StyleBoxFlat = button.get_theme_stylebox(state)
+		box.border_color = Color(0.95, 0.78, 0.3)
+		box.set_border_width_all(2)
 
 
 func _use_item(slot: int) -> void:

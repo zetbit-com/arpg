@@ -51,6 +51,7 @@ func _process(delta: float) -> void:
 	if global_position.distance_to(goal) < 0.4:
 		if Gems.add_item(item):
 			Gems.message.emit("Picked up: " + Gems.item_name(item))
+			Sound.play("pickup")
 			queue_free()
 		else:
 			_hero = null
