@@ -704,14 +704,20 @@ func _hit(his_seed: int, id: int, damage: float, push: Vector3, element: String,
 		monsters[id].take_hit(damage, push, true, element, power, boost, extra)
 
 
-func send_thaw(monster: Node3D) -> void:
-	_thaw.rpc_id(1, map_seed, monster.net_id)
+## A player who is not the host does something else than damage to a monster: "thaw", "slow", "stun" or "weaken".
+func effect(monster: Node3D, what: String, time := 0.0) -> void:
+	if is_client():
+		_effect.rpc_id(1, map_seed, monster.net_id, what, time)
 
 
 @rpc("any_peer", "call_remote", "reliable")
-func _thaw(his_seed: int, id: int) -> void:
+func _effect(his_seed: int, id: int, what: String, time: float) -> void:
 	if hosting and his_seed == map_seed and monsters.has(id) and is_instance_valid(monsters[id]):
-		monsters[id].thaw()
+		match what:
+			"thaw": monsters[id].thaw()
+			"slow": monsters[id].slow(minf(time, 10.0))
+			"stun": monsters[id].stun(minf(time, 4.0))
+			"weaken": monsters[id].weaken(minf(time, 10.0))
 
 
 # --- Things players throw on the ground. The host decides who gets them, so nothing is doubled ---

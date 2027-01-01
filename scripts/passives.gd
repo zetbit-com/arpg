@@ -21,6 +21,7 @@ const CLASSES := [
 	{"id": "ranger", "name": "Ranger", "weapon": "bow", "color": Color(0.70, 0.85, 0.35)},
 ]
 const TEXT := {
+	"leech_part": "%s%% of the damage of your hits heals you",
 	"spell": "%s%% more skill damage", "phys": "%s%% more physical damage", "fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
 	"all_damage": "%s%% more damage", "cast_speed": "%s%% faster skills", "attack_speed": "%s%% faster basic attacks", "mana": "+%s mana", "mana_percent": "%s%% more mana",
 	"mana_regen": "+%s mana per second", "mana_cheap": "Spells cost %s%% less mana", "area": "%s%% bigger blasts",

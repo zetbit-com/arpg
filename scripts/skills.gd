@@ -17,6 +17,9 @@ var waits := {}       # skill -> [seconds left, all of it]
 signal changed
 
 var slots: Array[String] = ["bolt", "", "", "", ""]
+var _kills := 0
+var _used_at := {}
+var combo := 0             # melee hits for Tempest Bell
 var _seen: Array[String] = []   # spells already given a slot once
 
 
@@ -110,6 +113,50 @@ func buff_total(stat: String) -> float:
 ## The rules of active buffs, in the same form as those of the tree: [id, does].
 func buff_rules() -> Array:
 	return buffs.keys().filter(func(id: String) -> bool: return buffs[id].has("does")).map(func(id: String) -> Array: return [id, buffs[id].does])
+
+
+## Rage: each point makes you 1% stronger and a bit faster. It is gone after a few seconds without more.
+func add_rage(amount: float) -> void:
+	var now := minf(rage() + amount, Tuning.rage_most)
+	buffs["rage"] = {"left": Tuning.rage_time, "life": Tuning.rage_time, "count": int(now), "title": "Rage", "rage": now,
+			"gives": {"all_damage": now, "attack_speed": now * 0.5, "cast_speed": now * 0.5}}
+
+
+func rage() -> float:
+	return buffs["rage"].rage if buffs.has("rage") else 0.0
+
+
+## Charges come from kills. Some skills use them up and get stronger.
+func on_kill(enemy: Node3D) -> void:
+	_kills += 1
+	if enemy.rank == "rare" or enemy.is_in_group("boss") or _kills % Tuning.charge_kills == 0:
+		add_charge()
+
+
+func add_charge() -> void:
+	var now := mini(charges() + 1, Tuning.charge_most)
+	buffs["charges"] = {"left": Tuning.charge_life, "life": Tuning.charge_life, "count": now, "title": "Charges", "gives": {}}
+
+
+func charges() -> int:
+	return buffs["charges"].count if buffs.has("charges") else 0
+
+
+## Uses all of them. keep: the chance that they stay.
+func take_charges(keep := 0.0) -> int:
+	var have := charges()
+	if have > 0 and randf() >= keep:
+		buffs.erase("charges")
+	return have
+
+
+## How many seconds ago this skill was used.
+func since_used(skill: String) -> float:
+	return (Time.get_ticks_msec() - int(_used_at.get(skill, -100000))) / 1000.0
+
+
+func note_use(skill: String) -> void:
+	_used_at[skill] = Time.get_ticks_msec()
 
 
 func wait_left(skill: String) -> float:
@@ -231,12 +278,20 @@ func describe(skill: String) -> Array:
 
 func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.charge:
-		lines.append(["Drawing the bow takes %.1f seconds. The golden moment stays for %.2f seconds%s" % [stats.time, stats.window,
+		lines.append(["Charging takes %.1f seconds. The golden moment stays for %.2f seconds%s" % [stats.time, stats.window,
 				" and gives %d%% more damage" % roundi(stats.in_time * 100) if stats.in_time > 0.0 else ""], Color(1.0, 0.85, 0.45)])
 	if stats.form == "rod":
 		lines.append(["Each burst: %d%% of the damage, %d bursts for each rod. At most %d rods" % [roundi(stats.pulse * 100), stats.bursts, stats.most], white])
 	if stats.boom > 0.0:
-		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.percent * stats.boom * (stats.percent / Tuning.skills.gas.damage)), Color(1.0, 0.65, 0.35)])
+		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.base * stats.boom), Color(1.0, 0.65, 0.35)])
+	if stats.life_cost > 0.0:
+		lines.append(["Costs %d%% of your health" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
+	if not stats.third.is_empty():
+		lines.append(["Every third hit in a row deals %d%% more damage" % roundi((stats.third.get("more", 1.0) - 1.0) * 100), white])
+	if stats.bleed > 0.0:
+		lines.append(["Bleeding: %d%% of the hit again, over %.0f seconds" % [roundi(stats.bleed * (1.0 + stats.dot_more) * 100), 4.0 * stats.dot_time], Color(1.0, 0.45, 0.45)])
+	if stats.vs_broken > 0.0:
+		lines.append(["%d%% more damage against fully broken armour, which uses it up" % roundi(stats.vs_broken * 100), white])
 	if stats.cone > 0.0:
 		lines.append(["Cone of ice: %d%% of the damage, %.1f metres long" % [roundi(stats.cone_part * 100), stats.cone], white])
 	if stats.damage > 0.0:
@@ -252,7 +307,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
 		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
 	lines.append(["Mana: %d" % ceili(stats.mana) + ("       Uses per second: %.1f" % (1.0 / stats.time) if stats.wait <= 0.0 else ""), white])
-	if stats.form in ["area", "ring", "comet", "rod"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
+	if stats.form in ["area", "ring", "comet", "rod", "crystals"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
 		lines.append(["Radius: %.1f metres" % stats.blast, white])
 	if stats.form == "chain":
 		lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])

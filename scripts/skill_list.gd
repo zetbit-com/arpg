@@ -3,17 +3,17 @@ extends RefCounted
 ## role: single, area, buff or move. Every class has at least one of each.
 ## form: how it works, see _make in hero.gd. element "" is physical damage.
 
-const SHOT := ["multi", "damage", "heavy", "haste", "pierce", "homing", "echo", "storm", "zenith", "cheap"]
-const AREA := ["cascade", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]
-const HIT := ["damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]
-const MOVE := ["damage", "blast", "focus", "ready", "storm", "zenith", "cheap"]
-const BUFF := ["lasting", "ready", "cheap"]
-const MINION := ["damage", "haste", "horde", "lasting", "storm", "zenith", "cheap"]
+const MOVE := ["blast", "ready", "focus", "momentum", "close"]
+const BUFF := ["lasting", "ready", "premeditation", "vitality"]
+const MINION := ["haste", "horde", "lasting"]
+const AREA := ["blast", "focus", "haste", "armament", "infuse_cold"]
+const HIT := ["haste", "close", "heavy"]
+const SHOT := ["multi", "haste", "pierce", "armament"]
 
 ## What is heard when a skill starts. Skills that are not here have the sound of what they make (see _throw in hero.gd and area_hit.gd).
-const SOUNDS := {"quake": "heavy", "fissure": "heavy", "breaker": "heavy", "viper": "stab", "stab": "stab", "rod": "arrow", "gas": "arrow", "grenade": "throw", "flask": "throw",
-	"snipe": "snipe", "siege": "siege", "surge": "buff", "cry": "roar", "wind": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
-	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "raise": "bones", "ballista": "build"}
+const SOUNDS := {"perforate": "stab", "haemorrhage": "swing", "charged": "heavy", "cyclone": "swing", "bloodied": "pact", "viper": "stab", "stab": "stab", "rod": "arrow", "gas": "arrow", "grenade": "throw", "flask": "throw",
+	"snipe": "snipe", "velocity": "siege", "glacial": "crossbow", "canister": "throw", "surge": "buff", "cry": "roar", "wind": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
+	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "raise": "bones"}
 
 ## The free attack of each weapon.
 const BASICS := {"staff": "bolt", "sword": "sword", "bow": "arrow", "crossbow": "quarrel", "dagger": "stab", "sceptre": "wisp"}
@@ -27,7 +27,7 @@ const BASIC_INFO := {
 }
 
 ## Skills that are gone, and what takes their place in old saves.
-const OLD_SKILLS := {"rain": "gas"}
+const OLD_SKILLS := {"rain": "gas", "siege": "velocity", "scatter": "permafrost", "ballista": "canister", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage"}
 
 ## best: so many of the first supports are the most popular ones in Path of Exile 2 (they get a star).
 const SKILLS := {
@@ -49,13 +49,21 @@ const SKILLS := {
 	"blink": {"name": "Blink", "color": Color(0.65, 0.62, 1.0), "weapon": "staff", "element": "shock", "role": "move", "form": "move",
 			"tags": "Spell, Movement, Area, Lightning", "about": "Jump through the air to where you point. Lightning strikes where you were and where you land.", "supports": MOVE},
 	# --- Duelist ---
-	"breaker": {"name": "Bone Breaker", "color": Color(0.95, 0.85, 0.70), "weapon": "sword", "element": "", "role": "single", "form": "strike",
-			"tags": "Attack, Melee, Single target", "about": "A slow and terrible blow on one monster. The shock of it hurts the others next to it.", "supports": HIT},
-	"quake": {"name": "Earthquake", "color": Color(0.85, 0.55, 0.30), "weapon": "sword", "element": "", "role": "area", "form": "area",
-			"tags": "Attack, Area", "about": "Smash the ground in front of you. A moment later it breaks open and hits even harder.", "supports": AREA},
-	"fissure": {"name": "Fissure", "color": Color(1.0, 0.45, 0.20), "weapon": "sword", "element": "fire", "role": "area", "form": "line",
-			"tags": "Attack, Area, Fire", "about": "A wave of burning rock runs along the ground, away from you.",
-			"supports": ["burn", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
+	"cyclone": {"name": "Cyclone", "color": Color(0.85, 0.90, 1.0), "weapon": "sword", "element": "", "role": "area", "form": "area", "best": 5,
+			"tags": "Attack, Melee, Area, Hold", "about": "Hold the button: you spin with your sword and cut everything around you, while you walk freely.",
+			"supports": ["haste", "blast", "brutality", "close", "pulverize", "bleed", "lifeleech"]},
+	"perforate": {"name": "Perforate", "color": Color(0.95, 0.80, 0.65), "weapon": "sword", "element": "", "role": "single", "form": "strike", "best": 5,
+			"tags": "Attack, Melee, Area", "about": "Quick thrusts that break spikes out of the ground. Every third one reaches much farther, hits harder and makes monsters bleed.",
+			"supports": ["impale", "brutality", "haste", "focus", "close", "bleed", "heft"]},
+	"haemorrhage": {"name": "Haemorrhage", "color": Color(0.90, 0.20, 0.25), "weapon": "sword", "element": "", "role": "area", "form": "strike", "best": 5,
+			"tags": "Attack, Melee, Area, Bleeding", "about": "Wide cuts that make monsters bleed, twice as much while they move. Every third cut tears the wounds open: all the bleeding at once, and it hurts others too.",
+			"supports": ["bleed", "deepcuts", "knockback", "brutality", "swift", "haste", "blast", "lifeleech"]},
+	"charged": {"name": "Charged Slash", "color": Color(0.68, 0.72, 1.0), "weapon": "sword", "element": "shock", "role": "area", "form": "strike", "best": 5,
+			"tags": "Attack, Melee, Projectile, Lightning, Hold", "about": "Hold to charge the blade. Fully charged it sends out a wide crescent wave that cuts through everything. Let go when the ring flashes gold for 50% more damage.",
+			"supports": ["window", "haste", "heavy", "blast", "momentum", "armament", "infuse_shock"]},
+	"bloodied": {"name": "Bloodied Blade", "color": Color(0.95, 0.15, 0.20), "weapon": "sword", "element": "", "role": "buff", "form": "buff", "best": 5,
+			"tags": "Buff", "about": "Pay 10% of your health: your sword is covered in blood, you hit much harder, and every hit heals you.",
+			"supports": ["lifeleech", "lasting", "vitality", "ready", "premeditation"]},
 	"cry": {"name": "War Cry", "color": Color(1.0, 0.35, 0.25), "weapon": "sword", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff", "about": "A roar that pushes monsters back. You hit harder, take less damage, and every 3rd melee hit sends out a shockwave.", "supports": BUFF},
 	"leap": {"name": "Leap Slam", "color": Color(0.95, 0.70, 0.40), "weapon": "sword", "element": "", "role": "move", "form": "move",
@@ -82,31 +90,37 @@ const SKILLS := {
 			"tags": "Attack, Movement, Projectile, Cold", "about": "Jump away from where you point, and shoot a fan of ice arrows while you fly.",
 			"supports": ["multi", "armament", "infuse_cold", "pierce", "glaciation", "ready"]},
 	# --- Mercenary ---
-	"siege": {"name": "Siege Bolt", "color": Color(1.0, 0.80, 0.45), "weapon": "crossbow", "element": "", "role": "single", "form": "shot",
-			"tags": "Attack, Projectile, Single target", "about": "One huge bolt that throws a monster off its feet.", "supports": SHOT},
-	"scatter": {"name": "Scatter Shot", "color": Color(0.95, 0.65, 0.35), "weapon": "crossbow", "element": "", "role": "area", "form": "shot",
-			"tags": "Attack, Projectile", "about": "Seven small bolts at once. The closer the monster, the more of them hit it.", "supports": SHOT},
-	"grenade": {"name": "Fire Grenade", "color": Color(1.0, 0.45, 0.15), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area",
-			"tags": "Attack, Area, Fire", "about": "Flies in a high curve to where you point and explodes there.",
-			"supports": ["cascade", "burn", "damage", "heavy", "haste", "blast", "focus", "echo", "storm", "zenith", "cheap"]},
-	"ballista": {"name": "Ballista", "color": Color(0.80, 0.60, 0.38), "weapon": "crossbow", "element": "", "role": "area", "form": "minion",
-			"tags": "Minion, Projectile", "about": "Builds a small ballista where you point. It shoots at monsters by itself.", "supports": MINION},
+	"grenade": {"name": "Explosive Grenade", "color": Color(1.0, 0.45, 0.15), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area", "best": 5,
+			"tags": "Attack, Area, Fire, Grenade", "about": "A grenade that flies to where you point, lies there for a moment and explodes. Other fire sets it off at once.",
+			"supports": ["multi", "blast", "infuse_fire", "payload", "fuse", "haste", "armament", "focus"]},
+	"canister": {"name": "Gas Grenade", "color": Color(0.60, 0.88, 0.28), "weapon": "crossbow", "element": "", "role": "area", "form": "area", "best": 5,
+			"tags": "Attack, Area, Poison, Grenade, Stays, Fire", "about": "Breaks open into a growing cloud of poison gas that slows. Fire damage, or a burning monster inside, makes the whole cloud explode.",
+			"supports": ["multi", "blast", "potent", "comorbid", "lasting", "plague", "corrosion", "swift"]},
+	"permafrost": {"name": "Permafrost Bolts", "color": Color(0.62, 0.90, 1.0), "weapon": "crossbow", "element": "cold", "role": "area", "form": "shot", "best": 5,
+			"tags": "Attack, Projectile, Cold, Freeze", "about": "Eight shards of ice at once, like a shotgun. They freeze whole groups, and the closer you are the more of them hit.",
+			"supports": ["glaciation", "infuse_cold", "barrel", "pierce", "haste", "close", "armament", "bitefrost"]},
+	"glacial": {"name": "Glacial Bolt", "color": Color(0.50, 0.82, 1.0), "weapon": "crossbow", "element": "cold", "role": "area", "form": "crystals", "best": 5,
+			"tags": "Attack, Area, Cold, Stays", "about": "A curved wall of ice crystals grows where you point and holds monsters back. Your own hits break the crystals, and each one bursts.",
+			"supports": ["blast", "icicle", "barrel", "penetrate", "focus", "armament", "infuse_cold", "lasting"]},
+	"velocity": {"name": "High Velocity Rounds", "color": Color(1.0, 0.85, 0.50), "weapon": "crossbow", "element": "", "role": "single", "form": "shot", "best": 5,
+			"tags": "Attack, Projectile, Single target", "about": "One very fast bolt that flies through a whole group. Against fully broken armour it deals more than twice the damage. Crossbow Shot breaks armour.",
+			"supports": ["brutality", "heft", "barrel", "impale", "close", "haste", "heavy"]},
 	"rounds": {"name": "Explosive Rounds", "color": Color(1.0, 0.60, 0.20), "weapon": "crossbow", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff, Fire", "about": "For a while your bolts explode when they hit.", "supports": BUFF},
 	"rocket": {"name": "Rocket Jump", "color": Color(1.0, 0.55, 0.25), "weapon": "crossbow", "element": "fire", "role": "move", "form": "move",
 			"tags": "Attack, Movement, Area, Fire", "about": "An explosion at your feet throws you to where you point, and there is another one where you land.", "supports": MOVE},
 	# --- Shadow ---
 	"viper": {"name": "Viper Strike", "color": Color(0.55, 0.95, 0.35), "weapon": "dagger", "element": "", "role": "single", "form": "strike",
-			"tags": "Attack, Melee, Poison, Single target", "about": "A quick stab with a poisoned blade. Many stabs, many poisons.", "supports": HIT},
+			"tags": "Attack, Melee, Poison, Single target", "about": "A quick stab with a poisoned blade. Many stabs, many poisons.", "supports": ["comorbid", "haste", "plague", "swift", "close", "corrosion", "heavy"]},
 	"knives": {"name": "Fan of Knives", "color": Color(0.85, 0.9, 0.95), "weapon": "dagger", "element": "", "role": "area", "form": "shot",
-			"tags": "Attack, Projectile", "about": "Throws ten knives in all directions.", "supports": SHOT},
+			"tags": "Attack, Projectile", "about": "Throws ten knives in all directions.", "supports": ["multi", "pierce", "haste", "close", "impale", "brutality", "chain"]},
 	"flask": {"name": "Poison Flask", "color": Color(0.50, 0.85, 0.25), "weapon": "dagger", "element": "", "role": "area", "form": "area",
-			"tags": "Area, Poison", "about": "Throws a flask to where you point. A cloud of poison stays there for a few seconds.", "supports": AREA},
+			"tags": "Area, Poison", "about": "Throws a flask to where you point. A cloud of poison stays there for a few seconds.", "supports": ["blast", "lasting", "comorbid", "corrosion", "plague", "swift", "multi"]},
 	"shade": {"name": "Shadow Form", "color": Color(0.55, 0.45, 0.80), "weapon": "dagger", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff", "about": "You become half a shadow: many hits go right through you, and your own hits are critical more often.", "supports": BUFF},
 	"step": {"name": "Shadow Step", "color": Color(0.65, 0.50, 0.95), "weapon": "dagger", "element": "", "role": "move", "form": "move",
 			"tags": "Attack, Movement", "about": "Dash through monsters to where you point, and cut everything on the way.",
-			"supports": ["damage", "ready", "storm", "zenith", "cheap"]},
+			"supports": ["ready", "close", "brutality", "momentum", "bleed"]},
 	# --- Witch ---
 	"spear": {"name": "Bone Spear", "color": Color(0.95, 0.92, 0.80), "weapon": "sceptre", "element": "", "role": "single", "form": "shot",
 			"tags": "Spell, Projectile, Single target", "about": "A sharp spear of bone that flies through two groups of monsters.", "supports": SHOT},

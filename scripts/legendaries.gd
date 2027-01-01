@@ -57,13 +57,13 @@ const ITEMS := {
 			"does": {"on": "move", "do": "cast", "skill": "lightning", "form": "chain", "element": "shock", "damage": 1.5, "jumps": 3}},
 
 	# --- Duelist ---
-	"worldsplitter": {"name": "Worldsplitter", "slot": "weapon", "for": "warrior", "text": "When Earthquake hits, 4 more quakes break out around the monster.",
-			"does": {"on": "hit", "of": ["quake"], "pause": 0.9, "do": "cast", "skill": "quake", "form": "area", "look": "quake", "ring_of": 4, "blast": 2.4, "damage": 1.0, "later": 0.2}},
+	"worldsplitter": {"name": "Worldsplitter", "slot": "weapon", "for": "warrior", "text": "When Cyclone or Perforate hits, 4 quakes break out around the monster.",
+			"does": {"on": "hit", "of": ["cyclone", "perforate"], "pause": 1.2, "do": "cast", "form": "area", "look": "quake", "ring_of": 4, "blast": 2.4, "damage": 1.0, "later": 0.2}},
 	"warlord": {"name": "Warlord's Shell", "slot": "chest", "for": "warrior", "text": "War Cry is ready 40% sooner and throws 12 burning rocks in all directions.",
 			"skills": {"cry": {"wait": 60}},
 			"does": {"on": "cast", "of": ["cry"], "do": "cast", "form": "shot", "look": "rock", "element": "fire", "blast": 1.6, "damage": 2.0, "projectiles": 12, "around": true, "range": 9.0, "speed": 15.0, "from_hero": true}},
-	"butcher": {"name": "Butcher's Fists", "slot": "gloves", "for": "warrior", "text": "Every 3rd Sword Swing sends a Fissure along the ground.",
-			"does": {"on": "basic", "of": ["sword"], "nth": 3, "do": "cast", "skill": "fissure", "form": "line", "look": "fissure", "element": "fire", "steps": 6, "blast": 1.5, "damage": 1.8}},
+	"butcher": {"name": "Butcher's Fists", "slot": "gloves", "for": "warrior", "text": "Every 3rd Sword Swing sends a wave of burning rock along the ground.",
+			"does": {"on": "basic", "of": ["sword"], "nth": 3, "do": "cast", "form": "line", "look": "fissure", "element": "fire", "steps": 6, "blast": 1.5, "damage": 1.8}},
 	"avalanche": {"name": "Boots of the Falling Mountain", "slot": "boots", "for": "warrior", "text": "Leap Slam hits a 35% bigger area, and pulls all monsters around to the place where you land.",
 			"skills": {"leap": {"size": 35}},
 			"does": {"on": "move", "do": "cast", "form": "area", "look": "wave", "damage": 0.5, "blast": 7.5, "knockback": -16.0, "later": 0.3, "color": Color(1.0, 0.6, 0.35)}},
@@ -84,16 +84,16 @@ const ITEMS := {
 			"skills": {"static": {"strikes": 4, "more": 30}}},
 
 	# --- Mercenary ---
-	"dragonmouth": {"name": "Dragonmouth", "slot": "weapon", "for": "hunter", "text": "The bolts of Scatter Shot have a 35% chance to explode in fire.",
-			"does": {"on": "hit", "of": ["scatter"], "chance": 0.35, "pause": 0.05, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 1.3, "blast": 2.2}},
-	"siegemaster": {"name": "Siegemaster's Helm", "slot": "helmet", "for": "hunter", "text": "Ballista builds 2 at once, and you can have 2 more.",
-			"skills": {"ballista": {"count": 1, "most": 2}}},
+	"dragonmouth": {"name": "Dragonmouth", "slot": "weapon", "for": "hunter", "text": "The shards of Permafrost Bolts have a 35% chance to explode in fire.",
+			"does": {"on": "hit", "of": ["permafrost"], "chance": 0.35, "pause": 0.05, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 1.3, "blast": 2.2}},
+	"siegemaster": {"name": "Siegemaster's Helm", "slot": "helmet", "for": "hunter", "text": "Explosive Grenade throws 2 more grenades, and they explode 30% wider.",
+			"skills": {"grenade": {"projectiles": 2, "size": 30}}},
 	"powder": {"name": "Powder Hands", "slot": "gloves", "for": "hunter", "text": "You throw 3 Fire Grenades at once, next to each other.",
 			"skills": {"grenade": {"cascade": true}}},
 	"cinderjump": {"name": "Cinderjump Boots", "slot": "boots", "for": "hunter", "text": "After Rocket Jump, 5 grenades explode around the place where you land.",
 			"does": {"on": "move", "do": "cast", "skill": "grenade", "form": "area", "look": "boom", "element": "fire", "ring_of": 5, "blast": 2.3, "damage": 1.7, "later": 0.3}},
-	"earthbreaker": {"name": "Earthbreaker Belt", "slot": "belt", "for": "hunter", "text": "Siege Bolt makes a huge explosion when it hits.",
-			"does": {"on": "hit", "of": ["siege"], "pause": 0.2, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 3.0, "blast": 3.8, "knockback": 12.0}},
+	"earthbreaker": {"name": "Earthbreaker Belt", "slot": "belt", "for": "hunter", "text": "High Velocity Rounds make a huge explosion when they hit.",
+			"does": {"on": "hit", "of": ["velocity"], "pause": 0.2, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 3.0, "blast": 3.8, "knockback": 12.0}},
 
 	# --- Shadow ---
 	"widow": {"name": "Widow's Kiss", "slot": "weapon", "for": "assassin", "text": "Viper Strike hits 2 more monsters, and its poison is twice as strong.",

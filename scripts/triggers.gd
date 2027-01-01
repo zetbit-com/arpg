@@ -61,6 +61,8 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.9, 0.4), Color(1.0, 0.6, 0.1, 0.0), 6, 6.0, 0.13, 0.3)
 	if Passives.has("assassin_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
 		damage = maxf(damage, enemy.full_health())
+	damage *= _before_hit(enemy, stats)
+	damage += _pull_impale(enemy)
 	var extra := {}
 	var all := 0.0
 	for element: String in stats.extra:
@@ -70,22 +72,24 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		all += added_hit
 	damage *= weakness(enemy, stats.element)
 	all += damage
-	enemy.take_hit(damage, push, false, stats.element, stats.power, stats.boost, extra)
+	enemy.take_hit(damage, push, false, stats.element, stats.power if stats.element != "" else 1.0 + stats.stun, stats.boost, extra)
 	damage = all
 	number_color = PLAIN
 	var venom: float = stats.poison + (Gear.total("poison_hit") / 100.0 if stats.depth == 0 else 0.0)
 	if venom > 0.0:
+		venom *= 1.0 + stats.dot_more
 		poison(enemy, damage * venom)
 		if stats.twice > 0.0:
 			poison(enemy, damage * venom * stats.twice)
 	_leave_marks(enemy, stats)
+	_after_hit(enemy, stats, damage)
 	if broke:
 		_break_ice(enemy, stats)
 	elif stats.burst > 0.0:    # Snipe with perfect timing
 		_later(stats, "wave", "", stats.damage * stats.burst, Tuning.snipe_burst_size * (1.0 + Gear.total("area") / 100.0), enemy.global_position, enemy)
 	_wake_others(enemy, stats)
 	if stats.burn > 0.0 and enemy.is_in_group("enemies"):
-		_add_burn(enemy, damage * stats.burn, false)
+		add_dot(enemy, "fire", damage * stats.burn)
 	if is_instance_valid(hero) and stats.depth == 0:
 		hero.heal(Gear.total("leech"))
 	if stats.depth > 0:
@@ -100,7 +104,9 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 func _leave_marks(enemy: Node3D, stats: Dictionary) -> void:
 	var now := Time.get_ticks_msec()
 	if stats.expose > 0.0:
-		enemy.set_meta("exposed", [stats.element, stats.expose, now + int(Tuning.support_expose_time * 1000)])
+		enemy.set_meta("exposed_" + stats.element, [stats.expose, now + int(Tuning.support_expose_time * 1000)])
+	if stats.potent > 0.0:
+		enemy.set_meta("exposed_all", [stats.potent, now + int(Tuning.support_expose_time * 1000)])
 	if stats.corrode > 0.0:
 		var old: Array = enemy.get_meta("corroded", [0.0, 0])
 		enemy.set_meta("corroded", [minf((old[0] if old[1] > now else 0.0) + stats.corrode, stats.corrode * Tuning.support_corrosion_most), now + int(Tuning.support_corrosion_time * 1000)])
@@ -113,9 +119,104 @@ func weakness(enemy: Node3D, element: String) -> float:
 	var now := Time.get_ticks_msec()
 	if element in ["", "poison"]:
 		var eaten: Array = enemy.get_meta("corroded", [0.0, 0])
-		return 1.0 + (eaten[0] if eaten[1] > now else 0.0)
-	var exposed: Array = enemy.get_meta("exposed", ["", 0.0, 0])
-	return 1.0 + (exposed[1] if exposed[0] == element and exposed[2] > now else 0.0)
+		return 1.0 + (eaten[0] if eaten[1] > now else 0.0) + (Tuning.broken_more if element == "" and is_broken(enemy) else 0.0)
+	var more := 1.0
+	for mark: String in ["exposed_" + element, "exposed_all"]:
+		var exposed: Array = enemy.get_meta(mark, [0.0, 0])
+		more += exposed[0] if exposed[1] > now else 0.0
+	return more
+
+
+## Supports and states that make one hit stronger.
+func _before_hit(enemy: Node3D, stats: Dictionary) -> float:
+	var more := 1.0
+	var strong: bool = enemy.rank == "rare" or enemy.is_in_group("boss")
+	if stats.penetrate > 0.0 and strong:
+		more *= 1.0 + stats.penetrate
+	if stats.heft > 0.0:
+		more *= 1.0 + randf() * stats.heft
+	if stats.vs_broken > 0.0 and is_broken(enemy):
+		more *= 1.0 + stats.vs_broken
+		enemy.remove_meta("broken")
+		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(0.9, 0.92, 1.0), Color(0.5, 0.5, 0.6, 0.2), 14, 8.0, 0.2, 0.5, 14.0, "stone")
+		Sound.play("slam")
+	if stats.far > 0.0 and is_instance_valid(Net.local_hero):
+		more *= 1.0 + stats.far * clampf(inverse_lerp(3.5, 9.0, enemy.global_position.distance_to(Net.local_hero.global_position)), 0.0, 1.0)
+	return more
+
+
+## Impaled: a part of an earlier hit is dealt again.
+func _pull_impale(enemy: Node3D) -> float:
+	var stuck: Array = enemy.get_meta("impaled", [0.0, 0])
+	if stuck[1] <= 0:
+		return 0.0
+	enemy.set_meta("impaled", [stuck[0], stuck[1] - 1])
+	return stuck[0]
+
+
+func is_broken(enemy: Node3D) -> bool:
+	var broken: Array = enemy.get_meta("broken", [0.0, 0])
+	return broken[0] >= 1.0 and broken[1] > Time.get_ticks_msec()
+
+
+## Breaks armour a bit more. part: 0.25 = four hits for a normal monster.
+func _break_armour(enemy: Node3D, part: float) -> void:
+	var now := Time.get_ticks_msec()
+	if enemy.is_in_group("boss"):
+		part *= 0.35
+	elif enemy.rank == "rare":
+		part *= 0.6
+	var broken: Array = enemy.get_meta("broken", [0.0, 0])
+	var filled: float = (broken[0] if broken[1] > now else 0.0)
+	if filled >= 1.0:
+		return
+	enemy.set_meta("broken", [filled + part, now + int(Tuning.broken_time * 1000)])
+	if filled + part >= 1.0:
+		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(0.85, 0.87, 0.95), Color(0.45, 0.45, 0.55, 0.3), 9, 6.0, 0.16, 0.5, 14.0, "stone")
+		Effects.wave(enemy.get_parent(), enemy.global_position, 1.2, Color(0.9, 0.95, 1.3, 0.9), 0.3)
+
+
+## Bleeding, impale and so on. damage: of the main hit.
+func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
+	if stats.armour_break > 0.0:
+		_break_armour(enemy, stats.armour_break)
+	if stats.impale > 0.0:
+		var stuck: Array = enemy.get_meta("impaled", [0.0, 0])
+		enemy.set_meta("impaled", [maxf(damage * stats.impale, stuck[0] * 0.5), mini(stuck[1] + 1 + int(stats.impale_more), 5)])
+	if stats.rupture > 0.0:
+		_rupture(enemy, stats)
+	if stats.bleed > 0.0:
+		add_dot(enemy, "bleed", damage * stats.bleed * (1.0 + stats.dot_more), 4.0 * stats.dot_time)
+	if stats.drain > 0.0:
+		add_dot(enemy, "drain", stats.damage * stats.drain * (1.0 + stats.dot_more), stats.life * stats.dot_time, stats)
+	var leech: float = stats.leech_part + Skills.buff_total("leech_part") / 100.0
+	if leech > 0.0 and is_instance_valid(Net.local_hero):
+		Net.local_hero.heal(minf(damage * leech, Net.local_hero.max_health() * 0.05))
+	if stats.slows > 0.0:
+		enemy.slow(stats.slows)
+		Net.effect(enemy, "slow", stats.slows)
+	if stats.blinds > 0.0:
+		enemy.weaken(stats.blinds)
+		Net.effect(enemy, "weaken", stats.blinds)
+	if stats.rage > 0.0:
+		Skills.add_rage(stats.rage)
+
+
+## Haemorrhage: all the blood at once.
+func _rupture(enemy: Node3D, stats: Dictionary) -> void:
+	var wounds := dots(enemy, "bleed")
+	if wounds.is_empty():
+		return
+	var all := 0.0
+	for wound: Node in wounds:
+		all += wound.rest()
+		wound.queue_free()
+	all *= stats.rupture
+	Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.15, 0.1), Color(0.5, 0.0, 0.0, 0.3), 22, 8.0, 0.2, 0.5, 14.0)
+	number_color = Color(1.0, 0.25, 0.25)
+	enemy.take_hit(all, Vector3.ZERO)
+	number_color = PLAIN
+	_later(stats, "gore", "", all * 0.4, 2.2, enemy.global_position, enemy)
 
 
 ## The ice of a frozen monster breaks. Snipe makes an explosion of it.
@@ -137,6 +238,12 @@ func _wake_others(enemy: Node3D, stats: Dictionary) -> void:
 		for cloud: Node3D in get_tree().get_nodes_in_group("gas"):
 			if cloud.global_position.distance_to(enemy.global_position) < cloud.stats.blast + enemy.body_radius():
 				cloud.light_up()
+		for grenade: Node3D in get_tree().get_nodes_in_group("grenades"):
+			if stats.get("id", "") != "grenade" and grenade.global_position.distance_to(enemy.global_position) < 2.5:
+				grenade.light_up()
+	for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
+		if stats.get("id", "") != "glacial" and crystal.global_position.distance_to(enemy.global_position) < 1.0 + enemy.body_radius():
+			crystal.crack()
 
 
 ## An extra hit on everything around a spot, a moment later.
@@ -148,36 +255,62 @@ func _later(from: Dictionary, look: String, element: String, damage: float, size
 
 func poison(enemy: Node3D, damage: float) -> void:
 	if enemy.is_in_group("enemies"):
-		_add_burn(enemy, damage * weakness(enemy, "poison") * (1.0 + Gear.total("poison") / 100.0), true)
+		add_dot(enemy, "poison", damage * weakness(enemy, "poison") * (1.0 + Gear.total("poison") / 100.0))
 
 
-func _add_burn(enemy: Node3D, damage: float, green: bool) -> void:
-	var same := enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.poison == green)
+## Hurts it for a while. Of Essence Drain and Contagion there is only one on each monster, the others add up.
+func add_dot(enemy: Node3D, kind: String, damage: float, life := 0.0, stats := {}) -> void:
+	if not enemy.is_in_group("enemies"):
+		return
+	var same := enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.kind == kind)
+	if kind in ["drain", "contagion"] and not same.is_empty():
+		same[0].renew(damage)
+		return
 	if same.size() >= Tuning.poison_most:
 		same.pick_random().damage += damage * 0.5
 		return
 	var fresh := Burning.new()
-	fire_of(fresh, enemy, damage, green, same.is_empty())
+	fresh.enemy = enemy
+	fresh.kind = kind
+	fresh.damage = damage
+	fresh.life = life if life > 0.0 else Tuning.poison_time
+	fresh.heal = stats.get("heal", 0.0)
+	fresh.stats = stats
+	fresh.shown = same.is_empty()
 	enemy.add_child(fresh)
 
 
-func fire_of(burn: Node, enemy: Node3D, damage: float, green: bool, shown: bool) -> void:
-	burn.enemy = enemy
-	burn.damage = damage
-	burn.poison = green
-	burn.shown = shown
+func dots(enemy: Node3D, kind: String) -> Array:
+	return enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.kind == kind)
 
 
 func is_poisoned(enemy: Node3D) -> bool:
-	return enemy.get_children().any(func(child: Node) -> bool: return child is Burning and child.poison)
+	return enemy.get_children().any(func(child: Node) -> bool: return child is Burning and child.kind == "poison")
 
 
 ## A monster died not far from the own hero.
 func died(enemy: Node3D) -> void:
+	Skills.on_kill(enemy)
+	_spread_contagion(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():
 		_later({"id": "gas"}, "plague", "", enemy.full_health() * plague[0], Tuning.support_plague_size, enemy.global_position)
 	fire("kill", enemy.global_position, enemy, {})
+
+
+## Contagion jumps on, and takes Essence Drain with it.
+func _spread_contagion(enemy: Node3D) -> void:
+	var sick := dots(enemy, "contagion")
+	if sick.is_empty():
+		return
+	var stats: Dictionary = sick[0].stats
+	var drains := dots(enemy, "drain")
+	Effects.wave(Net.world, enemy.global_position, stats.blast, Color(0.6, 1.3, 0.7, 0.9), 0.35)
+	for other: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if other != enemy and other.global_position.distance_to(enemy.global_position) < stats.blast + other.body_radius():
+			add_dot(other, "contagion", sick[0].damage * 1.15, sick[0].life, stats)
+			if not drains.is_empty():
+				add_dot(other, "drain", drains[0].damage, drains[0].life, drains[0].stats)
 
 
 ## Something happened: does a rule wait for it?

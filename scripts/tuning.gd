@@ -119,6 +119,7 @@ var support_echo_delay: float
 var support_storm_time: float
 var support_zenith_mana: float
 var snipe_window: float
+var combo_time: float
 var support_window_longer: float
 var snipe_early: float
 var snipe_burst: float
@@ -128,6 +129,8 @@ var snipe_shatter: float
 var snipe_shatter_size: float
 var support_chain_less: float
 var support_infuse_less: float
+var support_deepcuts_less: float
+var support_swift_less: float
 var support_expose_time: float
 var support_corrosion_most: int
 var support_corrosion_time: float
@@ -140,6 +143,16 @@ var skills: Dictionary
 var buff_per_gem_level: float
 var poison_time: float
 var poison_most: int
+var stun_time: float
+var stun_primed: float
+var broken_time: float
+var broken_more: float
+var blind_less: float
+var rage_most: float
+var rage_time: float
+var charge_kills: int
+var charge_most: int
+var charge_life: float
 var crit_damage: float
 var minion_health: float
 var minion_see: float

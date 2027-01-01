@@ -63,6 +63,11 @@ func _build_look() -> Node3D:
 			Shapes.part(look, "stick", Vector3.ZERO, Vector3(0.05, 0.28, 0.05), Shapes.paint(Color(0.45, 0.32, 0.2)), Vector3(90, 0, 0))
 			Shapes.part(look, "cone", Vector3(0, 0, -0.38), Vector3(0.11, 0.15, 0.11), steel, Vector3(-90, 0, 0))
 			Shapes.part(look, "box", Vector3(0, 0, 0.22), Vector3(0.11, 0.02, 0.08), tint)
+		"crescent":   # a wide bow of light
+			var light_paint := Shapes.paint(Color(Color(stats.color).lightened(0.3) * 1.7), true)
+			for i in 9:
+				var turn := (i - 4) * 0.27
+				Shapes.part(look, "box", Vector3(sin(turn) * 2.1, 0, 1.1 - cos(turn) * 1.3), Vector3(0.34, 0.05, 0.16 - absf(i - 4) * 0.025), light_paint, Vector3(0, -rad_to_deg(turn) * 0.8, 0))
 		"knife":
 			Shapes.part(look, "cone", Vector3(0, 0, -0.2), Vector3(0.09, 0.26, 0.025), steel, Vector3(-90, 0, 0))
 			Shapes.part(look, "stick", Vector3(0, 0, 0.14), Vector3(0.035, 0.11, 0.035), Shapes.paint(Color(0.3, 0.25, 0.3)), Vector3(90, 0, 0))
@@ -109,9 +114,18 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position += step
 	_flown += step.length()
+	if mine:
+		for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
+			if _flat_distance(crystal) < stats.catch + 0.3:
+				crystal.crack()
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if _flat_distance(enemy) < stats.catch + enemy.body_radius() - 0.45 and not _burned.has(enemy):
-			_explode()
+			if stats.catch > 1.5 and mine:   # wide waves hit everything they touch
+				_burned.append(enemy)
+				Triggers.strike(enemy, stats, way * stats.knockback)
+				Effects.burst(get_parent(), enemy.global_position + Vector3.UP, stats.color.lightened(0.4), Color(stats.color, 0.0), 6, 4.0, 0.1, 0.3)
+			else:
+				_explode()
 			_after_hit(enemy)
 			if _pierce_left > 0:
 				_pierce_left -= 1

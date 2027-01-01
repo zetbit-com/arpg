@@ -6,22 +6,26 @@ extends Node3D
 const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const DamageNumber := preload("res://scripts/damage_number.gd")
-const ELEMENTS := ["fire", "cold", "shock"]
-const COLORS := {"fire": Color(1.0, 0.5, 0.12), "cold": Color(0.45, 0.85, 1.0), "shock": Color(0.75, 0.65, 1.0)}
+const ELEMENTS := ["fire", "cold", "shock", "stun"]
+const COLORS := {"fire": Color(1.0, 0.5, 0.12), "cold": Color(0.45, 0.85, 1.0), "shock": Color(0.75, 0.65, 1.0), "stun": Color(1.0, 0.85, 0.35)}
 const BURN_EVERY := 0.5
 const FROZEN := 1
 const SLOWED := 2
 const SHOCKED := 4
 const BURNING := 8
+const STUNNED := 16
+const PRIMED := 32      # almost stunned: Boneshatter waits for this
 const WIDE := 1.1
 
 var monster: Node3D
-var filled := {"fire": 0.0, "cold": 0.0, "shock": 0.0}   # 1 = full
+var filled := {"fire": 0.0, "cold": 0.0, "shock": 0.0, "stun": 0.0}   # 1 = full
 var shock_left := 0.0
 var _shock_power := 1.0     # stronger with the skill tree of the one who shocked it
 var _burn_left := 0.0
 var _burn_hit := 0.0        # damage of one burn tick
 var _burn_wait := 0.0
+var _stuns := 0
+var _dizzy: CPUParticles3D
 var _freezes := 0           # every freeze makes the next one harder
 var _flags := 0
 var _flames: CPUParticles3D
@@ -57,6 +61,10 @@ func is_shocked() -> bool:
 	return _flags & SHOCKED != 0 or shock_left > 0.0
 
 
+func is_primed() -> bool:
+	return _flags & PRIMED != 0 or filled.stun > Tuning.stun_primed
+
+
 func is_burning() -> bool:
 	return _flags & BURNING != 0 or _burn_left > 0.0
 
@@ -68,6 +76,8 @@ func add(element: String, damage: float, most_health: float, tough: float, power
 	var need: float = most_health * Tuning.ailment_threshold[element] * tough
 	if element == "cold":
 		need *= 1.0 + 0.5 * _freezes
+	elif element == "stun":
+		need *= 1.0 + 0.3 * _stuns
 	filled[element] += damage * power / maxf(need, 0.01)
 	if filled[element] < 1.0:
 		return
@@ -83,6 +93,11 @@ func add(element: String, damage: float, most_health: float, tough: float, power
 			if monster.freeze(Tuning.freeze_time * boost):
 				filled.cold = 0.0
 				_freezes += 1
+		"stun":
+			filled.stun = 1.0
+			if monster.stun(Tuning.stun_time):
+				filled.stun = 0.0
+				_stuns += 1
 		"shock":
 			filled.shock = 0.0
 			shock_left = Tuning.shock_time
@@ -90,13 +105,14 @@ func add(element: String, damage: float, most_health: float, tough: float, power
 
 
 func flags(frozen: bool, slowed: bool) -> int:
-	return (FROZEN if frozen else 0) | (SLOWED if slowed else 0) | (SHOCKED if shock_left > 0.0 else 0) | (BURNING if _burn_left > 0.0 else 0)
+	return (FROZEN if frozen else 0) | (SLOWED if slowed else 0) | (SHOCKED if shock_left > 0.0 else 0) | (BURNING if _burn_left > 0.0 else 0) \
+			| (STUNNED if monster.is_stunned() else 0) | (PRIMED if filled.stun > Tuning.stun_primed else 0)
 
 
 ## The fullest bar as one number for the network: 0.7 fire, 1.7 cold, 2.7 lightning.
 func top() -> float:
 	var best := 0
-	for i in 3:
+	for i in ELEMENTS.size():
 		if filled[ELEMENTS[i]] > filled[ELEMENTS[best]]:
 			best = i
 	return best + minf(filled[ELEMENTS[best]], 0.99)
@@ -128,6 +144,14 @@ func show_flags(now: int, top_now: float) -> void:
 	elif not now & SHOCKED and _sparks:
 		Effects.let_go(_sparks, world)
 		_sparks = null
+	if fresh & STUNNED:
+		Effects.burst(world, global_position + Vector3.UP * 1.7 * high, Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.1, 0.0), 12, 5.0, 0.14, 0.4)
+		_dizzy = Effects.trail(self, Color(1.0, 0.9, 0.35), Color(1.0, 0.7, 0.1, 0.2), 7, 0.12 * high, 0.5, 0.0)
+		_dizzy.position.y = 1.9 * high
+		_dizzy.emission_sphere_radius = 0.4 * high
+	elif not now & STUNNED and _dizzy:
+		Effects.let_go(_dizzy, world)
+		_dizzy = null
 	if fresh & FROZEN:
 		_make_ice(high)
 	elif not now & FROZEN and _ice:

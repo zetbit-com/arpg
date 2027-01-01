@@ -17,6 +17,28 @@ const BAG_WIDTH := 590.0
 const GREY := Color(0.62, 0.62, 0.67)
 const NEW := Color(1.0, 0.86, 0.50)
 const BETTER := Color(0.35, 0.95, 0.40)
+## L = line, D = dot (x, y, size), R = ring, F = filled shape. Numbers from -1 to 1.
+const SUPPORT_PICTURES := {
+	"infuse_fire": "R0,0,0.68 F0,-0.5,0.28,0,0.2,0.35,-0.2,0.35,-0.28,0",
+	"payload": "D-0.25,0.1,0.3 R0.3,-0.1,0.3 D0.3,-0.1,0.1",
+	"fuse": "D0,0.25,0.35 L0.1,-0.1,0.3,-0.4,0.5,-0.35 D0.55,-0.4,0.12",
+	"potent": "L0,-0.65,0.5,-0.4,0.4,0.25,0,0.62,-0.4,0.25,-0.5,-0.4,0,-0.65 L-0.25,-0.1,0.25,-0.1 L0,-0.35,0,0.3",
+	"barrel": "L-0.25,0.6,-0.25,-0.3 L0.25,0.6,0.25,-0.3 D-0.25,-0.45,0.14 D0.25,-0.45,0.14",
+	"icicle": "F-0.45,-0.55,-0.1,-0.55,-0.28,0.3 F0,-0.55,0.4,-0.55,0.2,0.65",
+	"penetrate": "L0.45,-0.6,0.45,0.6 L-0.65,0,0.2,0 L-0.05,-0.25,0.2,0,-0.05,0.25 L0.1,-0.6,0.1,-0.35 L0.1,0.6,0.1,0.35",
+	"brutality": "L-0.5,-0.5,0.5,0.5 L0.5,-0.5,-0.5,0.5 D0,0,0.18",
+	"heft": "F-0.5,0.5,0.5,0.5,0.32,-0.1,-0.32,-0.1 R0,-0.3,0.2",
+	"impale": "L0,-0.7,0,0.65 L-0.45,-0.35,-0.45,0.35 L0.45,-0.35,0.45,0.35 F-0.2,0.3,0.2,0.3,0,0.7",
+	"pulverize": "F-0.4,-0.6,0.4,-0.6,0.4,-0.1,-0.4,-0.1 L-0.6,0.55,-0.25,0.2 L0,0.6,0,0.15 L0.6,0.55,0.25,0.2",
+	"bleed": "D0,0.2,0.34 F0,-0.65,0.31,0.08,-0.31,0.08",
+	"deepcuts": "L-0.5,-0.5,-0.2,0.55 L-0.1,-0.6,0.15,0.5 L0.3,-0.5,0.5,0.4",
+	"knockback": "L-0.6,-0.4,-0.6,0.4 L-0.4,0,0.6,0 L0.3,-0.3,0.6,0,0.3,0.3",
+	"swift": "D-0.3,0.25,0.25 F-0.3,-0.35,-0.07,0.15,-0.53,0.15 L0.1,-0.4,0.45,0,0.1,0.4 L0.35,-0.4,0.7,0,0.35,0.4",
+	"momentum": "L-0.65,-0.3,-0.1,-0.3 L-0.5,0,0,0 L-0.65,0.3,-0.1,0.3 D0.35,0,0.28",
+	"lifeleech": "F0,0.6,-0.55,-0.1,-0.45,-0.45,-0.15,-0.5,0,-0.25,0.15,-0.5,0.45,-0.45,0.55,-0.1",
+	"vitality": "L0,-0.6,0,0.6 L-0.6,0,0.6,0 R0,0,0.68",
+	"premeditation": "R0,0.05,0.5 L0,-0.25,0,0.1,0.25,0.25 L-0.3,-0.65,0.3,-0.65",
+}
 const TABS := {"gear": "Gear", "gems": "Gems", "special": "Special"}
 const BAG_PAGES := ["gear", "gems", "stash"]   # the bag is open next to these
 const GEM_FILTERS := {"all": "All", "skill": "Skills", "support": "Supports", "uncut": "Uncut"}
@@ -2040,6 +2062,20 @@ func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
 			on.draw_arc(c + Vector2(0, 0.35) * r, 0.68 * r, -PI * 0.83, -PI * 0.17, 20, ink, wide, true)
 			on.draw_arc(c + Vector2(0, -0.35) * r, 0.68 * r, PI * 0.17, PI * 0.83, 20, ink, wide, true)
 			dot.call(0.0, 0.0, 0.19)
+		_ when SUPPORT_PICTURES.has(id):
+			for part: String in SUPPORT_PICTURES[id].split(" "):
+				var n := Array(part.substr(1).split_floats(","))
+				match part[0]:
+					"D": dot.call(n[0], n[1], n[2])
+					"R": ring.call(n[0], n[1], n[2])
+					_:
+						var points := []
+						for i in n.size() / 2:
+							points.append(Vector2(n[i * 2], n[i * 2 + 1]))
+						if part[0] == "L":
+							line.call(points)
+						else:
+							on.draw_colored_polygon(PackedVector2Array(points.map(func(p: Vector2) -> Vector2: return c + p * r)), ink)
 		"horde":   # three heads
 			dot.call(0.0, -0.3, 0.26)
 			dot.call(-0.38, 0.3, 0.22)

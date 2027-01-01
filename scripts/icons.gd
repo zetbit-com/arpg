@@ -5,6 +5,20 @@ const SkillList := preload("res://scripts/skill_list.gd")
 const INK := Color(0.06, 0.05, 0.09)
 
 
+## Pictures as text: letter:color:numbers. S = shape, B = bar, D = dot, O = arc (x, y, size, from, to, width), A = arrow, X = explosion.
+const PICTURES := {
+	"canister": "D:#5fae2a:-0.4,0.35,0.34 D:#7fd03a:0.35,0.4,0.38 D:#3c5560:0,-0.1,0.42 S:#9fb4bd:-0.16,-0.75,0.16,-0.75,0.16,-0.45,-0.16,-0.45 D:#b6ff5a:0,-0.1,0.18",
+	"permafrost": "S:#9fe4ff:-0.8,0.8,0.1,-0.95,0.3,-0.75 S:#c9f2ff:-0.75,0.85,0.7,-0.75,0.85,-0.5 S:#9fe4ff:-0.7,0.9,0.95,-0.1,0.95,0.15",
+	"glacial": "S:#7fcdf5:-0.95,0.75,-0.75,-0.2,-0.45,0.75 S:#a9e6ff:-0.5,0.8,-0.1,-0.9,0.3,0.8 S:#7fcdf5:0.3,0.75,0.65,-0.45,0.95,0.75",
+	"velocity": "O:#ffe9a0:-0.1,0,0.75,-40,40,0.08 O:#ffe9a0:0.1,0,0.75,-40,40,0.08 B:#ffd27a:-0.9,0,0.35,0,0.24 S:#eef2fb:0.3,-0.25,0.98,0,0.3,0.25",
+	"cyclone": "O:#dfe8ff:0,0,0.85,-20,150,0.16 O:#b9c6ee:0,0,0.85,170,330,0.16 O:#ffffff:0,0,0.5,60,260,0.12 S:#eef2fb:-0.1,0.1,0.75,-0.75,0.15,0.2",
+	"perforate": "S:#a89a90:-0.85,0.8,-0.6,0,-0.35,0.8 S:#c2b4a8:-0.35,0.8,0,-0.45,0.35,0.8 S:#dcd0c4:0.3,0.8,0.7,-0.95,0.95,0.8 S:#d23b3b:0.58,-0.35,0.7,-0.95,0.82,-0.35",
+	"haemorrhage": "O:#ff5050:-0.2,0.3,0.9,-100,10,0.2 D:#d81e28:0.1,0.35,0.3 S:#d81e28:0.1,-0.25,0.36,0.25,-0.16,0.25 D:#d81e28:0.62,0.1,0.14 D:#d81e28:-0.45,0.6,0.12",
+	"charged": "O:#aab4ff:-0.55,0,1.1,-50,50,0.26 O:#ffffff:-0.55,0,1.1,-40,40,0.1 B:#eef2fb:-0.85,0.55,-0.1,-0.1,0.16",
+	"bloodied": "S:#eef2fb:-0.15,0.45,0.7,-0.95,0.95,-0.7,0.15,0.6 S:#c9141f:0.1,0.1,0.7,-0.95,0.95,-0.7,0.4,0.2 B:#f2c14e:-0.35,0.3,0.2,0.75,0.12 D:#d81e28:0.55,0.35,0.16 D:#d81e28:0.35,0.8,0.12",
+}
+
+
 ## A cut skill gem: a colored tile with cut corners and a picture. half: half of its side.
 static func draw_skill(on: CanvasItem, id: String, c: Vector2, half: float) -> void:
 	var tint: Color = {"fireball": Color(0.62, 0.16, 0.05), "lightning": Color(0.24, 0.18, 0.62), "comet": Color(0.08, 0.30, 0.58),
@@ -168,6 +182,22 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 	var gold := Color(0.97, 0.78, 0.32)
 	var bone := Color(0.96, 0.93, 0.83)
 	match id:
+		_ when PICTURES.has(id):
+			for part: String in PICTURES[id].split(" "):
+				var bits := part.split(":")
+				var color := Color(bits[1])
+				var n := Array(bits[2].split_floats(","))
+				match bits[0]:
+					"D": _dot(on, c, r, Vector2(n[0], n[1]), n[2], color)
+					"O": on.draw_arc(c + Vector2(n[0], n[1]) * r, r * n[2], deg_to_rad(n[3]), deg_to_rad(n[4]), 24, color, r * n[5], true)
+					"B": _bar(on, c, r, Vector2(n[0], n[1]), Vector2(n[2], n[3]), n[4], color)
+					"A": _arrow(on, c, r, Vector2(n[0], n[1]), Vector2(n[2], n[3]).normalized(), n[4], n[5], color)
+					"X": _boom(on, c, r, Vector2(n[0], n[1]), n[2], color, color.lightened(0.6), 8)
+					_:
+						var points := []
+						for i in n.size() / 2:
+							points.append([n[i * 2], n[i * 2 + 1]])
+						_shape(on, c, r, points, color)
 		"lance":
 			_shape(on, c, r, [[0.95, -0.95], [0.18, 0.12], [-0.9, 0.9], [-0.12, -0.18]], Color(0.62, 0.88, 1.0))
 			_shape(on, c, r, [[0.95, -0.95], [0.0, 0.0], [-0.9, 0.9], [-0.12, -0.18]], Color(0.92, 0.98, 1.0), false)
@@ -179,18 +209,6 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 			_dot(on, c, r, Vector2(-0.55, 0.5), 0.2, Color(0.45, 0.42, 0.9))
 			_dot(on, c, r, Vector2(0.5, -0.45), 0.36, Color(0.85, 0.85, 1.0))
 			_shape(on, c, r, [[-0.4, 0.38], [0.0, 0.2], [-0.12, 0.02], [0.32, -0.3], [0.05, 0.1], [0.18, 0.28]], Color(1, 1, 0.85))
-		"breaker":
-			_bar(on, c, r, Vector2(-0.75, -0.75), Vector2(0.2, 0.2), 0.22, steel)
-			_boom(on, c, r, Vector2(0.38, 0.38), 0.6, Color(0.95, 0.7, 0.4), Color(1, 0.96, 0.85))
-		"quake":
-			_shape(on, c, r, [[-0.95, 0.25], [0.95, 0.25], [0.7, 0.85], [-0.7, 0.85]], Color(0.55, 0.38, 0.25))
-			_shape(on, c, r, [[-0.15, 0.2], [0.2, 0.2], [0.02, 0.5], [0.22, 0.58], [-0.1, 0.95], [-0.02, 0.62], [-0.25, 0.55]], Color(1.0, 0.55, 0.15))
-			for x: float in [-0.6, 0.0, 0.6]:
-				_shape(on, c, r, [[x - 0.2, 0.2], [x + (x * 0.25), -0.75 + absf(x) * 0.4], [x + 0.2, 0.2]], Color(0.82, 0.62, 0.42))
-		"fissure":
-			for i in 3:
-				var at := Vector2(-0.6 + i * 0.55, 0.65 - i * 0.45)
-				_shape(on, c, r, [_xy(at + Vector2(-0.24, 0.15)), _xy(at + Vector2(0.06, -0.5 - i * 0.1)), _xy(at + Vector2(0.26, 0.15))], Color(1.0, 0.5 + i * 0.15, 0.15 + i * 0.1))
 		"cry":
 			_shape(on, c, r, [[-0.85, -0.22], [-0.45, -0.22], [0.1, -0.65], [0.1, 0.65], [-0.45, 0.22], [-0.85, 0.22]], gold)
 			for i in 3:
@@ -250,23 +268,11 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 			_speed(on, c, r, Color(0.65, 0.92, 1.0))
 			for turn: float in [-0.45, 0.0, 0.45]:
 				_arrow(on, c, r, Vector2(-0.35, 0.1) + Vector2.RIGHT.rotated(turn) * 1.2, Vector2.RIGHT.rotated(turn), 0.9, 0.07, Color(0.75, 0.95, 1.0))
-		"siege":
-			_boom(on, c, r, Vector2(-0.5, 0.5), 0.45, Color(1.0, 0.6, 0.2), Color(1, 0.9, 0.6), 7)
-			_arrow(on, c, r, up * 1.15, up, 1.6, 0.24, steel)
-		"scatter":
-			for turn: float in [-0.7, -0.35, 0.0, 0.35, 0.7]:
-				var way := up.rotated(turn)
-				_arrow(on, c, r, Vector2(-0.6, 0.6) + way * 1.45, way, 0.75, 0.08, steel)
 		"grenade":
 			_dot(on, c, r, Vector2(-0.12, 0.2), 0.55, Color(0.34, 0.34, 0.4))
 			on.draw_circle(c + Vector2(-0.3, 0.0) * r, r * 0.15, Color(0.6, 0.6, 0.68), true, -1.0, true)
 			_bar(on, c, r, Vector2(0.2, -0.25), Vector2(0.45, -0.52), 0.13, Color(0.8, 0.68, 0.45))
 			_boom(on, c, r, Vector2(0.6, -0.68), 0.32, Color(1.0, 0.55, 0.12), Color(1, 0.95, 0.6), 6)
-		"ballista":
-			_bar(on, c, r, Vector2(0, 0.3), Vector2(-0.55, 0.9), 0.14, Color(0.62, 0.43, 0.26))
-			_bar(on, c, r, Vector2(0, 0.3), Vector2(0.55, 0.9), 0.14, Color(0.62, 0.43, 0.26))
-			on.draw_arc(c + Vector2(0, 0.55) * r, r * 0.95, -PI * 0.82, -PI * 0.18, 20, Color(0.8, 0.83, 0.9), r * 0.14, true)
-			_arrow(on, c, r, Vector2(0, -0.98), Vector2.UP, 1.4, 0.13, steel)
 		"rounds":
 			for x: float in [-0.55, 0.0, 0.55]:
 				_boom(on, c, r, Vector2(x, -0.5 + absf(x) * 0.3), 0.32, Color(1.0, 0.45, 0.1), Color(1, 0.9, 0.45), 6)

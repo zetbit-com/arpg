@@ -22,10 +22,16 @@ var _cloud: CPUParticles3D
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	position.y = 0.0
-	_wait = stats.delay
-	_all = maxf(_wait, 0.01)
+	_wait = stats.delay + stats.fuse
+	_all = maxf(stats.delay, 0.01)      # the flight, after it the fuse burns
+	if stats.look == "grenade" and mine:
+		add_to_group("grenades")
+	if randf() < stats.chance_again:    # Payload
+		stats = stats.duplicate()
+		stats.again = 1.0
+		stats.again_wait = 0.35
 	_left = stats.ticks
-	if stats.delay >= 0.3:
+	if stats.delay + stats.fuse >= 0.3:
 		_show_ring()
 	if stats.look in ["grenade", "cloud", "gas"] and from != Vector3.ZERO:
 		_thrown = Node3D.new()
@@ -33,7 +39,7 @@ func _ready() -> void:
 		if stats.look == "grenade":
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.25, 0.25, 0.28)))
 			Shapes.part(_thrown, "ball", Vector3(0, 0.2, 0), Vector3.ONE * 0.08, Shapes.paint(Color(2.0, 0.9, 0.2), true))
-		elif stats.look == "gas":   # an arrow with a green head
+		elif stats.look == "gas" and stats.id != "canister":   # an arrow with a green head
 			Shapes.part(_thrown, "stick", Vector3.ZERO, Vector3(0.04, 0.5, 0.04), Shapes.paint(Color(0.55, 0.4, 0.25)), Vector3(90, 0, 0))
 			Shapes.part(_thrown, "ball", Vector3(0, 0, -0.5), Vector3.ONE * 0.16, Shapes.paint(Color(0.9, 1.6, 0.3), true))
 		else:
@@ -89,21 +95,27 @@ func _physics_process(delta: float) -> void:
 
 ## In a high curve from the hand to the spot.
 func _fly() -> void:
-	var done := clampf(1.0 - _wait / _all, 0.0, 1.0)
+	var done := clampf(1.0 - (_wait - stats.fuse) / _all, 0.0, 1.0)
 	_thrown.global_position = from.lerp(global_position, done) + Vector3.UP * sin(done * PI) * 3.2
 	_thrown.rotation = Vector3(done * 9.0, done * 5.0, 0)
-	if stats.look == "gas":   # the point of the arrow leads
+	if done >= 1.0:   # it lies there and glows
+		_thrown.global_position.y = 0.2
+		_thrown.scale = Vector3.ONE * (1.0 + 0.25 * absf(sin(_wait * 14.0)))
+	if stats.look == "gas" and stats.id != "canister":   # the point of the arrow leads
 		var way := global_position - from
 		_thrown.rotation = Vector3(lerpf(0.8, -0.9, done), atan2(-way.x, -way.z), 0)
 
 
 ## Fire reached the gas: all of it explodes at once.
 func light_up() -> void:
+	if stats.look == "grenade":
+		_wait = minf(_wait, 0.06)
+		return
 	if not mine or stats.boom <= 0.0 or _cloud == null or _left <= 0:
 		return
 	_left = 0
 	remove_from_group("gas")
-	Triggers._later(stats, "boom", "fire", stats.damage / Tuning.skills.gas.damage * stats.boom, stats.blast * 1.15, global_position)
+	Triggers._later(stats, "boom", "fire", stats.damage / stats.base * stats.boom, stats.blast * 1.15, global_position)
 	Net.local_hero.end_cloud(self)
 	_wait = 0.1
 
@@ -112,6 +124,9 @@ func _hit() -> void:
 	_show()
 	if not mine:
 		return
+	for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
+		if stats.id != "glacial" and crystal.global_position.distance_to(global_position) < stats.blast + 0.5:
+			crystal.crack()
 	var shake := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		var gap := enemy.global_position - global_position
@@ -178,6 +193,14 @@ func _show() -> void:
 			for i in 6:
 				var spot := here + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * sqrt(randf()) * wide
 				_falling_arrow(world, spot)
+		"spin":
+			Effects.wave(world, here + Vector3.UP * 0.6, wide, Color(1.1, 1.2, 1.5, 0.55), 0.2)
+			if randf() < 0.3:
+				Effects.dust(world, here, 3, 3.0)
+		"gore":
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(1.0, 0.15, 0.1), Color(0.5, 0.0, 0.0, 0.3), 16, 8.0, 0.2, 0.5, 14.0)
+			Effects.wave(world, here, wide, Color(1.5, 0.2, 0.2, 0.9), 0.25)
+			Effects.mark(world, here, wide * 0.7, Color(0.4, 0.02, 0.02, 0.5), 2.5)
 		"plague":
 			Sound.play("poison")
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.75, 1.0, 0.3), Color(0.35, 0.6, 0.1, 0.0), 22, 8.0, 0.26, 0.6, 6.0)

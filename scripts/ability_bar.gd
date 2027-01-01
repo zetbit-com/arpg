@@ -120,6 +120,9 @@ func _draw_buffs() -> void:
 			for i in 8:
 				star.append(middle + Vector2.UP.rotated(TAU * i / 8.0) * (11.0 if i % 2 == 0 else 4.0))
 			_buffs.draw_colored_polygon(star, Color(1.0, 0.86, 0.5))
+		if buff.has("count"):
+			_buffs.draw_string_outline(ThemeDB.fallback_font, Vector2(x + 2, 30), str(buff.count), HORIZONTAL_ALIGNMENT_CENTER, 40, 22, 8, Color(0.03, 0.03, 0.05))
+			_buffs.draw_string(ThemeDB.fallback_font, Vector2(x + 2, 30), str(buff.count), HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(1.0, 0.55, 0.4) if buff.has("rage") else Color.WHITE)
 		_buffs.draw_rect(Rect2(x + 2, 47, 40, 5), Color(0.05, 0.05, 0.08))
 		_buffs.draw_rect(Rect2(x + 2, 47, 40.0 * clampf(buff.left / buff.life, 0.0, 1.0), 5), Color(0.95, 0.8, 0.4))
 		x += 50.0

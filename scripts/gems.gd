@@ -41,6 +41,25 @@ const SUPPORTS := {
 	"chain": {"name": "Chain", "color": Color(0.7, 0.8, 0.25)},
 	"lasting": {"name": "Prolonged Duration", "color": Color(0.55, 0.75, 0.95)},
 	"ready": {"name": "Cooldown Recovery", "color": Color(0.95, 0.85, 0.4)},
+	"infuse_fire": {"name": "Fire Attunement", "color": Color(1.0, 0.50, 0.25)},
+	"payload": {"name": "Payload", "color": Color(0.85, 0.50, 0.30)},
+	"fuse": {"name": "Short Fuse", "color": Color(1.0, 0.75, 0.40)},
+	"potent": {"name": "Potent Exposure", "color": Color(0.80, 0.60, 0.90)},
+	"barrel": {"name": "Double Barrel", "color": Color(0.70, 0.72, 0.78)},
+	"icicle": {"name": "Icicle", "color": Color(0.65, 0.88, 1.0)},
+	"penetrate": {"name": "Elemental Penetration", "color": Color(0.85, 0.45, 0.75)},
+	"brutality": {"name": "Brutality", "color": Color(0.90, 0.30, 0.25)},
+	"heft": {"name": "Heft", "color": Color(0.75, 0.50, 0.40)},
+	"impale": {"name": "Impale", "color": Color(0.80, 0.35, 0.40)},
+	"pulverize": {"name": "Pulverize", "color": Color(0.85, 0.60, 0.45)},
+	"bleed": {"name": "Bleed", "color": Color(0.85, 0.15, 0.20)},
+	"deepcuts": {"name": "Deep Cuts", "color": Color(0.65, 0.12, 0.18)},
+	"knockback": {"name": "Knockback", "color": Color(0.70, 0.75, 0.85)},
+	"swift": {"name": "Swift Affliction", "color": Color(0.60, 0.80, 0.40)},
+	"momentum": {"name": "Momentum", "color": Color(0.55, 0.80, 0.90)},
+	"lifeleech": {"name": "Life Leech", "color": Color(0.90, 0.35, 0.45)},
+	"vitality": {"name": "Vitality", "color": Color(0.45, 0.85, 0.50)},
+	"premeditation": {"name": "Premeditation", "color": Color(0.95, 0.70, 0.35)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -238,6 +257,7 @@ func support_text(id: String, tier: int) -> String:
 		"chain": text = "Jumps on to %d more monster%s. An arrow deals %d%% less damage after each jump." % [value, "" if value == 1 else "s", roundi(Tuning.support_chain_less * 100)]
 		"armament": text = "Deals %d%% more fire, cold and lightning damage." % value
 		"infuse_shock": text = "Deals %d%% more lightning damage, and shocks are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
+		"infuse_fire": text = "Deals %d%% more fire damage, and ignites are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"infuse_cold": text = "Deals %d%% more cold damage, and freezes last 25%% longer. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"expose_shock": text = "Monsters it hits take %d%% more lightning damage from you for %d seconds." % [value, roundi(Tuning.support_expose_time)]
 		"comorbid": text = "Every hit adds a second poison with %d%% of the strength." % value
@@ -248,6 +268,24 @@ func support_text(id: String, tier: int) -> String:
 		"window": text = "The golden moment is %d%% longer, and letting go in it deals %d%% more damage." % [roundi((Tuning.support_window_longer - 1.0) * 100), value]
 		"supercrit": text = "Critical hits deal %d%% more damage, but your critical chance is %d%% smaller. A certain critical hit stays certain." % [value, roundi(Tuning.support_supercrit_less * 100)]
 		"close": text = "Deals up to %d%% more damage the closer you are. Nothing from %d metres on." % [value, Tuning.support_close_range[1]]
+		"payload": text = "%d%% chance that it explodes a second time." % value
+		"fuse": text = "Explodes after %d%% less time." % value
+		"potent": text = "Monsters it hits take %d%% more fire, cold and lightning damage from you for %d seconds." % [value, roundi(Tuning.support_expose_time)]
+		"barrel": text = "Every %s shot is fired twice." % ("2nd" if value <= 2 else ("3rd" if value == 3 else "%dth" % value))
+		"icicle": text = "The ice crystals break after %s of yours." % ("1 hit" if value >= 60 else "2 hits")
+		"penetrate": text = "Ignores the resistance of elites and bosses: %d%% more damage to them." % value
+		"brutality": text = "Deals %d%% more physical damage. Added elements deal half." % value
+		"heft": text = "Each hit deals up to %d%% more damage, at random." % value
+		"impale": text = "%d%% of each hit stays in the monster and is dealt again by your next hit, up to 5 times." % value
+		"pulverize": text = "Deals %d%% more damage in a wider area, but attacks 10%% slower." % value
+		"bleed": text = "Monsters bleed for %d%% of the hit. Twice as much while they move." % value
+		"deepcuts": text = "Bleeding is %d%% stronger, but hits deal %d%% less." % [value, roundi(Tuning.support_deepcuts_less * 100)]
+		"knockback": text = "Throws monsters back %d%% farther. Bleeding monsters that move bleed twice as much." % value
+		"swift": text = "Poison, bleeding and other damage over time is %d%% stronger, but %d%% shorter." % [value, roundi(Tuning.support_swift_less * 100)]
+		"momentum": text = "Deals %d%% more damage when you have just walked at least 2 metres." % value
+		"lifeleech": text = "%s%% of the damage of each hit heals you." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"vitality": text = "While it is active you get back %s%% of your health each second." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"premeditation": text = "While it is active you deal %d%% more damage." % value
 		"ambush": text = "Deals %d%% more damage to monsters with full health, with %d%% more critical chance." % [value, value]
 	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
@@ -699,12 +737,18 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0,
 	"strong_crit": 0.0, "crit_part": 1.0, "sure": false, "close": 0.0, "ambush": 0.0, "thaw": 0.0, "expose": 0.0, "twice": 0.0, "plague": 0.0, "corrode": 0.0,
 	"charge": false, "window": 0.0, "in_time": 0.0, "shatter": 0.0, "cone": 0.0, "cone_part": 0.0, "pulse": 0.0, "pulse_wait": 0.35, "bursts": 99, "boom": 0.0, "grow": 0.0, "burst": 0.0,
+	"base": 1.0, "stun": 0.0, "vs_broken": 0.0, "heft": 0.0, "penetrate": 0.0, "potent": 0.0, "far": 0.0, "armour_break": 0.0, "impale": 0.0, "impale_more": 0.0,
+	"rupture": 0.0, "bleed": 0.0, "dot_more": 0.0, "dot_time": 1.0, "drain": 0.0, "heal": 0.0, "leech_part": 0.0, "slows": 0.0, "blinds": 0.0, "rage": 0.0, "fuse": 0.0,
+	"chance_again": 0.0, "hard": 3, "walk": 0.0, "here": false, "third": {}, "double": 0, "life_cost": 0.0, "seals": 0.0, "step_in": 0.0, "full": {}, "golden": {}, "wave": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
 func _fresh_stats(numbers: Dictionary) -> Dictionary:
 	var stats := EMPTY.duplicate()
 	stats.merge(numbers, true)
+	stats.base = maxf(stats.damage, 0.001)
+	if stats.has("gives"):
+		stats.gives = stats.gives.duplicate()   # supports add to it
 	stats.chased = []   # shared by all shots of one cast
 	return stats
 
@@ -729,6 +773,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	stats.time /= faster
 	var more: float = 1.0 + Tuning.damage_per_gem_level * (level - 1)
 	var elements := 1.0      # Primal Armament
+	var brutal := false      # Brutality: no added elements
 	var infused := {}         # element -> more damage, from the infusions
 	stats.window = Tuning.snipe_window if stats.charge else 0.0
 	for i: int in gem.supports.size():
@@ -773,7 +818,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				else:
 					stats.jumps += int(value)
 			"armament": elements *= 1.0 + part
-			"infuse_shock", "infuse_cold": infused[id.trim_prefix("infuse_")] = part
+			"infuse_shock", "infuse_cold", "infuse_fire": infused[id.trim_prefix("infuse_")] = part
 			"expose_shock": stats.expose = part
 			"comorbid": stats.twice = part
 			"plague": stats.plague = part
@@ -788,6 +833,38 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.crit_part *= 1.0 - Tuning.support_supercrit_less
 			"close": stats.close = part
 			"ambush": stats.ambush = part
+			"payload": stats.chance_again = part
+			"fuse":
+				stats.fuse *= 1.0 - part
+				stats.delay *= 1.0 - part * 0.3
+			"potent": stats.potent = part
+			"barrel": stats.double = int(value)
+			"icicle": stats.hard = 1 if value >= 60.0 else 2
+			"penetrate": stats.penetrate = part
+			"brutality":
+				more *= 1.0 + part
+				brutal = true
+			"heft": stats.heft = part
+			"impale": stats.impale = maxf(stats.impale, 0.0) + part
+			"pulverize":
+				more *= 1.0 + part
+				stats.time /= 0.9
+				stats.blast *= 1.2
+				stats.reach *= 1.15
+			"bleed": stats.bleed += part
+			"deepcuts":
+				stats.bleed = maxf(stats.bleed, 0.3) * (1.0 + part)
+				more *= 1.0 - Tuning.support_deepcuts_less
+			"knockback": stats.knockback = maxf(stats.knockback, 7.0) * (1.0 + part)
+			"swift":
+				stats.dot_more += part
+				stats.dot_time *= 1.0 - Tuning.support_swift_less
+			"momentum":
+				if is_instance_valid(Net.local_hero) and Net.local_hero.just_walked() >= 2.0:
+					more *= 1.0 + part
+			"lifeleech": stats.leech_part += part
+			"vitality": stats.gives["health_regen"] = stats.gives.get("health_regen", 0.0) + part * (Net.local_hero.max_health() if is_instance_valid(Net.local_hero) else 100.0)
+			"premeditation": stats.gives["all_damage"] = stats.gives.get("all_damage", 0.0) + value
 			"lasting":
 				stats.life *= 1.0 + part
 				if stats.look == "gas":
@@ -797,6 +874,9 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.most += 1
 				more *= 1.0 - part
 	stats.extra = _added(1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0, "spell")
+	if brutal:
+		for kind: String in stats.extra:
+			stats.extra[kind][0] *= 0.5
 	_infuse(stats, elements, infused)
 	more *= Passives.damage_factor(true, element)
 	if element != "":

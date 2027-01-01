@@ -46,6 +46,8 @@ var _sees_hero := true
 var _look_left := randf() * 0.2    # time until it looks for the hero again
 var _frozen_left := 0.0
 var _slow_left := 0.0
+var _stun_mark := false     # it is stunned, not frozen
+var _weak_left := 0.0
 var ailments := Ailments.new()   # burning, freezing and shock
 var _windup_tween: Tween
 var _charging := false
@@ -94,7 +96,7 @@ func _ready() -> void:
 	Net.register(self)
 	_net_spot = position
 	collision_layer = 4
-	collision_mask = 1 | 2 | 4
+	collision_mask = 1 | 2 | 4 | 8
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0
 	_side = 1.0 if randf() < 0.5 else -1.0
@@ -133,6 +135,7 @@ func _physics_process(delta: float) -> void:
 		_health = minf(_health + _max_health * Tuning.regenerating * delta, _max_health)
 		_show_health()
 	_slow_left -= delta
+	_weak_left -= delta
 	var pace: float = Tuning.frost_slow if _slow_left > 0.0 else 1.0
 	delta *= pace
 	_rest_left -= delta
@@ -276,7 +279,7 @@ func _wake_as_copy(news: Array) -> void:
 
 ## Where it is and how it feels, sent about 20 times a second.
 func net_numbers() -> PackedFloat32Array:
-	var mood: int = ailments.flags(_frozen_left > 0.0, _slow_left > 0.0)
+	var mood: int = ailments.flags(is_frozen(), _slow_left > 0.0)
 	return PackedFloat32Array([global_position.x, global_position.z, _model.rotation.y, _health, mood, ailments.top()])
 
 
@@ -287,7 +290,8 @@ func apply_numbers(numbers: PackedFloat32Array) -> void:
 	_net_turn = numbers[2]
 	_health = numbers[3]
 	var mood := int(numbers[4])
-	_frozen_left = 1.0 if mood & Ailments.FROZEN else 0.0
+	_stun_mark = mood & Ailments.STUNNED != 0
+	_frozen_left = 1.0 if mood & (Ailments.FROZEN | Ailments.STUNNED) else 0.0
 	_slow_left = 1.0 if mood & Ailments.SLOWED else 0.0
 	ailments.show_flags(mood, numbers[5])
 	if has_bar and _health < _max_health:
@@ -316,6 +320,7 @@ func slow(time: float) -> void:
 
 ## Stands still and drops its attack. Returns false when it cannot be frozen now.
 func freeze(time: float) -> bool:
+	_stun_mark = false
 	_frozen_left = maxf(_frozen_left, time)
 	_slow_left = maxf(_slow_left, time + Tuning.chill_time)
 	_windup_left = -1.0
@@ -330,17 +335,35 @@ func freeze(time: float) -> bool:
 
 ## A skill breaks the ice.
 func thaw() -> void:
-	if Net.is_client():
-		Net.send_thaw(self)
+	Net.effect(self, "thaw")
 	_frozen_left = 0.0
 
 
 func is_frozen() -> bool:
-	return _frozen_left > 0.0
+	return _frozen_left > 0.0 and not _stun_mark
+
+
+## Stands still like frozen, but without ice.
+func stun(time: float) -> bool:
+	var cold := _slow_left
+	if not freeze(time):
+		return false
+	_slow_left = cold
+	_stun_mark = true
+	return true
+
+
+func is_stunned() -> bool:
+	return _frozen_left > 0.0 and _stun_mark
+
+
+## Blinded: hits less hard for a while.
+func weaken(time: float) -> void:
+	_weak_left = maxf(_weak_left, time)
 
 
 func is_cold() -> bool:
-	return _frozen_left > 0.0 or _slow_left > 0.0
+	return is_frozen() or _slow_left > 0.0
 
 
 func full_health() -> float:
@@ -358,8 +381,10 @@ func _toughness() -> float:
 
 func _update_color() -> void:
 	if not Net.is_client():
-		ailments.show_flags(ailments.flags(_frozen_left > 0.0, _slow_left > 0.0), ailments.top())
-	if _frozen_left > 0.0:
+		ailments.show_flags(ailments.flags(is_frozen(), _slow_left > 0.0), ailments.top())
+	if is_stunned():
+		_material.albedo_color = body_color.lerp(Color(1.0, 0.85, 0.4), 0.35)
+	elif _frozen_left > 0.0:
 		_material.albedo_color = Color(0.35, 0.7, 1.0)
 	elif _slow_left > 0.0:
 		_material.albedo_color = body_color.lerp(Color(0.35, 0.6, 1.0), 0.5)
@@ -396,7 +421,9 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 	if _health <= 0.0:
 		_die(push)
 	else:
-		if element != "":
+		if element == "" and power > 1.01:   # physical hits with weight build up a stun
+			ailments.add("stun", damage, _max_health, _toughness(), power - 1.0, 1.0)
+		elif element != "":
 			ailments.add(element, damage, _max_health, _toughness(), power, boost)
 		for other: String in extra:
 			ailments.add(other, extra[other][0], _max_health, _toughness(), extra[other][1], extra[other][2])
@@ -436,7 +463,7 @@ func _last_effects() -> void:
 	if not is_instance_valid(Net.local_hero) or Net.local_hero.global_position.distance_to(global_position) > 18.0:
 		return
 	Triggers.died(self)
-	var burst: bool = Passives.has("shatter") and _frozen_left > 0.0
+	var burst: bool = Passives.has("shatter") and is_frozen()
 	var fire: bool = Passives.has("wildfire") and ailments.is_burning()
 	if not burst and not fire:
 		return
@@ -538,6 +565,7 @@ func _hit_damage() -> float:
 
 func _strike_damage() -> float:
 	var damage: float = _hit_damage() * Tuning.monster_kinds[kind].damage * Tuning.monster_ranks[rank].damage
+	damage *= 1.0 - (Tuning.blind_less if _weak_left > 0.0 else 0.0)
 	return damage * Tuning.savage_damage if abilities.has("Savage") else damage
 
 

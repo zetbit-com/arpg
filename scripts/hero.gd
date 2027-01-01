@@ -5,6 +5,7 @@ extends CharacterBody3D
 const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
 const LightningRod := preload("res://scripts/lightning_rod.gd")
+const Crystal := preload("res://scripts/crystal.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
@@ -48,6 +49,13 @@ var _slash: MeshInstance3D
 var _slash_material: StandardMaterial3D
 var _attack_left := 0.0       # time until the next swing is allowed
 var _windup_left := -1.0      # time until the current swing lands, -1 = none
+var _step := 0                # three hits in a row
+var _step_skill := ""
+var _step_at := -10000
+var _shots := 0
+var _walk_free := 0.0         # how fast he walks during a skill that lets him
+var _way_walked := 0.0
+var _spin_left := 0.0
 var _draw := {}               # Snipe: the bow is being drawn
 var _draw_ring: MeshInstance3D
 # One entry per ability bar slot:
@@ -121,6 +129,9 @@ func _physics_process(delta: float) -> void:
 	_model.visible = _safe_left <= 0.0 or fmod(_safe_left, 0.24) < 0.17   # blinks while safe
 	_recover(delta)
 	_show_buffs(delta)
+	if _spin_left > 0.0:
+		_spin_left -= delta
+		_model.rotation.y += delta * 26.0
 	Gems.mind_full = mana >= max_mana() * Tuning.support_zenith_mana
 	_attack_left -= delta
 	for slot in _held.size():
@@ -341,12 +352,42 @@ func _use_skills() -> void:
 		return
 
 
-# --- Snipe: hold, and let go at the right moment ---
+## Every third use in a row of some skills is stronger.
+func _count_steps(spell: String, stats: Dictionary) -> void:
+	if stats.third.is_empty():
+		return
+	_step = 1 if _step_skill != spell or Time.get_ticks_msec() - _step_at > Tuning.combo_time * 1000 else _step + 1
+	_step_skill = spell
+	_step_at = Time.get_ticks_msec()
+	if _step < 3:
+		return
+	_step = 0
+	_change(stats, stats.third)
+
+
+## "more" multiplies the damage, everything else is set.
+func _change(stats: Dictionary, changes: Dictionary) -> void:
+	for key: String in changes:
+		if key == "more":
+			stats.damage *= changes.more
+		elif key in ["reach", "blast"]:
+			stats[key] = maxf(stats[key], changes[key])
+		else:
+			stats[key] = changes[key]
+
+
+## Metres walked in the last second and a half, for Momentum.
+func just_walked() -> float:
+	return _way_walked
+
+
+# --- Snipe and others: hold, and let go at the right moment ---
 
 func _start_draw(skill: String, slot: int) -> void:
 	var stats := Gems.spell_stats(skill)
 	_draw = {"skill": skill, "slot": slot, "time": 0.0, "need": stats.time, "window": stats.window, "stats": stats, "told": false}
-	_point_weapon(stats.time + 3.0)
+	if Gear.weapon_type() in ["bow", "crossbow"]:
+		_point_weapon(stats.time + 3.0)
 	Sound.play("shade")
 	if _draw_ring == null:
 		var torus := TorusMesh.new()
@@ -378,6 +419,14 @@ func _keep_drawing(delta: float) -> void:
 	if golden:
 		changes = {"damage": _draw.stats.damage * (1.0 + _draw.stats.in_time), "sure": true, "shatter": Tuning.snipe_shatter, "burst": Tuning.snipe_burst}
 		Effects.burst(get_parent(), _hand_spot(), Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.1, 0.0), 14, 6.0, 0.14, 0.35)
+	if _draw.skill != "snipe":
+		changes.erase("shatter")
+		changes.erase("burst")
+		changes.erase("sure")
+	if done >= 1.0:
+		_change(changes, _draw.stats.full)
+	if golden:
+		_change(changes, _draw.stats.golden)
 	var skill: String = _draw.skill
 	_stop_drawing()
 	_cast(skill, changes)
@@ -587,6 +636,10 @@ func _cast(spell: String, changes := {}) -> void:
 	Gems.note_element(spell)
 	var stats := Gems.spell_stats(spell)
 	stats.merge(changes, true)
+	_count_steps(spell, stats)
+	if stats.life_cost > 0.0:
+		health = maxf(health - max_health() * stats.life_cost, 1.0)
+	_walk_free = stats.walk
 	stats.spot = _reachable(_aim_spot, stats.range)
 	_attack_left = stats.time
 	Skills.start_wait(spell, stats.wait)
@@ -598,8 +651,16 @@ func _cast(spell: String, changes := {}) -> void:
 	Triggers.fire("cast", stats.spot, null, stats)
 	if stats.form != "strike":
 		Passives.attacked()
+	Skills.note_use(spell)
 	if stats.role in ["move", "buff"] or stats.form == "minion":
 		return
+	if stats.double > 0:    # Double Barrel
+		_shots += 1
+		if _shots % int(stats.double) == 0:
+			var second := stats.duplicate(true)
+			create_tween().tween_callback(func() -> void:
+				if not is_dead():
+					_release(spell, second)).set_delay(0.13)
 	if Passives.casts_twice():
 		var twin := stats.duplicate(true)
 		create_tween().tween_callback(func() -> void:
@@ -629,14 +690,16 @@ func _release(skill: String, stats: Dictionary) -> void:
 	if weapon in ["bow", "crossbow"] and stats.form != "buff":
 		_point_weapon(stats.time)
 	elif weapon in ["sword", "dagger"] and stats.form != "buff":
-		_swing_weapon(stats.role != "basic" and skill in ["quake", "fissure"])
+		_swing_weapon(skill == "charged")
 	else:
 		_raise_hand(skill, stats.color, stats.time)
 	match stats.form:
 		"buff": _show_shout(skill, stats)
 		"move": pass
-		"ring", "comet", "area", "rod":
-			var middle: Vector3 = chest if stats.form == "ring" else stats.spot
+		"ring", "comet", "area", "rod", "crystals":
+			var middle: Vector3 = chest if stats.form == "ring" else (global_position if stats.here else stats.spot)
+			if stats.look == "spin":
+				_spin_left = 0.26
 			if stats.ahead > 0.0:
 				middle = _before_wall(global_position, _aim * stats.ahead)
 			for place in _blast_places(stats, middle):
@@ -703,6 +766,13 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 			var rod := LightningRod.new()
 			rod.owner_hero = self
 			_add(rod, stats, spot)
+		"crystals":   # a curved wall across the way
+			for i: int in stats.count:
+				var turn: float = (i - (stats.count - 1) / 2.0) * 0.32
+				var place := _before_wall(spot - way * 2.6, way.rotated(Vector3.UP, turn) * 2.9)
+				var crystal := Crystal.new()
+				crystal.owner_hero = self
+				_add(crystal, stats, Vector3(place.x, 0, place.z))
 		"minion": _call_minions(stats, spot)
 		"none": pass
 
@@ -1070,11 +1140,12 @@ func _walk_wish() -> Vector3:
 func _move(delta: float) -> void:
 	var speed: float = walk_speed()
 	if _attack_left > 0.0 or not _draw.is_empty():
-		speed *= Tuning.attack_move_factor
+		speed *= Tuning.attack_move_factor if _walk_free <= 0.0 or not _draw.is_empty() else _walk_free
 	velocity = velocity.move_toward(_walk_wish() * speed, Tuning.hero_acceleration * delta)
 	move_and_slide()
 	global_position.y = 0.0
 	_walked += get_real_velocity().length() * delta
+	_way_walked = move_toward(_way_walked, get_real_velocity().length() * 1.5, delta * 12.0)
 	if _walked > Tuning.walk_step:
 		_walked = 0.0
 		Triggers.fire("walk", global_position, null, {})
@@ -1151,6 +1222,8 @@ func _lift_weapon() -> void:
 func _land_attack() -> void:
 	var stats := _swing
 	_show_slash()
+	if stats.look == "spikes":
+		_show_spikes(stats)
 	var half := deg_to_rad(stats.angle) / 2.0
 	var found: Array[Node3D] = []
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
@@ -1174,6 +1247,15 @@ func _land_attack() -> void:
 	Passives.attacked()
 	if not found.is_empty():
 		get_viewport().get_camera_3d().shake()
+
+
+## Perforate: spikes out of the ground in front.
+func _show_spikes(stats: Dictionary) -> void:
+	for i in 3:
+		for side: int in range(-i, i + 1):
+			var spot := _before_wall(global_position, _aim.rotated(Vector3.UP, side * deg_to_rad(stats.angle) / 7.0) * stats.reach * (0.35 + i * 0.28))
+			Effects.spikes(get_parent(), Vector3(spot.x, 0, spot.z), 0.4, 2, 0.55 + i * 0.1, Color(0.72, 0.66, 0.62))
+	Effects.dust(get_parent(), global_position + _aim * 1.5, 5, 3.0)
 
 
 func _strike_score(enemy: Node3D) -> float:
