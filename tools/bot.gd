@@ -18,7 +18,7 @@ func equip(cls: String, level: int) -> void:
 			for r in it.stats: s += {"spell": 2.0, "health": 1.5, "health_percent": 1.5, "weapon_percent": 2.0, "phys": 1.2, "armour": 1.0}.get(r.id, 0.4) * (8 - r.tier)
 			if s > score: score = s; best = it
 		Gear.worn[slot] = best
-	var ids := List.SKILLS.keys().filter(func(i): return List.SKILLS[i].weapon == Tuning.classes[cls].weapon)
+	var ids := List.SKILLS.keys().filter(func(i): return Skills.made_for(i, Tuning.classes[cls].weapon))
 	ids.sort_custom(func(a, z): return int(List.SKILLS[a].form == "minion") > int(List.SKILLS[z].form == "minion"))
 	Gems.skill_slots = [{}, {}, {}, {}, {}]
 	var many := clampi(1 + level / 4, 1, 5); var picked := []
@@ -58,7 +58,7 @@ func play(cls: String, level: int, limit := 200.0) -> String:
 			var g: float = e.global_position.distance_to(hero.global_position)
 			if e.is_chasing() and g < gap and not hero._wall_between(e): gap = g; best = e
 		while at < map.path.size() - 1 and map.path[at].distance_to(hero.global_position) < 3.0: at += 1
-		var melee: bool = Gear.weapon_type() in ["sword", "dagger"]
+		var melee: bool = Gear.weapon_type() in Gems.MELEE
 		var goal: Vector3 = map.next_step(hero.global_position, map.path[at])
 		if best:
 			var to: Vector3 = best.global_position - hero.global_position
@@ -75,6 +75,8 @@ func play(cls: String, level: int, limit := 200.0) -> String:
 					if st.form == "minion" and hero.my_minions(st.look).size() >= st.most: continue
 					if st.role == "move" and (gap < 4.0) == melee: continue
 					if st.form == "ring" and gap > st.blast: continue
+					if st.combo_need > (Skills.buffs["combo"].count if Skills.buffs.has("combo") else 0): continue
+					if st.form == "tame" or (st.form == "area" and st.here and gap > st.blast): continue
 					if st.form == "strike" and gap > st.reach + 0.5: continue
 					hero.mana -= st.mana; hero._cast(s.id); cast = true; break
 				if not cast and (not melee or gap < 3.0): hero._attack()

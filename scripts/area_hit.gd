@@ -201,6 +201,16 @@ func _show() -> void:
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(1.0, 0.15, 0.1), Color(0.5, 0.0, 0.0, 0.3), 16, 8.0, 0.2, 0.5, 14.0)
 			Effects.wave(world, here, wide, Color(1.5, 0.2, 0.2, 0.9), 0.25)
 			Effects.mark(world, here, wide * 0.7, Color(0.4, 0.02, 0.02, 0.5), 2.5)
+		"moon":
+			Sound.play("frost")
+			for i in 2:
+				Effects.spark(world, here + Vector3(0.2 * i, 8.0, -0.5), here + Vector3(0.2 * i, 0.1, 0))
+			Effects.burst(world, here + Vector3.UP * 0.3, Color(0.92, 0.96, 1.0), Color(0.6, 0.75, 1.0, 0.0), 12, 5.0, 0.15, 0.5)
+			Effects.wave(world, here, wide, Color(1.1, 1.3, 1.8, 0.95), 0.3)
+			Effects.flash(world, here + Vector3.UP, Color(0.7, 0.8, 1.0), wide * 3.0)
+		"ring":
+			Effects.wave(world, here + Vector3.UP * 0.3, wide, Color(1.7, 1.3, 0.5, 0.95), 0.32)
+			Effects.wave(world, here + Vector3.UP * 0.3, wide * 0.65, Color(1.6, 1.4, 0.8, 0.7), 0.28)
 		"sick":
 			Sound.play("poison")
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.6, 1.0, 0.65), Color(0.2, 0.5, 0.3, 0.0), 14, 4.0, 0.24, 0.7, 1.0)

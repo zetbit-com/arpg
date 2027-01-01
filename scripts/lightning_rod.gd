@@ -1,4 +1,5 @@
 extends Node3D
+## Things that stay and answer: Lightning Rod (other lightning), the pillar of Earthshatter (slams and cries), Tempest Bell (melee hits).
 ## Lightning Rod: an arrow falls from the sky and stays in the ground. Each time other lightning hits a monster
 ## close to it (see Triggers.strike), it bursts too. Only the rods of the own hero do damage.
 
@@ -11,6 +12,7 @@ var owner_hero: Node3D
 var _fall := 0.4
 var _left := 8.0
 var _rest := 0.0
+var _ringing := 0.0
 var _bursts := 0
 var _arrow: Node3D
 var _glow: MeshInstance3D
@@ -25,6 +27,12 @@ func _ready() -> void:
 	_left = stats.life
 	_arrow = Node3D.new()
 	add_child(_arrow)
+	if stats.wakes == "slam":
+		_build_pillar()
+		return
+	if stats.wakes == "strike":
+		_build_bell()
+		return
 	Shapes.part(_arrow, "stick", Vector3(0, 0.75, 0), Vector3(0.06, 0.75, 0.06), Shapes.paint(Color(0.45, 0.42, 0.55)))
 	for i in 3:
 		Shapes.part(_arrow, "box", Vector3(0, 0.95 + i * 0.16, 0), Vector3(0.26 - i * 0.05, 0.03, 0.26 - i * 0.05), Shapes.paint(Color(0.80, 0.68, 0.35)))
@@ -43,6 +51,26 @@ func _ready() -> void:
 	add_child(_ring)
 
 
+func _build_pillar() -> void:
+	var rock := Shapes.paint(Color(0.55, 0.45, 0.36))
+	Shapes.part(_arrow, "stone", Vector3(0, 0.7, 0), Vector3(0.5, 0.9, 0.5), rock, Vector3(8, 20, -6))
+	Shapes.part(_arrow, "stone", Vector3(0.25, 0.4, 0.2), Vector3(0.35, 0.5, 0.35), rock, Vector3(-10, 50, 14))
+	_glow = Shapes.part(_arrow, "stone", Vector3(0, 1.35, 0), Vector3(0.28, 0.45, 0.28), Shapes.paint(Color(0.72, 0.60, 0.46)), Vector3(4, 70, 8))
+	_fall = 0.0
+	_arrow.scale = Vector3(1, 0.05, 1)
+	create_tween().tween_property(_arrow, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Effects.dust.call_deferred(get_parent(), position, 7, 3.0)
+
+
+func _build_bell() -> void:
+	var bronze := Shapes.paint(Color(0.82, 0.58, 0.24))
+	Shapes.part(_arrow, "cone", Vector3(0, 0.95, 0), Vector3(0.85, 0.95, 0.85), bronze)
+	Shapes.part(_arrow, "ball", Vector3(0, 1.35, 0), Vector3(0.55, 0.5, 0.55), bronze)
+	Shapes.part(_arrow, "stick", Vector3(0, 0.12, 0), Vector3(0.92, 0.1, 0.92), Shapes.paint(Color(0.95, 0.74, 0.28)))
+	_glow = Shapes.part(_arrow, "ball", Vector3(0, 1.92, 0), Vector3.ONE * 0.16, Shapes.paint(Color(0.95, 0.74, 0.28)))
+	_arrow.position.y = 9.0
+
+
 func _physics_process(delta: float) -> void:
 	_rest -= delta
 	if _fall > 0.0:
@@ -52,14 +80,19 @@ func _physics_process(delta: float) -> void:
 			_land()
 		return
 	_left -= delta
-	_glow.scale = Vector3.ONE * (0.14 + 0.03 * sin(_left * 11.0))
-	_ring.visible = _left > 1.5 or fmod(_left, 0.3) > 0.12
+	if stats.wakes == "shock":
+		_glow.scale = Vector3.ONE * (0.14 + 0.03 * sin(_left * 11.0))
+	else:
+		_arrow.rotation.z = sin(_left * 26.0) * _ringing * 0.16
+		_ringing = move_toward(_ringing, 0.0, delta * 2.0)
+	if _ring:
+		_ring.visible = _left > 1.5 or fmod(_left, 0.3) > 0.12
 	if _left <= 0.0:
 		go()
 
 
 func _land() -> void:
-	Sound.play("arrow")
+	Sound.play("arrow" if stats.wakes == "shock" else "slam")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.2, Color(0.9, 0.9, 1.0), Color(0.5, 0.5, 1.0, 0.0), 8, 4.0, 0.12, 0.4)
 	_burst(1.0)
 
@@ -67,7 +100,15 @@ func _land() -> void:
 ## Other lightning is close. All rods of a cast answer, each with its own short pause.
 func pulse() -> void:
 	if _rest <= 0.0 and _fall <= 0.0 and mine:
-		_burst(stats.pulse)
+		_ringing = 1.0
+		var part: float = stats.pulse
+		if stats.wakes == "strike":
+			Sound.play("socket")
+			if stats.ruthless > 0.0 and _bursts % 3 == 2:
+				part *= 1.0 + stats.ruthless
+			if stats.pulse_rage > 0.0:
+				Skills.add_rage(stats.pulse_rage)
+		_burst(part)
 		_bursts += 1
 		if _bursts >= stats.bursts:   # used up
 			_left = minf(_left, 0.15)
@@ -79,7 +120,9 @@ func _burst(part: float) -> void:
 		return
 	var made := stats.duplicate()
 	made.form = "area"
-	made.look = "shock"
+	made.look = {"shock": "shock", "slam": "quake", "strike": "ring"}[stats.wakes]
+	made.blast = stats.blast * (1.9 if stats.wakes == "slam" else 1.0)
+	made.here = false
 	made.damage *= part
 	made.delay = 0.0
 	made.projectiles = 1

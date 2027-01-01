@@ -57,6 +57,13 @@ var _shots := 0
 var _walk_free := 0.0         # how fast he walks during a skill that lets him
 var _way_walked := 0.0
 var _spin_left := 0.0
+var _flick := {}
+var _all_walked := 0.0
+var _volt_at := 0.0
+var _shape_kind := ""
+var _shape_left := 0.0
+var _shape_look: Node3D
+var _weapon_shown := "staff"
 var _draw := {}               # Snipe: the bow is being drawn
 var _draw_ring: MeshInstance3D
 # One entry per ability bar slot:
@@ -121,6 +128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_leave_prints()
+	if _shape_kind != "":
+		_shape_left -= delta
+		if _shape_left <= 0.0 or is_dead():
+			_take_shape("", 0.0)
 	if player != 0:
 		_follow_news(delta)
 		return
@@ -130,6 +141,9 @@ func _physics_process(delta: float) -> void:
 	_model.visible = _safe_left <= 0.0 or fmod(_safe_left, 0.24) < 0.17   # blinks while safe
 	_recover(delta)
 	_show_buffs(delta)
+	_all_walked += get_real_velocity().length() * delta
+	if not _flick.is_empty():
+		_flicker(delta)
 	if _spin_left > 0.0:
 		_spin_left -= delta
 		_model.rotation.y += delta * 26.0
@@ -338,6 +352,13 @@ func _use_skills() -> void:
 			continue
 		if Skills.wait_left(skill) > 0.0:
 			continue
+		var combo: int = Skills.buffs["combo"].count if Skills.buffs.has("combo") else 0
+		if Tuning.skills.has(skill) and Tuning.skills[skill].get("combo_need", 0) > combo:
+			if no_mana_left <= 0.0:
+				Gems.message.emit("%s needs %d melee hits first" % [Skills.NAMES[skill], Tuning.skills[skill].combo_need])
+				Sound.play("no_mana")
+			no_mana_left = 0.4
+			continue
 		if not can_pay(skill):
 			if no_mana_left <= 0.0:
 				Sound.play("no_mana")
@@ -351,6 +372,188 @@ func _use_skills() -> void:
 		else:
 			_cast(skill)
 		return
+
+
+## What charges, waiting, walking and some supports add to this one use.
+func _prepare(spell: String, stats: Dictionary) -> void:
+	if stats.combo_need > 0:
+		Skills.buffs.erase("combo")
+	if stats.uses_charges != "":
+		var used := Skills.take_charges(stats.keep_charges)
+		stats[stats.uses_charges] += used * (2 if stats.uses_charges == "count" else 1)
+	if stats.ruthless > 0.0 and stats.form != "rod":
+		_shots += 1
+		if _shots % 3 == 0:
+			stats.damage *= 1.0 + stats.ruthless
+			stats.stun = maxf(stats.stun, 0.8) * 2.0
+	if stats.fist > 0.0 and Skills.since_used("fist") > 5.0:    # Fist of War
+		Skills.note_use("fist")
+		stats.damage *= 1.0 + stats.fist
+		stats.blast *= 1.4
+		Effects.wave(get_parent(), global_position, 2.2, Color(1.8, 0.9, 0.3, 0.95), 0.3)
+	if stats.volt > 0.0:
+		var full := clampf((_all_walked - _volt_at) / 10.0, 0.0, 1.0)
+		_volt_at = _all_walked
+		stats.damage *= 1.0 + stats.volt * full
+		stats.strikes += roundi(2.0 * full)
+	if stats.salvo > 0:
+		stats.projectiles += mini(int(Skills.since_used(spell)), stats.salvo)
+	if stats.step_in > 0.0:
+		_step_in(stats.step_in)
+	if spell == "twister":    # takes the power of the whirlwind it is thrown in
+		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
+			if whirl.mine and whirl.touches(global_position, 0.5):
+				stats.damage *= 1.0 + 0.7 * whirl.stage
+				stats.projectiles += 1
+				stats.big = 1.35
+				whirl.remove_from_group("whirls")
+				whirl._left = 0.0
+				break
+
+
+## A quick dash to the next monster in front.
+func _step_in(far: float) -> void:
+	var best: Node3D = null
+	var score := INF
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position - global_position
+		gap.y = 0.0
+		var angle := _aim.angle_to(gap)
+		if gap.length() > far or angle > 0.9 or _wall_between(enemy):
+			continue
+		if gap.length() + angle * 3.0 < score:
+			score = gap.length() + angle * 3.0
+			best = enemy
+	if best == null:
+		return
+	var way := best.global_position - global_position
+	way.y = 0.0
+	_aim = way.normalized()
+	_model.rotation.y = atan2(-_aim.x, -_aim.z)
+	var step: float = way.length() - 1.2 - best.body_radius()
+	if step > 0.3:
+		Effects.dust(get_parent(), global_position, 4, 2.5)
+		var goal := _before_wall(global_position, _aim * step)
+		create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(self, "global_position", Vector3(goal.x, 0, goal.z), 0.05)
+
+
+## Flicker Strike: from monster to monster.
+func _flicker(delta: float) -> void:
+	_flick.wait -= delta
+	if _flick.wait > 0.0:
+		return
+	_flick.wait = 0.09
+	var stats: Dictionary = _flick.stats
+	var best: Node3D = null
+	var score := INF
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position.distance_to(global_position) + (30.0 if enemy == _flick.last else 0.0)
+		if gap < score and enemy.global_position.distance_to(global_position) < stats.range and not _wall_between(enemy):
+			score = gap
+			best = enemy
+	if best == null or _flick.left <= 0:
+		_flick = {}
+		return
+	_flick.left -= 1
+	_flick.last = best
+	_safe_left = maxf(_safe_left, 0.14)
+	Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.9, 0.8, 1.0, 0.9), Color(0.5, 0.3, 0.9, 0.0), 6, 2.5, 0.22, 0.3, -1.0)
+	var side := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	var spot := _before_wall(best.global_position, side * (1.1 + best.body_radius()))
+	Effects.spark(get_parent(), global_position + Vector3.UP, Vector3(spot.x, 1.0, spot.z))
+	global_position = Vector3(spot.x, 0, spot.z)
+	reset_physics_interpolation()
+	_aim = (best.global_position - global_position).normalized()
+	_model.rotation.y = atan2(-_aim.x, -_aim.z)
+	_swing_weapon(false)
+	Sound.play("stab")
+	Triggers.strike(best, stats, _aim * stats.knockback)
+	Skills.add_combo()
+
+
+## A slam or a cry close to the pillars of Earthshatter.
+func _wake_pillars(spot: Vector3, far: float) -> void:
+	var near := get_tree().get_nodes_in_group("rods").filter(func(one: Node3D) -> bool:
+		return one.owner_hero == self and one.stats.wakes == "slam" and minf(one.global_position.distance_to(spot), one.global_position.distance_to(global_position)) < far + 1.0)
+	get_tree().create_timer(0.2, false).timeout.connect(func() -> void:
+		for one: Variant in near:
+			if is_instance_valid(one):
+				one.pulse())
+
+
+# --- Tame Beast ---
+
+func _tame(stats: Dictionary) -> void:
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if enemy.rank == "rare" and not enemy.is_in_group("boss") and enemy.global_position.distance_to(stats.spot) < stats.blast + enemy.body_radius():
+			enemy.set_meta("tame", Time.get_ticks_msec() + 12000)
+			Effects.trail(enemy, Color(0.5, 1.0, 0.55, 0.9), Color(0.2, 0.7, 0.4, 0.0), 14, 0.18, 0.8, 2.0).position.y = 1.0
+			Effects.wave(get_parent(), enemy.global_position, 2.0, Color(0.6, 1.5, 0.7, 0.95), 0.4)
+			Gems.message.emit("Kill it in the next 12 seconds to tame it")
+			return
+	if Skills.beast.is_empty():
+		Gems.message.emit("Point at a rare monster (yellow ring) to tame it")
+		return
+	call_beast()
+
+
+func tamed(enemy: Node3D) -> void:
+	Skills.beast = {"look": enemy.look, "size": enemy.size, "color": enemy.body_color, "abilities": enemy.abilities.duplicate(), "kind": enemy.kind}
+	Skills.assign(0, Skills.slots[0])   # saves it
+	Gems.message.emit("You tamed a %s %s!" % [" ".join(enemy.abilities), enemy.kind.capitalize()])
+	Sound.play("level_up")
+	call_beast.call_deferred()
+
+
+func call_beast() -> void:
+	var stats := Gems.spell_stats("tamebeast")
+	stats.form = "minion"
+	stats.beast = Skills.beast
+	stats.health *= 3.0 * (1.5 if Skills.beast.abilities.has("Sturdy") else 1.0)
+	stats.damage *= Tuning.savage_damage if Skills.beast.abilities.has("Savage") else 1.0
+	stats.pace *= Tuning.swift_speed if Skills.beast.abilities.has("Swift") else 1.0
+	spawn(stats, global_position + _aim * 1.5, _aim)
+
+
+# --- Puddles and whirlwinds that a skill leaves ---
+
+func make_pool(stats: Dictionary, spot: Vector3) -> void:
+	for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
+		if stats.pool.look == "whirl" and whirl.owner_hero == self and whirl.touches(spot, 0.3):
+			whirl.grow()
+			return
+	var made := stats.duplicate()
+	made.merge(stats.pool, true)
+	made.base = maxf(stats.pool.damage, 0.02)
+	made.merge({"form": "zone", "pool": {}, "damage": stats.damage * made.base, "depth": 1, "along": 0.0, "here": false, "blast": stats.blast * (1.25 if stats.pool.look == "oil" else 1.0)}, true)
+	spawn(made, spot, _aim)
+
+
+# --- Other shapes of the Druid ---
+
+func _take_shape(kind: String, time: float) -> void:
+	_shape_left = time
+	if _shape_kind == kind:
+		return
+	_shape_kind = kind
+	if _shape_look:
+		_shape_look.queue_free()
+		_shape_look = null
+	_looks.visible = kind == ""
+	_show_weapon_again()
+	if kind == "":
+		return
+	_sword_pivot.visible = false
+	_staff_rig.visible = false
+	_shape_look = HeroLooks.beast(kind)
+	_model.add_child(_shape_look)
+	Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 1.0, 0.5), Color(0.3, 0.6, 0.2, 0.0), 14, 4.5, 0.22, 0.5)
+
+
+func _show_weapon_again() -> void:
+	var weapon: String = _weapon_shown
+	_staff_rig.visible = weapon == "staff"
+	_sword_pivot.visible = weapon != "staff"
 
 
 ## Every third use in a row of some skills is stronger.
@@ -655,6 +858,7 @@ func _cast(spell: String, changes := {}) -> void:
 	var stats := Gems.spell_stats(spell)
 	stats.merge(changes, true)
 	_count_steps(spell, stats)
+	_prepare(spell, stats)
 	if stats.life_cost > 0.0:
 		health = maxf(health - max_health() * stats.life_cost, 1.0)
 	_walk_free = stats.walk
@@ -666,6 +870,17 @@ func _cast(spell: String, changes := {}) -> void:
 		Skills.start_buff(spell, stats)
 	elif stats.form == "move":
 		_start_dash(stats)
+	elif stats.form == "flicker":
+		_flick = {"left": int(stats.count), "wait": 0.0, "stats": stats, "last": null}
+	elif stats.form == "tame":
+		_tame(stats)
+	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
+		var fire := stats.duplicate()
+		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
+		fire.chased = []
+		get_tree().create_timer(0.16, false).timeout.connect(Triggers._cast_now.bind(fire, global_position, _aim, 0, Net.map_seed))
+	if stats.slam:
+		_wake_pillars(stats.spot if stats.form != "buff" else global_position, 3.0 if stats.form != "buff" else 7.0)
 	Triggers.fire("cast", stats.spot, null, stats)
 	if stats.form != "strike":
 		Passives.attacked()
@@ -711,22 +926,26 @@ func _release(skill: String, stats: Dictionary) -> void:
 		Sound.play(SkillList.SOUNDS[skill])
 	var weapon: String = SkillList.SKILLS[skill].weapon if SkillList.SKILLS.has(skill) else SkillList.BASICS.find_key(skill)
 	var chest := global_position + Vector3.UP * CHEST_HEIGHT
+	if stats.shape != "":
+		_take_shape(stats.shape, stats.life if stats.form == "buff" else maxf(stats.time + 0.45, 0.7))
 	if stats.form == "strike":
 		_start_attack(stats)
 		return
 	if weapon in ["bow", "crossbow"] and stats.form != "buff":
 		_point_weapon(stats.time)
-	elif weapon in ["sword", "dagger"] and stats.form != "buff":
+	elif weapon in Gems.MELEE and stats.form != "buff":
 		_swing_weapon(skill == "charged")
 	else:
 		_raise_hand(skill, stats.color, stats.time)
 	match stats.form:
 		"buff": _show_shout(skill, stats)
-		"move": pass
+		"move", "flicker", "tame": pass
 		"ring", "comet", "area", "rod", "crystals", "wall", "zone":
 			var middle: Vector3 = chest if stats.form == "ring" and not stats.remote else (global_position if stats.here else stats.spot)
 			if stats.look == "spin":
 				_spin_left = 0.26
+			if stats.here and not stats.pool.is_empty() and player == 0:
+				make_pool.call_deferred(stats, global_position)
 			if stats.ahead > 0.0:
 				middle = _before_wall(global_position, _aim * stats.ahead)
 			for place in _blast_places(stats, middle):
@@ -776,6 +995,7 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 				area.ignore = ignore if not stats.look in ["cloud", "gas", "burning"] else null
 				_add(area, stats, place)
 		"line":
+			var last := spot
 			for k: int in stats.steps:
 				var step: Vector3 = way * (1.7 + k * stats.blast * 1.05)
 				var place := _before_wall(spot, step)
@@ -784,8 +1004,22 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 				var part := stats.duplicate()
 				part.delay = 0.08 + k * 0.05
 				_add(AreaHit.new(), part, place)
+				last = place
+			if stats.wakes == "slam" and stats.most > 1 and stats.depth == 0:    # Earthshatter: a pillar at the end
+				var pillar := stats.duplicate()
+				pillar.form = "rod"
+				_make(pillar, Vector3(last.x, 0, last.z), way)
+			if stats.jagged > 0.0:
+				var rocks := Zone.new()
+				var sharp := stats.duplicate()
+				sharp.merge({"look": "jagged", "damage": stats.damage * stats.jagged, "life": 4.0, "every": 0.5, "depth": 1}, true)
+				rocks.thick = stats.blast * 0.8
+				rocks.points.clear()
+				for k: int in stats.steps:
+					rocks.points.append(way * (1.7 + k * stats.blast * 1.05))
+				_add(rocks, sharp, Vector3(spot.x, 0, spot.z))
 		"rod":
-			var rods := get_tree().get_nodes_in_group("rods").filter(func(one: Node3D) -> bool: return one.owner_hero == self)
+			var rods := get_tree().get_nodes_in_group("rods").filter(func(one: Node3D) -> bool: return one.owner_hero == self and one.stats.id == stats.id)
 			if rods.size() >= stats.most:
 				rods[0].go()
 			var rod := LightningRod.new()
@@ -804,6 +1038,17 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 				else:
 					for i in 5:
 						zone.points.append(side * (i - 2) * 1.35)
+			elif stats.along > 0.0:    # Entangle: from the hero on
+				zone.points.clear()
+				var start := global_position - spot
+				start.y = 0.0
+				for i in int(stats.along / 1.4):
+					var step := way * (1.6 + i * 1.4)
+					if _before_wall(global_position, step).distance_to(global_position) < step.length() - 0.2:
+						break
+					zone.points.append(start + step)
+				if zone.points.is_empty():
+					zone.points.append(start)
 			_add(zone, stats, Vector3(spot.x, 0, spot.z))
 		"crystals":   # a curved wall across the way
 			for i: int in stats.count:
@@ -854,6 +1099,11 @@ func _start_dash(stats: Dictionary) -> void:
 		_release_part(stats, "shot", _hand_spot())
 	elif stats.style in ["blink", "rocket"]:
 		_release_part(stats, "area", global_position)
+	elif stats.style == "twoslams":
+		goal = _before_wall(global_position, _aim * stats.range)
+		_release_part(stats, "area", _before_wall(global_position, _aim * 1.3))
+	elif stats.style == "spinmove":
+		goal = _before_wall(global_position, _aim * stats.range)
 	Passives.rolled_at = Time.get_ticks_msec()
 	_dash = {"stats": stats, "from": global_position, "to": Vector3(goal.x, 0, goal.z), "left": maxf(stats.fly, 0.01), "time": maxf(stats.fly, 0.01)}
 	collision_layer = 0
@@ -877,6 +1127,12 @@ func _fly(delta: float) -> void:
 	var done := clampf(1.0 - _dash.left / _dash.time, 0.0, 1.0)
 	global_position = _dash.from.lerp(_dash.to, done)
 	_hop(delta)
+	if _dash.stats.style == "spinmove":
+		_model.rotation.y += delta * 28.0
+		_dash.next = _dash.get("next", 0.0) - delta
+		if _dash.next <= 0.0:
+			_dash.next = 0.12 * clampf(_dash.stats.time / 0.25, 0.5, 1.5)
+			_release_part(_dash.stats, "area", global_position)
 	if done < 1.0:
 		return
 	var stats: Dictionary = _dash.stats
@@ -890,6 +1146,16 @@ func _fly(delta: float) -> void:
 		reset_physics_interpolation()
 	if stats.style in ["blink", "leap", "rocket"]:
 		_release_part(stats, "area", global_position)
+	elif stats.style == "twoslams":
+		var hard := stats.duplicate()
+		hard.damage *= 2.0
+		hard.blast *= 1.25
+		_release_part(hard, "area", global_position)
+		_wake_pillars(global_position, 3.0)
+	elif stats.style == "spinmove":
+		Skills.add_combo()
+		if stats.end_wave > 0.0:    # Wind Wave
+			Triggers._later(stats, "wave", "", stats.damage * stats.end_wave, stats.blast * 1.4, global_position)
 	elif stats.style == "dash":
 		_cut_through(from, stats)
 	if stats.bring:
@@ -927,14 +1193,18 @@ func _hop(delta: float) -> void:
 
 func _show_shout(skill: String, stats: Dictionary) -> void:
 	var world := get_parent()
-	Effects.wave(world, global_position, 5.0 if skill == "cry" else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
+	Effects.wave(world, global_position, 5.0 if skill in ["cry", "infernalcry"] else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
 	Effects.burst(world, global_position + Vector3.UP * 0.4, stats.color.lightened(0.5), Color(stats.color, 0.0), 26, 5.0, 0.16, 0.8, -1.0)
 	Effects.flash(world, global_position + Vector3.UP, stats.color, 8.0)
-	if skill == "cry" and player == 0:
+	if skill in ["cry", "infernalcry"] and player == 0:
 		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 			var gap := enemy.global_position - global_position
 			if gap.length() < 5.0:
 				enemy.take_hit(basic_damage() * 0.3, gap.normalized() * 13.0)
+				if stats.cry_rage > 0.0:
+					Skills.add_rage(stats.cry_rage)
+				if stats.cry_bleed > 0.0:
+					Triggers.add_dot(enemy, "bleed", Gear.weapon_damage() * stats.cry_bleed, 4.0)
 
 
 ## A ring at the feet as long as a buff is active.
@@ -1274,8 +1544,12 @@ func _land_attack() -> void:
 		if stats.splash > 0.0:
 			_splash(enemy, stats)
 		Triggers.strike(enemy, stats, push.normalized() * stats.knockback)
+	for bell: Node3D in get_tree().get_nodes_in_group("rods"):
+		if bell.stats.wakes == "strike" and bell.mine and bell.global_position.distance_to(global_position) < stats.reach + 1.0:
+			bell.pulse()
 	Passives.attacked()
 	if not found.is_empty():
+		Skills.add_combo()
 		get_viewport().get_camera_3d().shake()
 
 
@@ -1379,8 +1653,9 @@ func _show_weapon() -> void:
 
 
 func _hold(weapon: String) -> void:
-	_staff_rig.visible = weapon == "staff"
-	_sword_pivot.visible = weapon != "staff"
+	_weapon_shown = weapon
+	_staff_rig.visible = weapon == "staff" and _shape_kind == ""
+	_sword_pivot.visible = weapon != "staff" and _shape_kind == ""
 	if weapon != "staff" and _sword_look.name != weapon:
 		for old in _sword_look.get_children():
 			old.queue_free()

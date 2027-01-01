@@ -15,7 +15,8 @@ const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet",
 const KIND_COLORS := {"prefix": Color(0.6, 0.75, 1.0), "suffix": Color(0.6, 0.95, 0.75)}
 const WORST_TIER := 7
 const PLACES := 3   # an item can have 3 prefixes and 3 suffixes
-const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword", "bow": "Bow", "crossbow": "Crossbow", "dagger": "Dagger", "sceptre": "Sceptre"}
+const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword", "bow": "Bow", "crossbow": "Crossbow", "dagger": "Dagger", "sceptre": "Sceptre",
+		"mace": "Mace", "spear": "Spear", "quarterstaff": "Quarterstaff", "talisman": "Talisman"}
 const RARITY_NAMES := ["Normal", "Magic", "Rare", "Legendary"]
 const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3), Legendaries.COLOR]
 
@@ -32,7 +33,8 @@ const STAT_TEXT := {
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
 const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "bow": ["Flight", "String", "Song"], "crossbow": ["Bite", "Thunder", "Latch"],
-		"dagger": ["Sting", "Thorn", "Kiss"], "sceptre": ["Skull", "Will", "Call"], "staff": ["Branch", "Whisper", "Pillar"], "helmet": ["Crown", "Gaze", "Hood"],
+		"dagger": ["Sting", "Thorn", "Kiss"], "sceptre": ["Skull", "Will", "Call"], "staff": ["Branch", "Whisper", "Pillar"],
+		"mace": ["Crusher", "Anvil", "Fist"], "spear": ["Lance", "Needle", "Talon"], "quarterstaff": ["Pole", "Path", "Wheel"], "talisman": ["Root", "Totem", "Eye"], "helmet": ["Crown", "Gaze", "Hood"],
 		"amulet": ["Charm", "Knot", "Heart"], "chest": ["Shell", "Hide", "Ward"], "ring": ["Loop", "Band", "Coil"],
 		"gloves": ["Grip", "Claw", "Touch"], "belt": ["Cord", "Clasp", "Bind"], "boots": ["Step", "Trail", "March"]}
 

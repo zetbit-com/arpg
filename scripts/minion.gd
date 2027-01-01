@@ -27,7 +27,10 @@ func _ready() -> void:
 	_left = stats.life
 	health = stats.health
 	add_child(_model)
-	_build_skeleton()
+	if kind == "beast":
+		_build_beast()
+	else:
+		_build_skeleton()
 	_model.position.y = -1.7
 	create_tween().tween_property(_model, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Effects.burst.call_deferred(get_parent(), position + Vector3.UP * 0.2, Color(0.8, 0.9, 0.7), Color(0.4, 0.3, 0.6, 0.0), 12, 4.0, 0.16, 0.5)
@@ -135,8 +138,12 @@ func _run(delta: float, pace: float) -> void:
 		elif _wait <= 0.0:
 			_wait = stats.every
 			var tween := create_tween()
-			tween.tween_property(_arm, "rotation:x", 2.6, 0.08)
-			tween.tween_property(_arm, "rotation:x", 0.2, 0.09)
+			if kind == "beast":
+				tween.tween_property(_model, "rotation:x", -0.4, 0.08)
+				tween.tween_property(_model, "rotation:x", 0.0, 0.12)
+			else:
+				tween.tween_property(_arm, "rotation:x", 2.6, 0.08)
+				tween.tween_property(_arm, "rotation:x", 0.2, 0.09)
 			if mine:
 				Triggers.strike(_target, stats, gap.normalized() * 2.0)
 
@@ -161,6 +168,24 @@ func _lob(gap: Vector3) -> void:
 
 func _turn(way: Vector3, delta: float) -> void:
 	_model.rotation.y = lerp_angle(_model.rotation.y, atan2(-way.x, -way.z), 1.0 - exp(-14.0 * delta))
+
+
+## The looks of the monster that was tamed.
+func _build_beast() -> void:
+	var it: Dictionary = stats.beast
+	var paint := Shapes.new_paint(it.color)
+	_model.add_child(MonsterLooks.build(it.look, paint, it.size))
+	_arm = Node3D.new()
+	_model.add_child(_arm)
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.62
+	torus.outer_radius = 0.72
+	var ring := MeshInstance3D.new()
+	ring.mesh = torus
+	ring.position.y = 0.06
+	ring.material_override = Effects._see_through(Color(0.4, 1.0, 0.5, 0.8))
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_model.add_child(ring)
 
 
 func _build_skeleton() -> void:

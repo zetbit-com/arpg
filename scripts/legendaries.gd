@@ -88,7 +88,7 @@ const ITEMS := {
 			"does": {"on": "hit", "of": ["permafrost"], "chance": 0.35, "pause": 0.05, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 1.3, "blast": 2.2}},
 	"siegemaster": {"name": "Siegemaster's Helm", "slot": "helmet", "for": "hunter", "text": "Explosive Grenade throws 2 more grenades, and they explode 30% wider.",
 			"skills": {"grenade": {"projectiles": 2, "size": 30}}},
-	"powder": {"name": "Powder Hands", "slot": "gloves", "for": "hunter", "text": "You throw 3 Fire Grenades at once, next to each other.",
+	"powder": {"name": "Powder Hands", "slot": "gloves", "for": "hunter", "text": "You throw 3 Explosive Grenades at once, next to each other.",
 			"skills": {"grenade": {"cascade": true}}},
 	"cinderjump": {"name": "Cinderjump Boots", "slot": "boots", "for": "hunter", "text": "After Rocket Jump, 5 grenades explode around the place where you land.",
 			"does": {"on": "move", "do": "cast", "skill": "grenade", "form": "area", "look": "boom", "element": "fire", "ring_of": 5, "blast": 2.3, "damage": 1.7, "later": 0.3}},
@@ -121,6 +121,54 @@ const ITEMS := {
 			"does": {"on": "cast", "of": ["drain", "bonestorm"], "do": "cast", "form": "shot", "look": "wisp", "element": "cold", "projectiles": 3, "fan": 50.0, "homing": 420.0, "damage": 1.5, "speed": 15.0, "range": 16.0, "from_hero": true}},
 	"ossuary": {"name": "The Ossuary", "slot": "chest", "for": "summoner", "text": "You take 4% less damage for each of your minions, and they take 40% less damage.",
 			"gives": {"minion_guard": 40}, "key": "summoner_living"},
+	# --- Warrior ---
+	"mountainfist": {"name": "Mountainfist", "slot": "weapon", "for": "smith", "text": "Boneshatter's shockwave is 40% bigger, and it deals 30% more damage.",
+			"skills": {"boneshatter": {"size": 40, "more": 30}}},
+	"emberplate": {"name": "Emberplate", "slot": "chest", "for": "smith", "text": "When you are hit, the ground around you explodes in fire.",
+			"does": {"on": "hurt", "pause": 1.2, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 2.2, "blast": 3.4, "knockback": 10.0}},
+	"quakestep": {"name": "Quakestep", "slot": "boots", "for": "smith", "text": "While you run, the ground cracks behind you.",
+			"does": {"on": "walk", "do": "cast", "form": "area", "look": "quake", "damage": 1.2, "blast": 2.0, "from_hero": true}},
+	"hornofwar": {"name": "Horn of War", "slot": "amulet", "for": "smith", "text": "Infernal Cry and War Cry last 60% longer, and you deal 10% more damage.",
+			"gives": {"buff_time": 60, "all_damage": 10}},
+	"stonegrip": {"name": "Stonegrip", "slot": "gloves", "for": "smith", "text": "Every 3rd Mace Swing sends a crack through the ground.",
+			"does": {"on": "basic", "of": ["maul"], "nth": 3, "do": "cast", "form": "line", "look": "fissure", "steps": 6, "blast": 1.5, "damage": 1.8}},
+
+	# --- Huntress ---
+	"stormtalon": {"name": "Stormtalon", "slot": "weapon", "for": "huntress", "text": "Lightning Spear sends 4 more bolts and deals 20% more damage.",
+			"skills": {"lightningspear": {"strikes": 4, "more": 20}}},
+	"windmask": {"name": "Mask of the Wind", "slot": "helmet", "for": "huntress", "text": "Twister throws 1 more twister, and they are 25% stronger.",
+			"skills": {"twister": {"projectiles": 1, "more": 25}}},
+	"packmother": {"name": "Packmother's Collar", "slot": "amulet", "for": "huntress", "text": "Your companion deals 60% more damage and takes 25% less.",
+			"gives": {"minion_damage": 60, "minion_guard": 25}},
+	"galefeet": {"name": "Galefeet", "slot": "boots", "for": "huntress", "text": "When you land after a movement skill, 3 twisters fly out.",
+			"does": {"on": "move", "do": "cast", "form": "shot", "look": "twister", "projectiles": 3, "around": true, "speed": 7.0, "range": 13.0, "pierce": 999, "rehit": 0.45, "wander": 2.0, "catch": 1.0, "damage": 0.9}},
+	"skewer": {"name": "Skewer", "slot": "gloves", "for": "huntress", "text": "Every 4th Spear Thrust throws 3 spears.",
+			"does": {"on": "basic", "of": ["jab"], "nth": 4, "do": "cast", "form": "shot", "look": "spear", "element": "shock", "projectiles": 3, "fan": 14.0, "damage": 1.6, "speed": 27.0, "range": 15.0, "pierce": 2}},
+
+	# --- Monk ---
+	"thousandbells": {"name": "Thousand Bells", "slot": "weapon", "for": "monk", "text": "You can have 1 more Tempest Bell, and they ring 30% harder.",
+			"skills": {"bell": {"most": 1, "more": 30}}},
+	"icehands": {"name": "Hands of Winter", "slot": "gloves", "for": "monk", "text": "Ice Strike also throws 2 lances of ice.",
+			"does": {"on": "cast", "of": ["icestrike"], "do": "cast", "form": "shot", "look": "lance", "element": "cold", "projectiles": 2, "fan": 20.0, "damage": 0.8, "speed": 26.0, "range": 12.0, "from_hero": true}},
+	"flickerstep": {"name": "Flickerstep", "slot": "boots", "for": "monk", "text": "Flicker Strike hits 3 more times.",
+			"skills": {"flicker": {"count": 3}}},
+	"stillwater": {"name": "Stillwater", "slot": "ring", "for": "monk", "text": "Every 10th hit heals 8% of your health.",
+			"does": {"on": "hit", "nth": 10, "pause": 0.0, "do": "heal", "amount": 8}},
+	"cyclonesash": {"name": "Cyclone Sash", "slot": "belt", "for": "monk", "text": "Whirling Assault is 30% wider and ends in a ring of frost.",
+			"skills": {"whirlassault": {"size": 30}},
+			"does": {"on": "move", "do": "cast", "skill": "nova", "form": "ring", "element": "cold", "damage": 2.0, "blast": 3.6, "power": 2.5}},
+
+	# --- Druid ---
+	"elderroot": {"name": "Elderroot", "slot": "weapon", "for": "druid", "text": "Entangle is 40% wider and deals 40% more damage.",
+			"skills": {"entangle": {"size": 40, "more": 40}}},
+	"stormcrown": {"name": "Crown of Storms", "slot": "helmet", "for": "druid", "text": "Thunderstorm is 30% bigger and strikes 30% harder.",
+			"skills": {"thunderstorm": {"size": 30, "more": 30}}},
+	"bearskin": {"name": "Bearskin", "slot": "chest", "for": "druid", "text": "Rampage is 25% bigger, and you take 10% less damage.",
+			"gives": {"guard": 10}, "skills": {"rampage": {"size": 25}}},
+	"tarclaws": {"name": "Tar Claws", "slot": "gloves", "for": "druid", "text": "Oil Barrage spits 2 more times at once.",
+			"skills": {"oil": {"projectiles": 2}}},
+	"moonstone": {"name": "Moonstone", "slot": "amulet", "for": "druid", "text": "Every 5th hit calls a beam of moonlight, also without Lunar Blessing.",
+			"does": {"on": "hit", "nth": 5, "pause": 0.1, "do": "cast", "form": "area", "look": "moon", "element": "cold", "damage": 2.0, "blast": 2.0}},
 }
 
 ## What shrines, The Last Feast and the Crown of Restless Stars can give: [text, numbers, a rule or {}, color].

@@ -77,6 +77,35 @@ const SUPPORTS := {
 	"elemarmy": {"name": "Elemental Army", "color": Color(0.75, 0.80, 0.50)},
 	"lastgasp": {"name": "Last Gasp", "color": Color(0.75, 0.70, 0.90)},
 	"instability": {"name": "Minion Instability", "color": Color(1.0, 0.60, 0.25)},
+	"overpower": {"name": "Stun", "color": Color(1.0, 0.82, 0.35)},
+	"fontrage": {"name": "Font of Rage", "color": Color(0.95, 0.35, 0.25)},
+	"overabundance": {"name": "Overabundance", "color": Color(0.70, 0.85, 0.45)},
+	"ruthless": {"name": "Ruthless", "color": Color(0.90, 0.40, 0.30)},
+	"icebite": {"name": "Ice Bite", "color": Color(0.50, 0.85, 1.0)},
+	"crescentslash": {"name": "Crescent Slash", "color": Color(0.80, 0.85, 0.95)},
+	"perpetual": {"name": "Perpetual Charge", "color": Color(0.45, 0.75, 1.0)},
+	"windwave": {"name": "Wind Wave", "color": Color(0.65, 0.95, 0.80)},
+	"eternalflame": {"name": "Eternal Flame", "color": Color(1.0, 0.60, 0.20)},
+	"searing": {"name": "Searing Flame", "color": Color(1.0, 0.35, 0.10)},
+	"impactwave": {"name": "Impact Shockwave", "color": Color(0.95, 0.75, 0.50)},
+	"brink": {"name": "Brink", "color": Color(0.90, 0.80, 0.55)},
+	"aftershock": {"name": "Aftershock", "color": Color(0.75, 0.55, 0.35)},
+	"jagged": {"name": "Jagged Ground", "color": Color(0.65, 0.58, 0.50)},
+	"fistofwar": {"name": "Fist of War", "color": Color(1.0, 0.65, 0.30)},
+	"ragingcry": {"name": "Raging Cry", "color": Color(1.0, 0.30, 0.20)},
+	"corruptcry": {"name": "Corrupting Cry", "color": Color(0.75, 0.15, 0.25)},
+	"volt": {"name": "Volt", "color": Color(0.75, 0.75, 1.0)},
+	"longshot": {"name": "Longshot", "color": Color(0.65, 0.80, 0.55)},
+	"fork": {"name": "Fork", "color": Color(0.45, 0.85, 0.45)},
+	"blind": {"name": "Blinding Potency", "color": Color(0.85, 0.85, 0.70)},
+	"rage": {"name": "Rage", "color": Color(1.0, 0.25, 0.15)},
+	"maim": {"name": "Maim", "color": Color(0.65, 0.50, 0.40)},
+	"bounce": {"name": "Ricochet", "color": Color(0.50, 0.80, 0.65)},
+	"salvo": {"name": "Salvo", "color": Color(0.85, 0.75, 0.35)},
+	"elemfocus": {"name": "Elemental Focus", "color": Color(0.80, 0.50, 0.90)},
+	"conduction": {"name": "Shock", "color": Color(0.68, 0.65, 1.0)},
+	"overcharge": {"name": "Overamplification", "color": Color(0.60, 0.45, 1.0)},
+	"expose_fire": {"name": "Fire Exposure", "color": Color(1.0, 0.45, 0.30)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -92,6 +121,7 @@ const SUPPORTS := {
 	"close": {"name": "Close Combat", "color": Color(0.90, 0.60, 0.35)},
 	"ambush": {"name": "Find Weakness", "color": Color(0.75, 0.35, 0.55)},
 }
+const MELEE := ["sword", "dagger", "mace", "spear", "quarterstaff"]
 const OLD_NAMES := {"leap": "chain"}
 
 var bag: Array = []
@@ -272,11 +302,39 @@ func support_text(id: String, tier: int) -> String:
 		"ready": text = "You wait %d%% less before you can use it again." % value
 		"horde": text = "One more minion at the same time. Each deals %d%% less damage." % value
 		"chain": text = "Jumps on to %d more monster%s. An arrow deals %d%% less damage after each jump." % [value, "" if value == 1 else "s", roundi(Tuning.support_chain_less * 100)]
-		"armament": text = "Deals %d%% more fire, cold and lightning damage." % value
+		"armament": text = "Deals %d%% more fire, cold and lightning damage. Physical skills deal %d%% extra lightning damage." % [value, roundi(value * 0.6)]
 		"infuse_shock": text = "Deals %d%% more lightning damage, and shocks are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"infuse_fire": text = "Deals %d%% more fire damage, and ignites are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"infuse_cold": text = "Deals %d%% more cold damage, and freezes last 25%% longer. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
-		"expose_shock": text = "Monsters it hits take %d%% more lightning damage from you for %d seconds." % [value, roundi(Tuning.support_expose_time)]
+		"expose_shock", "expose_fire": text = "Monsters it hits take %d%% more %s damage from you for %d seconds." % [value, "fire" if id == "expose_fire" else "lightning", roundi(Tuning.support_expose_time)]
+		"overpower": text = "Fills the yellow bar %d%% faster. When it is full the monster is stunned." % value
+		"fontrage": text = "Each time it rings you get %d rage." % value
+		"overabundance": text = "%d more at the same time, but each stays %d%% shorter." % [1 if value > 25 else 2, value]
+		"ruthless": text = "Every third use deals %d%% more damage and stuns more." % value
+		"icebite": text = "Hitting a frozen monster gives you %d%% more cold damage for 6 seconds." % value
+		"crescentslash": text = "Reaches %d%% farther and wider." % value
+		"perpetual": text = "%d%% chance that your charges are not used up." % value
+		"windwave": text = "Ends with a wave around you, for %d%% of the damage." % value
+		"eternalflame": text = "Ignite burns on and deals %d%% more." % value
+		"searing": text = "Ignite deals %d%% more, but the hit itself 15%% less." % value
+		"impactwave": text = "Hitting a stunned monster sends out a shockwave for %d%% of the damage." % value
+		"brink": text = "Fills the yellow bar %d%% faster, but never to the end: ready for Boneshatter." % value
+		"aftershock": text = "%d%% chance that the ground breaks a second time." % value
+		"jagged": text = "Leaves sharp rocks for 4 seconds that deal %d%% of the damage every half second." % value
+		"fistofwar": text = "Once every 5 seconds a slam deals %d%% more damage and is 40%% bigger." % value
+		"ragingcry": text = "The cry gives you %d rage for each monster close by." % value
+		"corruptcry": text = "Monsters close by bleed for %d%% of your weapon damage." % value
+		"volt": text = "Walking charges it: up to %d%% more damage and 2 more beams after 10 metres." % value
+		"longshot": text = "Deals up to %d%% more damage the farther away the monster is." % value
+		"fork": text = "Splits in two when it hits. Deals %d%% more damage." % value
+		"blind": text = "Blinds for %s seconds: monsters deal %d%% less damage." % [String.num(support_value(id, tier), 1).trim_suffix(".0"), roundi(Tuning.blind_less * 100)]
+		"rage": text = "Every hit gives you %s rage." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"maim": text = "Slows what it hits for %s seconds." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"bounce": text = "Bounces off walls %d more times." % value
+		"salvo": text = "For each second you wait it throws one more, up to %d." % value
+		"elemfocus": text = "Deals %d%% more fire, cold and lightning damage, but cannot ignite, freeze or shock." % value
+		"conduction": text = "Shocks %d%% faster." % value
+		"overcharge": text = "Shocks are %d%% stronger, but build up a bit slower." % value
 		"comorbid": text = "Every hit adds a second poison with %d%% of the strength." % value
 		"plague": text = "Monsters it poisons burst when they die, and deal %d%% of their full health to all others around them." % value
 		"corrosion": text = "Each hit makes the monster take %s%% more physical and poison damage from you, up to %d times." % [String.num(support_value(id, tier), 1).trim_suffix(".0"), Tuning.support_corrosion_most]
@@ -776,6 +834,9 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"chance_again": 0.0, "hard": 3, "walk": 0.0, "here": false, "third": {}, "double": 0, "life_cost": 0.0, "seals": 0.0, "step_in": 0.0, "full": {}, "golden": {}, "wave": 0.0,
 	"wander": 0.0, "bounce": 0, "small": 0, "remote": false, "contagion": 0.0, "spread": 3.0, "stack": 0, "stack_every": 0.11, "chaos_cold": 0.0, "circle": false, "adds_fire": 0.0,
 	"pace": 1.0, "taken": 1.0, "taunt": false, "bursts_low": 0.0, "lingers": 0.0,
+	"payoff": 0.0, "wakes": "shock", "slam": false, "combo_need": 0, "sky": 0.0, "marks": 0.0, "uses_charges": "", "keep_charges": 0.0, "rehit": 0.0, "shape": "", "pool": {},
+	"pulse_rage": 0.0, "ruthless": 0.0, "icebite": 0.0, "end_wave": 0.0, "impact_wave": 0.0, "brink": false, "jagged": 0.0, "fist": 0.0, "cry_rage": 0.0, "cry_bleed": 0.0,
+	"volt": 0.0, "salvo": 0, "expose_kind": "", "along": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
@@ -853,9 +914,56 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 					stats.ricochet += int(value)
 				else:
 					stats.jumps += int(value)
-			"armament": elements *= 1.0 + part
+			"armament":
+				elements *= 1.0 + part
+				if info.element == "":    # a physical skill gets lightning on top
+					infused["shock"] = infused.get("shock", 0.0) + part * 0.6
 			"infuse_shock", "infuse_cold", "infuse_fire": infused[id.trim_prefix("infuse_")] = part
-			"expose_shock": stats.expose = part
+			"expose_shock", "expose_fire":
+				stats.expose = part
+				stats.expose_kind = id.trim_prefix("expose_")
+			"overpower": stats.stun = maxf(stats.stun, 0.6) * (1.0 + part)
+			"fontrage": stats.pulse_rage = value
+			"overabundance":
+				stats.most += 1 if value > 25.0 else 2
+				stats.life *= 1.0 - part
+			"ruthless": stats.ruthless = part
+			"icebite": stats.icebite = value
+			"crescentslash":
+				stats.reach *= 1.0 + part
+				stats.angle = minf(stats.angle * (1.0 + part), 340.0)
+			"perpetual": stats.keep_charges = part
+			"windwave": stats.end_wave = part
+			"eternalflame": stats.boost *= 1.0 + part
+			"searing":
+				stats.boost *= 1.0 + part
+				more *= 0.85
+			"impactwave": stats.impact_wave = part
+			"brink":
+				stats.brink = true
+				stats.stun = maxf(stats.stun, 0.6) * (1.0 + part)
+			"aftershock": stats.chance_again = part
+			"jagged": stats.jagged = part
+			"fistofwar": stats.fist = part
+			"ragingcry": stats.cry_rage = value
+			"corruptcry": stats.cry_bleed = part
+			"volt": stats.volt = part
+			"longshot": stats.far = part
+			"fork":
+				stats.fork = true
+				more *= 1.0 + part
+			"blind": stats.blinds = value
+			"rage": stats.rage += value
+			"maim": stats.slows = maxf(stats.slows, value)
+			"bounce": stats.bounce += int(value)
+			"salvo": stats.salvo = int(value)
+			"elemfocus":
+				elements *= 1.0 + part
+				stats.power = 0.0
+			"conduction": stats.power *= 1.0 + part
+			"overcharge":
+				stats.boost *= 1.0 + part
+				stats.power *= 0.85
 			"comorbid": stats.twice = part
 			"plague": stats.plague = part
 			"corrosion": stats.corrode = part
@@ -936,6 +1044,9 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 			"premeditation": stats.gives["all_damage"] = stats.gives.get("all_damage", 0.0) + value
 			"lasting":
 				stats.life *= 1.0 + part
+				if not stats.pool.is_empty():
+					stats.pool = stats.pool.duplicate()
+					stats.pool.life *= 1.0 + part
 				if stats.wander > 0.0:
 					stats.range *= 1.0 + part
 				if stats.look == "gas":
@@ -964,7 +1075,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.fall = 0.5
 				stats.blast *= 1.25
 	match info.form:
-		"minion":
+		"minion", "tame":
 			more *= 1.0 + Gear.total("minion_damage") / 100.0
 			stats.most += int(Gear.total("minions"))
 			stats.life *= 1.0 + Gear.total("minion_life") / 100.0
@@ -1047,7 +1158,7 @@ func basic_stats(damage: float, time: float) -> Dictionary:
 	var stats := _fresh_stats(Tuning.basics[weapon])
 	stats.id = SkillList.BASICS[weapon]
 	stats.role = "basic"
-	stats.form = "strike" if weapon in ["sword", "dagger"] else "shot"
+	stats.form = "strike" if weapon in MELEE else "shot"
 	stats.color = SkillList.BASIC_INFO[stats.id][3]
 	_add_tree(stats)
 	stats.damage = damage

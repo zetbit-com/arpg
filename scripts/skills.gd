@@ -19,7 +19,7 @@ signal changed
 var slots: Array[String] = ["bolt", "", "", "", ""]
 var _kills := 0
 var _used_at := {}
-var combo := 0             # melee hits for Tempest Bell
+var beast := {}           # the tamed companion: kind, size, abilities
 var _seen: Array[String] = []   # spells already given a slot once
 
 
@@ -45,11 +45,13 @@ func _ready() -> void:
 
 func load_character() -> void:
 	slots = ["bolt", "", "", "", ""]
+	beast = {}
 	_seen = []
 	buffs = {}
 	waits = {}
 	var file := ConfigFile.new()
 	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
+		beast = file.get_value("beast", "it", {})
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
 			slots[i] = SkillList.OLD_SKILLS.get(slots[i], slots[i])
@@ -159,6 +161,12 @@ func note_use(skill: String) -> void:
 	_used_at[skill] = Time.get_ticks_msec()
 
 
+## Melee hits in a row, for Tempest Bell.
+func add_combo() -> void:
+	var now := mini((buffs["combo"].count if buffs.has("combo") else 0) + 1, 9)
+	buffs["combo"] = {"left": 8.0, "life": 8.0, "count": now, "title": "Combo", "gives": {}}
+
+
 func wait_left(skill: String) -> float:
 	return waits[skill][0] if waits.has(skill) else 0.0
 
@@ -176,7 +184,12 @@ func make_ready() -> void:
 
 
 func fits_weapon(skill: String) -> bool:
-	return WEAPONS[skill] == Gear.weapon_type()
+	return made_for(skill, Gear.weapon_type())
+
+
+## Some movement skills work with more than one weapon.
+func made_for(skill: String, weapon: String) -> bool:
+	return WEAPONS[skill] == weapon or (SkillList.SKILLS.has(skill) and weapon in SkillList.SKILLS[skill].get("also", []))
 
 
 ## The basic attack comes with the weapon. Spells must be socketed in the gem menu.
@@ -223,6 +236,7 @@ func assign(slot: int, skill: String) -> void:
 	var file := ConfigFile.new()
 	for i in slots.size():
 		file.set_value("slots", str(i), slots[i])
+	file.set_value("beast", "it", beast)
 	Save.store(file, Save.path(SAVE_FILE))
 	changed.emit()
 
@@ -272,7 +286,10 @@ func describe(skill: String) -> Array:
 			var added := Gems.extra_text(Gems.basic_stats(hero.basic_damage(), hero.basic_time()))
 			if added != "":
 				lines.append(["Added damage: " + added, Color(1.0, 0.82, 0.55)])
-	lines.append(["Needs a " + WEAPONS[skill], grey if fits_weapon(skill) else Color(1.0, 0.45, 0.4)])
+	var weapons := [WEAPONS[skill]]
+	if SkillList.SKILLS.has(skill):
+		weapons.append_array(SkillList.SKILLS[skill].get("also", []))
+	lines.append(["Needs a " + " or ".join(weapons), grey if fits_weapon(skill) else Color(1.0, 0.45, 0.4)])
 	return lines
 
 
@@ -292,6 +309,16 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		lines.append(["Projectiles that fly through it deal %d%% added fire damage" % roundi(stats.adds_fire * 100), Color(1.0, 0.65, 0.35)])
 	if stats.stack > 0:
 		lines.append(["Up to %d bones, one every %.2f seconds" % [stats.stack + (stats.projectiles - 1) * 2, stats.stack_every], white])
+	if stats.payoff > 0.0:
+		lines.append(["Shockwave on a stunned monster: %d%% of the damage" % roundi(stats.payoff * 100), Color(1.0, 0.85, 0.45)])
+	if stats.combo_need > 0:
+		lines.append(["Needs %d melee hits first" % stats.combo_need, Color(1.0, 0.85, 0.45)])
+	if stats.uses_charges != "":
+		lines.append(["Uses all your charges", Color(0.6, 0.82, 1.0)])
+	if stats.marks > 0.0:
+		lines.append(["Shards: %d%% of the damage around each monster" % roundi(stats.marks * 100), Color(0.6, 0.88, 1.0)])
+	if stats.form == "tame":
+		lines.append(["Your companion: none yet" if beast.is_empty() else "Your companion: %s %s" % [" ".join(beast.abilities), beast.kind.capitalize()], Color(0.6, 1.0, 0.65)])
 	if stats.life_cost > 0.0:
 		lines.append(["Costs %d%% of your health" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
 	if not stats.third.is_empty():

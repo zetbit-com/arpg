@@ -198,7 +198,7 @@ func _give_skills() -> void:
 	for role: String in ["area", "single", "move", "buff", "area", "single"]:
 		for id: String in SkillList.SKILLS:
 			var skill: Dictionary = SkillList.SKILLS[id]
-			if picked.size() < Gems.SKILL_SLOTS and skill.weapon == Save.start_weapon() and skill.role == role and not picked.has(id):
+			if picked.size() < Gems.SKILL_SLOTS and Skills.made_for(id, Save.start_weapon()) and skill.role == role and not picked.has(id):
 				picked.append(id)
 				break
 	for i in picked.size():

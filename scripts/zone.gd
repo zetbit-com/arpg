@@ -15,6 +15,8 @@ var _wait := 0.05
 var _flames: Array[CPUParticles3D] = []
 var _grown := 0.0
 var _lit := false
+var _cloud: Node3D
+var stage := 1
 
 
 func _ready() -> void:
@@ -27,6 +29,11 @@ func _ready() -> void:
 		Sound.play("fire_cast")
 	elif stats.look == "vines":
 		Sound.play("slam")
+	elif stats.look == "whirl":
+		add_to_group("whirls")
+		_swirl()
+	elif stats.look == "storm":
+		_build_cloud()
 	elif stats.look == "oil":
 		add_to_group("gas")     # fire sets it off
 	for i in points.size():
@@ -45,6 +52,8 @@ func _show_point(i: int) -> void:
 		"vines":
 			Effects.spikes.call_deferred(world, position + points[i], thick * 0.6, 3, 0.7, Color(0.28, 0.52, 0.20))
 			Effects.mark.call_deferred(world, position + points[i], thick, Color(0.16, 0.34, 0.10, 0.6), stats.life)
+		"jagged":
+			Effects.spikes.call_deferred(world, position + points[i], thick * 0.7, 3, 0.5, Color(0.50, 0.43, 0.36))
 		"oil":
 			Effects.mark.call_deferred(world, position + points[i], thick, Color(0.07, 0.05, 0.09, 0.85), stats.life)
 
@@ -57,6 +66,11 @@ func _physics_process(delta: float) -> void:
 			Effects.let_go(flame, get_parent())
 		queue_free()
 		return
+	if _cloud:
+		_cloud.rotation.y += delta * 0.4
+	if stats.look == "whirl" and is_instance_valid(owner_hero) and owner_hero.global_position.distance_to(global_position) > thick + 0.5:
+		_collapse()
+		return
 	if _wait > 0.0:
 		return
 	_wait = stats.every
@@ -67,9 +81,58 @@ func _physics_process(delta: float) -> void:
 	if stats.look == "storm":
 		_storm()
 		return
-	if mine and stats.damage > 0.0:
+	if stats.look == "jagged":
+		for point in points:
+			if randf() < 0.5:
+				Effects.spikes(get_parent(), global_position + point, thick * 0.7, 2, 0.55, Color(0.50, 0.43, 0.36))
+	if stats.look == "oil" and mine and not _lit:
+		for enemy in _inside():
+			if enemy.ailments.is_burning():
+				light_up.call_deferred()
+	if mine and stats.damage > 0.0 and stats.look != "oil":
 		for enemy in _inside():
 			Triggers.strike(enemy, stats, Vector3.ZERO)
+
+
+## Whirling Slash again inside its own whirlwind.
+func grow() -> void:
+	stage = mini(stage + 1, 3)
+	_left = stats.life
+	thick = stats.blast * (1.0 + 0.1 * (stage - 1))
+	_swirl()
+
+
+func _swirl() -> void:
+	for i in 2:
+		var wind := Effects.trail(self, Color(0.8, 1.0, 0.92, 0.6), Color(0.5, 0.8, 0.75, 0.0), 10 + stage * 5, 0.2, 0.6, 1.5)
+		wind.emission_sphere_radius = thick * 0.8
+		wind.tangential_accel_min = 14.0
+		wind.tangential_accel_max = 20.0
+		wind.position.y = 0.3 + i * 0.7
+		_flames.append(wind)
+
+
+## The hero walked out: the whirlwind bursts.
+func _collapse() -> void:
+	remove_from_group("whirls")
+	_left = 0.0
+	if mine:
+		Triggers._later(stats, "wave", "", stats.damage / stats.base * (0.8 + 0.9 * (stage - 1)), thick * 1.1, global_position)
+
+
+func _build_cloud() -> void:
+	_cloud = Node3D.new()
+	_cloud.position.y = 6.5
+	add_child(_cloud)
+	for i in 7:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 7.0) * thick * (0.55 if i > 0 else 0.0)
+		var puff := Shapes.part(_cloud, "ball", way, Vector3(1.1, 0.42, 1.1) * thick * 0.4, Effects._see_through(Color(0.30, 0.32, 0.42, 0.45)))
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rain := Effects.trail(self, Color(0.6, 0.75, 1.0, 0.7), Color(0.5, 0.65, 1.0, 0.2), 26, 0.06, 0.45, -14.0)
+	rain.position.y = 5.0
+	rain.emission_sphere_radius = thick * 0.9
+	_flames.append(rain)
+	Effects.mark.call_deferred(get_parent(), position, thick, Color(0.15, 0.20, 0.38, 0.45), stats.life)
 
 
 func _inside() -> Array:
@@ -94,6 +157,7 @@ func _storm() -> void:
 		spot = enemy.global_position
 		for other in inside:
 			other.slow(0.6)
+			Net.effect(other, "slow", 0.6)
 			if other.global_position.distance_to(spot) < 1.3 + other.body_radius():
 				Triggers.strike(other, stats, Vector3.ZERO)
 	Sound.play("lightning")

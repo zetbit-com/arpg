@@ -11,6 +11,7 @@ signal changed
 const ZONES := preload("res://scripts/tree_zones.gd").ZONES
 const LAYOUT := preload("res://scripts/tree_zones.gd").LAYOUT
 const SAVE_FILE := "passives.cfg"
+const OUT := 720.0      # the zones stand this far out, so ten of them have room
 ## Class zones clockwise, the first one points up. Only classes with nodes in ZONES work.
 const CLASSES := [
 	{"id": "mage", "name": "Sorceress", "weapon": "staff", "color": Color(0.45, 0.62, 1.0)},
@@ -19,6 +20,10 @@ const CLASSES := [
 	{"id": "warrior", "name": "Duelist", "weapon": "sword", "color": Color(0.95, 0.42, 0.35)},
 	{"id": "hunter", "name": "Mercenary", "weapon": "crossbow", "color": Color(0.90, 0.62, 0.30)},
 	{"id": "ranger", "name": "Ranger", "weapon": "bow", "color": Color(0.70, 0.85, 0.35)},
+	{"id": "smith", "name": "Warrior", "weapon": "mace", "color": Color(0.90, 0.58, 0.36)},
+	{"id": "huntress", "name": "Huntress", "weapon": "spear", "color": Color(0.35, 0.82, 0.76)},
+	{"id": "monk", "name": "Monk", "weapon": "quarterstaff", "color": Color(1.0, 0.80, 0.35)},
+	{"id": "druid", "name": "Druid", "weapon": "talisman", "color": Color(0.55, 0.80, 0.35)},
 ]
 const TEXT := {
 	"leech_part": "%s%% of the damage of your hits heals you",
@@ -87,8 +92,10 @@ func _build() -> void:
 		var group: Dictionary = MIDDLE[i]
 		var turn := TAU * (i + 0.5) / MIDDLE.size()
 		_group(group, Vector2(0, -195).rotated(turn), Vector2(0, 1).rotated(turn), "", false)
-		_link(group.id + "1", "ring%d" % i)
-		_link(group.id + "1", "ring%d" % ((i + 1) % CLASSES.size()))
+		# The two closest places of the ring.
+		var spot := (i + 0.5) / MIDDLE.size() * CLASSES.size()
+		_link(group.id + "1", "ring%d" % (int(floorf(spot)) % CLASSES.size()))
+		_link(group.id + "1", "ring%d" % (int(floorf(spot) + 1.0) % CLASSES.size()))
 		_link(group.id, "second")
 	for i in CLASSES.size():
 		_build_zone(i)
@@ -99,7 +106,7 @@ func _build_zone(i: int) -> void:
 	var turn := TAU * i / CLASSES.size()
 	var plan: Dictionary = ZONES[zone]
 	var pre := "" if zone == "mage" else zone + "_"
-	var place := func(at: Array) -> Vector2: return Vector2(at[0], -at[1]).rotated(turn)
+	var place := func(at: Array) -> Vector2: return Vector2(at[0], -at[1] - OUT).rotated(turn)
 	_node(start_of(zone), place.call([0, 430]), "start", CLASSES[i].name, CLASSES[i].weapon, {}, "", zone)
 	_link(start_of(zone), "ring%d" % i)
 	for id: String in plan.path:

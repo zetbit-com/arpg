@@ -18,6 +18,7 @@ var _jumps_left := 0
 var _coming_back := false
 var _bounces := 0
 var _turn := 0.0             # Spark: where it drifts to
+var _again_in := 0.45
 var _hot := false             # it flew through a wall of fire
 var _split := false
 var _look: Node3D
@@ -67,6 +68,15 @@ func _build_look() -> Node3D:
 			Shapes.part(look, "stick", Vector3.ZERO, Vector3(0.05, 0.28, 0.05), Shapes.paint(Color(0.45, 0.32, 0.2)), Vector3(90, 0, 0))
 			Shapes.part(look, "cone", Vector3(0, 0, -0.38), Vector3(0.11, 0.15, 0.11), steel, Vector3(-90, 0, 0))
 			Shapes.part(look, "box", Vector3(0, 0, 0.22), Vector3(0.11, 0.02, 0.08), tint)
+		"spear":
+			Shapes.part(look, "stick", Vector3(0, 0, 0.25), Vector3(0.045, 0.85, 0.045), Shapes.paint(Color(0.52, 0.36, 0.22)), Vector3(90, 0, 0))
+			Shapes.part(look, "cone", Vector3(0, 0, -0.82), Vector3(0.12, 0.32, 0.06), Shapes.paint(Color(Color(stats.color) * 1.7), true), Vector3(-90, 0, 0))
+		"twister":
+			for i in 5:
+				Shapes.part(look, "stick", Vector3(sin(i * 1.7) * 0.12, i * 0.34 - 0.75, cos(i * 1.7) * 0.12), Vector3(0.22 + i * 0.13, 0.05, 0.22 + i * 0.13), Effects._see_through(Color(0.78, 1.0, 0.92, 0.55)), Vector3(7 * sin(i * 2.0), i * 40, 6))
+		"oil":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3(0.24, 0.2, 0.3), Shapes.paint(Color(0.14, 0.11, 0.18)))
+			Shapes.part(look, "ball", Vector3(0.08, 0.1, -0.1), Vector3.ONE * 0.07, Shapes.paint(Color(0.55, 0.5, 0.75), true))
 		"spark":
 			for i in 3:
 				Shapes.part(look, "box", Vector3(randf_range(-0.1, 0.1), 0, (i - 1) * 0.17), Vector3(0.045, 0.045, 0.13), Shapes.paint(Color(1.3, 1.3, 2.4), true), Vector3(0, 35 - 70 * (i % 2), 0))
@@ -113,7 +123,8 @@ func _physics_process(delta: float) -> void:
 	elif stats.wander > 0.0:
 		_turn = clampf(_turn + randf_range(-1.0, 1.0) * stats.wander * 12.0 * delta, -stats.wander, stats.wander)
 		way = way.rotated(Vector3.UP, _turn * delta)
-	_point()
+	if stats.rehit <= 0.0:
+		_point()
 	var step: Vector3 = way * stats.speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1)
 	var wall := get_world_3d().direct_space_state.intersect_ray(query)
@@ -130,6 +141,12 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position += step
 	_flown += step.length()
+	if stats.rehit > 0.0:    # Twister cuts again and again
+		_again_in -= delta
+		if _again_in <= 0.0:
+			_again_in = stats.rehit
+			_burned.clear()
+		_look.rotation.y += delta * 14.0
 	if not _hot and (mine or not _flame_walls().is_empty()):
 		_through_fire()
 	if mine:
@@ -312,8 +329,12 @@ func _pick_target() -> Node3D:
 
 
 func _explode() -> void:
-	if stats.blast > 1.0:
+	if stats.look == "oil":
+		Sound.play("poison")
+	elif stats.blast > 1.0:
 		Sound.play("explosion")
+	if not stats.pool.is_empty() and mine and is_instance_valid(owner_hero):    # Oil Barrage leaves a puddle
+		owner_hero.make_pool.call_deferred(stats, global_position)
 	var hit_something := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if _burned.has(enemy) or _flat_distance(enemy) > stats.blast + enemy.body_radius():
@@ -345,6 +366,8 @@ func _explode() -> void:
 			ball.position = global_position
 			get_parent().add_child.call_deferred(ball)
 	_show_sparks()
+	if stats.look in ["oil", "twister"]:
+		return
 	var blast := _ball(1.0, stats.color, 0.6)
 	blast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	blast.scale = Vector3.ONE * 0.4
@@ -359,6 +382,9 @@ func _explode() -> void:
 
 func _show_sparks() -> void:
 	var world := get_parent()
+	if stats.look == "oil":
+		Effects.burst(world, global_position, Color(0.20, 0.17, 0.25), Color(0.08, 0.06, 0.10, 0.3), 14, 6.0, 0.24, 0.5, 14.0)
+		return
 	if stats.blast <= 1.0:
 		Effects.burst(world, global_position, stats.color.lightened(0.4), Color(stats.color, 0.0), 7, 4.0, 0.1, 0.3)
 		return

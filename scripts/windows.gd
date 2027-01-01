@@ -19,6 +19,35 @@ const NEW := Color(1.0, 0.86, 0.50)
 const BETTER := Color(0.35, 0.95, 0.40)
 ## L = line, D = dot (x, y, size), R = ring, F = filled shape. Numbers from -1 to 1.
 const SUPPORT_PICTURES := {
+	"overpower": "D0,0.1,0.3 L-0.5,-0.55,-0.25,-0.3 L0,-0.68,0,-0.38 L0.5,-0.55,0.25,-0.3",
+	"fontrage": "F0,-0.65,0.3,-0.1,-0.3,-0.1 D0,0.05,0.3 L-0.55,0.55,0.55,0.55",
+	"overabundance": "R-0.25,0.1,0.35 R0.25,0.1,0.35 L0,-0.68,0,-0.35 L-0.17,-0.52,0.17,-0.52",
+	"ruthless": "L-0.5,-0.5,-0.5,0.5 L-0.15,-0.5,-0.15,0.5 F0.15,-0.6,0.6,-0.6,0.6,0.6,0.15,0.6",
+	"icebite": "L-0.5,-0.3,-0.25,0.15,0,-0.3,0.25,0.15,0.5,-0.3 D0,0.45,0.17",
+	"crescentslash": "L-0.6,0.45,-0.35,-0.25,0.15,-0.55,0.65,-0.5 L-0.35,0.5,-0.1,0,0.3,-0.25,0.65,-0.3",
+	"perpetual": "D0,0,0.22 L0,-0.6,0.5,-0.3,0.5,0.3,0,0.6,-0.5,0.3,-0.5,-0.3",
+	"windwave": "L-0.6,-0.3,0.3,-0.3,0.45,-0.5 L-0.6,0.05,0.5,0.05 L-0.6,0.4,0.2,0.4,0.35,0.6",
+	"eternalflame": "F0,-0.65,0.35,0.05,0.25,0.4,-0.25,0.4,-0.35,0.05 L-0.5,0.62,0.5,0.62",
+	"searing": "F-0.3,-0.4,-0.05,0.3,-0.5,0.3 F0.3,-0.6,0.6,0.3,0,0.3 L-0.5,0.58,0.5,0.58",
+	"impactwave": "D0,0,0.2 R0,0,0.42 R0,0,0.66",
+	"brink": "L-0.55,-0.5,-0.55,0.5,0.55,0.5,0.55,-0.5 F-0.4,-0.2,0.4,-0.2,0.4,0.38,-0.4,0.38",
+	"aftershock": "L-0.65,0.1,-0.35,-0.3,-0.1,0.3,0.15,-0.5,0.4,0.2,0.65,-0.05",
+	"jagged": "F-0.65,0.5,-0.45,-0.2,-0.2,0.5 F-0.2,0.5,0.05,-0.6,0.3,0.5 F0.3,0.5,0.5,-0.1,0.68,0.5",
+	"fistofwar": "F-0.4,-0.3,0.4,-0.3,0.45,0.3,-0.45,0.3 L-0.25,0.3,-0.25,0.65,0.25,0.65,0.25,0.3 L-0.2,-0.5,-0.2,-0.3 L0.2,-0.5,0.2,-0.3",
+	"ragingcry": "F-0.6,-0.15,-0.3,-0.15,0.05,-0.5,0.05,0.5,-0.3,0.15,-0.6,0.15 L0.25,-0.3,0.35,0,0.25,0.3 L0.48,-0.48,0.64,0,0.48,0.48",
+	"corruptcry": "F-0.6,-0.15,-0.3,-0.15,0.05,-0.5,0.05,0.5,-0.3,0.15,-0.6,0.15 D0.4,0.2,0.18 F0.4,-0.35,0.57,0.12,0.23,0.12",
+	"volt": "L0.1,-0.65,-0.25,0.05,0.15,0,-0.15,0.65 L-0.6,-0.2,-0.4,-0.2 L-0.65,0.2,-0.45,0.2",
+	"longshot": "L-0.65,0,0.35,0 R0.5,0,0.18 D-0.6,0,0.12",
+	"fork": "L0,0.65,0,0 L0,0,-0.45,-0.55 L0,0,0.45,-0.55 D-0.45,-0.55,0.13 D0.45,-0.55,0.13",
+	"blind": "L-0.6,0,0,-0.35,0.6,0,0,0.35,-0.6,0 L-0.5,0.5,0.5,-0.5",
+	"rage": "F0,-0.65,0.35,-0.05,0.4,0.35,0,0.62,-0.4,0.35,-0.35,-0.05",
+	"maim": "L-0.45,-0.6,-0.1,0,-0.45,0.6 L-0.1,0,0.55,0.3 L0.3,-0.5,0.5,-0.2",
+	"bounce": "L-0.65,-0.5,-0.1,0.45,0.5,-0.4 L0.5,-0.4,0.25,-0.35 L0.5,-0.4,0.5,-0.15 L-0.6,0.6,0.4,0.6",
+	"salvo": "L-0.5,0.5,-0.5,-0.3 L-0.17,0.5,-0.17,-0.5 L0.17,0.5,0.17,-0.5 L0.5,0.5,0.5,-0.3",
+	"elemfocus": "R0,0,0.66 D0,-0.3,0.15 D-0.28,0.2,0.15 D0.28,0.2,0.15",
+	"conduction": "L-0.3,-0.6,-0.5,0,-0.25,0,-0.45,0.6 L0.1,-0.35,0.1,0.35 L0.4,-0.5,0.4,0.5",
+	"overcharge": "L0.15,-0.68,-0.3,0.05,0.2,0,-0.15,0.68 L-0.6,-0.35,-0.45,-0.35 L0.45,0.35,0.6,0.35 R0,0,0.68",
+	"expose_fire": "L0,-0.65,0.5,-0.4,0.4,0.25,0,0.62,-0.4,0.25,-0.5,-0.4,0,-0.65 F0,-0.35,0.2,0.1,0,0.3,-0.2,0.1",
 	"accelerate": "L-0.65,0,0.5,0 L0.2,-0.3,0.55,0,0.2,0.3 L-0.6,-0.35,-0.2,-0.35 L-0.6,0.35,-0.2,0.35",
 	"arcane": "L-0.45,-0.4,-0.1,0,-0.45,0.4 L0.0,-0.4,0.35,0,0.0,0.4 D0.58,0,0.1",
 	"mastery": "L0.15,-0.65,-0.25,0,0.2,0,-0.15,0.65 D0.5,-0.45,0.13",
@@ -719,7 +748,7 @@ func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
 	grid.add_theme_constant_override("v_separation", 6)
 	list.add_child(grid)
 	for id: String in Gems.SKILLS:
-		if (Gems.SKILLS[id].weapon == Gear.weapon_type()) == _other_weapons:
+		if Skills.made_for(id, Gear.weapon_type()) == _other_weapons:
 			continue
 		var owned := Gems.socketed_skill(id)
 		var text := "Make a new level %d gem" % raw.level
@@ -2127,6 +2156,21 @@ func _draw_gear(button: Button, slot: String, color: Color, side: float) -> void
 			button.draw_line(c + Vector2(-0.85, 0.85) * r, c + Vector2(0.3, -0.3) * r, color.darkened(0.3), side * 0.08, true)
 			button.draw_arc(c + Vector2(0.55, -0.55) * r, r * 0.42, 0, TAU, 20, color, side * 0.07, true)
 			button.draw_circle(c + Vector2(0.55, -0.55) * r, r * 0.17, color)
+		"mace":
+			button.draw_line(c + Vector2(-0.9, 0.9) * r, c + Vector2(0.35, -0.35) * r, color.darkened(0.3), side * 0.08, true)
+			button.draw_line(c + Vector2(0.05, -0.85) * r, c + Vector2(0.85, -0.05) * r, color, side * 0.2, true)
+		"spear":
+			button.draw_line(c + Vector2(-0.95, 0.95) * r, c + Vector2(0.5, -0.5) * r, color.darkened(0.3), side * 0.06, true)
+			button.draw_colored_polygon(PackedVector2Array([c + Vector2(1.05, -1.05) * r, c + Vector2(0.75, -0.25) * r, c + Vector2(0.25, -0.75) * r]), color)
+		"quarterstaff":
+			button.draw_line(c + Vector2(-0.95, 0.95) * r, c + Vector2(0.95, -0.95) * r, color.darkened(0.2), side * 0.08, true)
+			for end: float in [-0.85, 0.85]:
+				button.draw_circle(c + Vector2(end, -end) * r, r * 0.2, color)
+		"talisman":
+			button.draw_arc(c, r * 0.78, 0, TAU, 28, color, side * 0.07, true)
+			button.draw_circle(c, r * 0.3, color)
+			for side_x: float in [-0.35, 0.35]:
+				button.draw_line(c + Vector2(side_x, 0.75) * r, c + Vector2(side_x * 1.3, 1.2) * r, color.darkened(0.25), side * 0.05, true)
 		"sword":
 			button.draw_line(c + Vector2(-0.6, 0.6) * r, c + Vector2(0.95, -0.95) * r, color, side * 0.09, true)
 			button.draw_line(c + Vector2(-0.75, 0.05) * r, c + Vector2(-0.05, 0.75) * r, color.darkened(0.3), side * 0.08, true)

@@ -53,6 +53,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	if enemy.is_frozen() and (stats.thaw > 0.0 or stats.shatter > 0.0):
 		damage *= 1.0 + stats.thaw
 		broke = true
+	_break_shards(enemy, stats)
 	var lucky: bool = stats.sure or randf() * 100.0 < (Gear.total("crit") + stats.crit + (stats.ambush * 100.0 if fresh else 0.0)) * stats.crit_part
 	if lucky:
 		damage *= 1.0 + Tuning.crit_damage + (Gear.total("crit_damage") + stats.strong_crit) / 100.0
@@ -72,7 +73,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		all += added_hit
 	damage *= weakness(enemy, stats.element)
 	all += damage
-	enemy.take_hit(damage, push, false, stats.element, stats.power if stats.element != "" else 1.0 + stats.stun, stats.boost, extra)
+	enemy.take_hit(damage, push, false, stats.element, stats.power if stats.element != "" else 1.0 + stats.stun + (100.0 if stats.brink else 0.0), stats.boost, extra)
 	damage = all
 	number_color = PLAIN
 	var venom: float = stats.poison + (Gear.total("poison_hit") / 100.0 if stats.depth == 0 else 0.0)
@@ -104,7 +105,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 func _leave_marks(enemy: Node3D, stats: Dictionary) -> void:
 	var now := Time.get_ticks_msec()
 	if stats.expose > 0.0:
-		enemy.set_meta("exposed_" + stats.element, [stats.expose, now + int(Tuning.support_expose_time * 1000)])
+		enemy.set_meta("exposed_" + (stats.expose_kind if stats.expose_kind != "" else stats.element), [stats.expose, now + int(Tuning.support_expose_time * 1000)])
 	if stats.potent > 0.0:
 		enemy.set_meta("exposed_all", [stats.potent, now + int(Tuning.support_expose_time * 1000)])
 	if stats.corrode > 0.0:
@@ -183,6 +184,21 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 	if stats.impale > 0.0:
 		var stuck: Array = enemy.get_meta("impaled", [0.0, 0])
 		enemy.set_meta("impaled", [maxf(damage * stats.impale, stuck[0] * 0.5), mini(stuck[1] + 1 + int(stats.impale_more), 5)])
+	if stats.payoff > 0.0 and (enemy.is_stunned() or enemy.ailments.is_primed()):   # Boneshatter
+		enemy.stun(Tuning.stun_time)
+		Net.effect(enemy, "stun", Tuning.stun_time)
+		_later(stats, "quake", "", damage * stats.payoff, stats.blast, enemy.global_position)
+	if stats.impact_wave > 0.0 and enemy.is_stunned():
+		_later(stats, "wave", "", damage * stats.impact_wave, 2.4, enemy.global_position, enemy)
+	if stats.sky > 0.0:    # Primal Strikes
+		_later(stats, "shock", "shock", damage * stats.sky * (2.0 if enemy.ailments.is_shocked() else 1.0), 1.9, enemy.global_position)
+	if stats.marks > 0.0:    # Shattering Palm
+		for other: Node3D in get_tree().get_nodes_in_group("enemies"):
+			if other.global_position.distance_to(enemy.global_position) < 3.6:
+				other.set_meta("shards", [stats.damage * stats.marks, stats.blast, Time.get_ticks_msec() + 5000])
+				Effects.spikes(other.get_parent(), other.global_position, 0.5, 3, 0.5)
+	if stats.icebite > 0.0 and enemy.is_frozen():
+		Skills.gain("icebite", {"cold": stats.icebite}, 6.0, "Ice Bite")
 	if stats.rupture > 0.0:
 		_rupture(enemy, stats)
 	if stats.bleed > 0.0:
@@ -202,6 +218,16 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 		Net.effect(enemy, "weaken", stats.blinds)
 	if stats.rage > 0.0:
 		Skills.add_rage(stats.rage)
+
+
+## The shards of Shattering Palm explode with the next hit.
+func _break_shards(enemy: Node3D, stats: Dictionary) -> void:
+	if not enemy.has_meta("shards") or stats.get("id", "") == "palm":
+		return
+	var shards: Array = enemy.get_meta("shards")
+	enemy.remove_meta("shards")
+	if shards[2] > Time.get_ticks_msec():
+		_later({"id": "palm"}, "cold", "cold", shards[0], shards[1], enemy.global_position)
 
 
 ## Haemorrhage: all the blood at once.
@@ -234,7 +260,7 @@ func _break_ice(enemy: Node3D, stats: Dictionary) -> void:
 func _wake_others(enemy: Node3D, stats: Dictionary) -> void:
 	if stats.element == "shock" and stats.get("id", "") != "rod":
 		for rod: Node3D in get_tree().get_nodes_in_group("rods"):
-			if rod.global_position.distance_to(enemy.global_position) < rod.stats.blast + enemy.body_radius():
+			if rod.stats.wakes == "shock" and rod.global_position.distance_to(enemy.global_position) < rod.stats.blast + enemy.body_radius():
 				rod.pulse()
 	if (stats.element == "fire" or stats.extra.has("fire") or stats.burn > 0.0) and stats.get("id", "") != "gas":
 		for cloud: Node3D in get_tree().get_nodes_in_group("gas"):
@@ -293,6 +319,9 @@ func is_poisoned(enemy: Node3D) -> bool:
 ## A monster died not far from the own hero.
 func died(enemy: Node3D) -> void:
 	Skills.on_kill(enemy)
+	_break_shards(enemy, {})
+	if int(enemy.get_meta("tame", 0)) > Time.get_ticks_msec() and is_instance_valid(Net.local_hero):
+		Net.local_hero.tamed(enemy)
 	_spread_contagion(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():

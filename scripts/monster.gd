@@ -422,7 +422,9 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 		_die(push)
 	else:
 		if element == "" and power > 1.01:   # physical hits with weight build up a stun
-			ailments.add("stun", damage, _max_health, _toughness(), power - 1.0, 1.0)
+			var never_full := power > 90.0    # Brink
+			ailments.add("stun", damage if not never_full else minf(damage, maxf(0.96 - ailments.filled.stun, 0.0) * _max_health * Tuning.ailment_threshold.stun * _toughness() / (power - 101.0 + 0.001)),
+					_max_health, _toughness(), power - (101.0 if never_full else 1.0), 1.0)
 		elif element != "":
 			ailments.add(element, damage, _max_health, _toughness(), power, boost)
 		for other: String in extra:

@@ -191,7 +191,7 @@ func _gui_input(event: InputEvent) -> void:
 			_moved += event.relative.length()
 			if _moved > 6.0:
 				_look -= event.relative / _zoom
-				_look = _look.clampf(-1450.0, 1450.0)
+				_look = _look.clampf(-1450.0 - Passives.OUT, 1450.0 + Passives.OUT)
 		else:
 			_point_at(_node_at(event.position))
 	elif event is InputEventMouseButton:
@@ -211,7 +211,7 @@ func _gui_input(event: InputEvent) -> void:
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			# The place under the mouse stays under the mouse.
 			var before: Vector2 = (event.position - _middle()) / _zoom + _look
-			_zoom = clampf(_zoom * (1.13 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.13), 0.28, 1.7)
+			_zoom = clampf(_zoom * (1.13 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.13), 0.16, 1.7)
 			_look = before - (event.position - _middle()) / _zoom
 
 
@@ -291,7 +291,7 @@ func _draw() -> void:
 	# A soft light in the color of each class.
 	for i in Passives.CLASSES.size():
 		var one: Dictionary = Passives.CLASSES[i]
-		var middle := _on_screen(Vector2(0, -880).rotated(TAU * i / Passives.CLASSES.size()))
+		var middle := _on_screen(Vector2(0, -880 - Passives.OUT).rotated(TAU * i / Passives.CLASSES.size()))
 		for ring in 6:
 			draw_circle(middle, (560.0 - ring * 85.0) * _zoom, Color(one.color, 0.020 if Passives.ZONES.has(one.id) else 0.009))
 	for ring in 5:
@@ -394,7 +394,7 @@ func _tint(node: Dictionary) -> Color:
 			"boot": Color(0.50, 0.85, 0.50), "flask": Color(0.90, 0.45, 0.65), "coin": Color(1.0, 0.80, 0.30), "skull": Color(0.85, 0.80, 0.72),
 			"roll": Color(0.55, 0.75, 0.95), "burst": Color(1.0, 0.62, 0.30), "link": Color(0.80, 0.88, 0.45), "shield": Color(0.70, 0.76, 0.88),
 			"fang": Color(0.55, 0.92, 0.40), "sword": Color(0.92, 0.50, 0.42), "bow": Color(0.75, 0.88, 0.42), "crossbow": Color(0.95, 0.68, 0.36),
-			"dagger": Color(0.50, 0.85, 0.62)}.get(node.icon, Color.GRAY)
+			"dagger": Color(0.50, 0.85, 0.62), "mace": Color(0.95, 0.66, 0.42), "spear": Color(0.42, 0.88, 0.80), "quarterstaff": Color(1.0, 0.84, 0.42), "talisman": Color(0.62, 0.88, 0.42), "paw": Color(0.85, 0.66, 0.45)}.get(node.icon, Color.GRAY)
 
 
 ## Simple white pictures. Points are given in a square from -1 to 1.
@@ -481,6 +481,20 @@ func _draw_icon(icon: String, c: Vector2, r: float, ink: Color) -> void:
 			line.call([[0, 0.95], [0, -0.6]])
 			draw_arc(c + Vector2(0, 0.45) * r, r * 1.05, -PI * 0.85, -PI * 0.15, 20, ink, wide, true)
 			line.call([[-0.9, -0.05], [0, 0.35], [0.9, -0.05]])
+		"mace":
+			line.call([[-0.7, 0.8], [0.25, -0.15]])
+			fill.call([[-0.1, -0.55], [0.55, -0.95], [0.95, -0.3], [0.3, 0.1]])
+		"spear":
+			line.call([[-0.85, 0.9], [0.5, -0.5]])
+			fill.call([[0.95, -0.95], [0.72, -0.3], [0.32, -0.7]])
+		"quarterstaff":
+			line.call([[-0.85, 0.85], [0.85, -0.85]])
+			draw_circle(c + Vector2(-0.8, 0.8) * r, r * 0.17, ink, true, -1.0, true)
+			draw_circle(c + Vector2(0.8, -0.8) * r, r * 0.17, ink, true, -1.0, true)
+		"talisman", "paw":
+			draw_circle(c + Vector2(0, 0.35) * r, r * 0.42, ink, true, -1.0, true)
+			for at: Vector2 in [Vector2(-0.6, -0.15), Vector2(-0.22, -0.6), Vector2(0.22, -0.6), Vector2(0.6, -0.15)]:
+				draw_circle(c + at * r, r * 0.2, ink, true, -1.0, true)
 		"sceptre":
 			line.call([[0, 0.95], [0, -0.15]])
 			draw_arc(c + Vector2(0, -0.5) * r, r * 0.42, 0, TAU, 20, ink, wide, true)
