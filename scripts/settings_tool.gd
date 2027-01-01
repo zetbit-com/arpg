@@ -43,7 +43,7 @@ func _ready() -> void:
 	page.add_child(top)
 	_text(top, "Settings of the game", 28, GOLD)
 	var search := LineEdit.new()
-	search.placeholder_text = "Search, for example: loot, boss health, fireball"
+	search.placeholder_text = "Search, for example: loot, boss life, fireball"
 	search.custom_minimum_size = Vector2(430, 40)
 	search.add_theme_font_size_override("font_size", 18)
 	search.clear_button_enabled = true

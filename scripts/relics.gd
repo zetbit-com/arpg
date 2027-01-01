@@ -20,6 +20,7 @@ const JEWEL_STATS := {
 	"poison_hit": ["Venomous", 4, 6, 18, 24], "cast_speed": ["Swift", 3, 4, 12, 15], "attack_speed": ["Quick", 3, 4, 12, 15],
 	"dodge": ["Ghostly", 1, 2, 5, 7], "guard": ["Warding", 1, 2, 5, 7], "leech": ["Thirsty", 1, 1, 5, 7],
 	"health_percent": ["Living", 2, 4, 13, 17], "mana_percent": ["Deep", 4, 6, 18, 24], "luck": ["Lucky", 5, 8, 24, 32],
+	"chaos": ["Impure", 5, 8, 26, 34], "dot": ["Lingering", 5, 8, 26, 34], "res_all": ["Shielding", 3, 4, 12, 15], "attributes": ["Perfect", 3, 5, 14, 18],
 	"ready": ["Restless", 4, 6, 18, 24], "buff_time": ["Lasting", 6, 9, 30, 40], "gem_level": ["Wise", 1, 1, 1, 2],
 }
 

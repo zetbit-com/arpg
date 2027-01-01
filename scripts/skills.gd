@@ -302,7 +302,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.boom > 0.0:
 		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.base * stats.boom), Color(1.0, 0.65, 0.35)])
 	if stats.drain > 0.0:
-		lines.append(["Eats %s health every second for %.1f seconds" % [Tuning.short(stats.damage * stats.drain * (1.0 + stats.dot_more)), stats.life * stats.dot_time], Color(0.8, 0.6, 1.0)])
+		lines.append(["Eats %s life every second for %.1f seconds" % [Tuning.short(stats.damage * stats.drain * (1.0 + stats.dot_more)), stats.life * stats.dot_time], Color(0.8, 0.6, 1.0)])
 	if stats.contagion > 0.0:
 		lines.append(["Plague: %s damage every second for %.1f seconds, 15%% stronger with each jump" % [Tuning.short(stats.damage / stats.base * 0.3 * stats.contagion * (1.0 + stats.dot_more)), stats.life * stats.dot_time], Color(0.6, 1.0, 0.65)])
 	if stats.adds_fire > 0.0:
@@ -320,7 +320,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.form == "tame":
 		lines.append(["Your companion: none yet" if beast.is_empty() else "Your companion: %s %s" % [" ".join(beast.abilities), beast.kind.capitalize()], Color(0.6, 1.0, 0.65)])
 	if stats.life_cost > 0.0:
-		lines.append(["Costs %d%% of your health" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
+		lines.append(["Costs %d%% of your life" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
 	if not stats.third.is_empty():
 		lines.append(["Every third hit in a row deals %d%% more damage" % roundi((stats.third.get("more", 1.0) - 1.0) * 100), white])
 	if stats.bleed > 0.0:
@@ -353,7 +353,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 	if stats.wait > 0.0:
 		lines.append(["Can be used again after %.1f seconds" % stats.wait, white])
 	if stats.poison > 0.0:
-		lines.append(["Poison: %d%% of the hit again, over %d seconds" % [roundi(stats.poison * (100.0 + Gear.total("poison"))), roundi(Tuning.poison_time)], Color(0.65, 1.0, 0.4)])
+		lines.append(["Poison: %d%% of the hit again, over %d seconds" % [roundi(stats.poison * (100.0 + Gear.total("poison") + Gear.total("dot") + Gear.total("ailments"))), roundi(Tuning.poison_time)], Color(0.65, 1.0, 0.4)])
 	if stats.pierce > 0:
 		lines.append(["Flies through monsters", white])
 	if stats.again > 0.0:

@@ -66,7 +66,7 @@ func _build() -> void:
 	_button(row, "Shrine gift", func() -> void: Triggers.give_gift(randi() % 6, Tuning.shrine_time))
 	row = _row(list)
 	_button(row, "Good gear", _good_gear)
-	_button(row, "All skills ready, full health", _refill)
+	_button(row, "All skills ready, full life", _refill)
 	_button(row, "Spend points at random", _spend_points)
 	_button(row, "Reset skill tree", Passives.start_over)
 	_button(row, "Cannot die: " + ("ON" if Hero.cannot_die else "off"), func() -> void: Hero.cannot_die = not Hero.cannot_die, Hero.cannot_die)
@@ -175,12 +175,11 @@ func _good_gear() -> void:
 	var item_level := maxi(Progress.level, 1)
 	for slot: String in Gear.SLOTS:
 		var best := {}
-		var most := -1.0
+		var most := -1e9
 		for i in 8:
 			var item := _rare(slot, item_level)
-			var worth := 0.0
-			for roll: Dictionary in item.stats:
-				worth += {"spell": 2.0, "health": 1.5, "health_percent": 1.5, "weapon_percent": 2.0, "phys": 1.2}.get(roll.id, 0.4) * (8 - roll.tier)
+			var more := Gear.gain(item)
+			var worth: float = 0.0 if more.is_empty() else float(more.damage if more.damage != null else -100.0) + more.life * Tuning.gain_life_weight
 			if worth > most:
 				most = worth
 				best = item

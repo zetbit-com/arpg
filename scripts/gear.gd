@@ -20,16 +20,17 @@ const WEAPON_NAMES := {"staff": "Staff", "sword": "Sword", "bow": "Bow", "crossb
 const RARITY_NAMES := ["Normal", "Magic", "Rare", "Legendary"]
 const RARITY_COLORS := [Color(0.85, 0.85, 0.85), Color(0.45, 0.6, 1.0), Color(1.0, 0.85, 0.3), Legendaries.COLOR]
 
-## How each stat reads. %s is the number.
-const STAT_TEXT := {
-	"health": "+%s health", "mana": "+%s mana", "damage": "%s weapon damage", "weapon_percent": "%s%% more weapon damage",
-	"sword": "%s%% more basic attack damage", "spell": "%s%% more skill damage", "phys": "%s%% more physical damage",
-	"attack_speed": "%s%% faster basic attacks", "cast_speed": "%s%% faster skills",
-	"move_speed": "%s%% faster walking", "health_regen": "+%s health per second", "mana_regen": "+%s mana per second",
-	"health_percent": "%s%% more health", "armour": "+%s armour",
-	"fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
-	"add_fire": "Adds %s fire damage to all hits", "add_cold": "Adds %s cold damage to all hits", "add_shock": "Adds %s lightning damage to all hits",
-	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "potion": "Potions give %s%% more",
+const Texts := preload("res://scripts/stat_texts.gd")
+const STAT_TEXT := Texts.TEXT
+const CASTER := ["staff", "sceptre"]      # their weapons make spells stronger, the others attacks
+const DEFENCES := ["armour", "evasion", "shield"]
+const ATTRIBUTES := ["strength", "dexterity", "intelligence"]
+## Armour pieces are named after what they have.
+const PIECES := {
+	"helmet": {"armour": "Greathelm", "evasion": "Hood", "shield": "Circlet", "armour_evasion": "Helm", "armour_shield": "Crown", "evasion_shield": "Mask"},
+	"chest": {"armour": "Plate", "evasion": "Vest", "shield": "Robe", "armour_evasion": "Mail", "armour_shield": "Vestments", "evasion_shield": "Jacket"},
+	"gloves": {"armour": "Mitts", "evasion": "Bracers", "shield": "Gloves", "armour_evasion": "Gauntlets", "armour_shield": "Cuffs", "evasion_shield": "Wraps"},
+	"boots": {"armour": "Greaves", "evasion": "Boots", "shield": "Sandals", "armour_evasion": "Sabatons", "armour_shield": "Leggings", "evasion_shield": "Slippers"},
 }
 const RARE_FIRST := ["Grim", "Ashen", "Hollow", "Storm", "Bitter", "Ember", "Pale", "Iron", "Raven", "Dusk"]
 const RARE_SECOND := {"sword": ["Fang", "Edge", "Oath"], "bow": ["Flight", "String", "Song"], "crossbow": ["Bite", "Thunder", "Latch"],
@@ -87,7 +88,22 @@ func weapon_damage() -> float:
 
 ## The plain name, such as "Staff" or "Boots".
 func type_name(item: Dictionary) -> String:
-	return WEAPON_NAMES[item.type] if item.id == "weapon" else SLOT_NAMES[item.id]
+	if item.id == "weapon":
+		return WEAPON_NAMES[item.type]
+	return PIECES.get(item.id, {}).get(defence_of(item), SLOT_NAMES[item.id])
+
+
+## "armour", "evasion_shield" and so on, "" = none.
+func defence_of(item: Dictionary) -> String:
+	return "_".join(DEFENCES.filter(func(kind: String) -> bool: return item.base.has(kind)))
+
+
+func _add_defence(item: Dictionary, kind: String) -> void:
+	var parts := kind.split("_")
+	for part: String in parts:
+		var ends: Array = Tuning.defence_base[part]
+		var growth: float = 1.0 + Tuning.gear_base_growth[part] * (item.level - 1)
+		item.base[part] = maxi(roundi(randf_range(ends[0], ends[1]) * Tuning.defence_size[item.id] * growth * (Tuning.defence_both if parts.size() > 1 else 1.0)), 1)
 
 
 ## Older saved gear: weapons become staffs with weapon damage, and stats get the tier that fits.
@@ -96,6 +112,12 @@ func update_old(item: Dictionary) -> void:
 		item.type = "staff"
 		item.base = {"damage": 8 + int(item.base.get("sword_flat", 2))}
 		item.name = item.name.replace("Sword", "Staff")
+	if Tuning.defence_size.has(item.id) and defence_of(item) == "":   # from before there were armour, evasion and energy shield
+		for stat: String in ["health", "attack_speed"]:
+			item.base.erase(stat)
+		_add_defence(item, Tuning.classes[Save.info().get("class", "warrior")].defence)
+	elif item.id == "amulet" and item.base.has("spell"):
+		item.base = {"attributes": roundi(4 * (1.0 + 0.03 * (item.level - 1)))}
 	for roll: Dictionary in item.stats:
 		if roll.has("tier") and roll.value >= limits(roll.id, roll.tier)[0] and roll.value <= limits(roll.id, roll.tier)[1]:
 			continue
@@ -121,13 +143,55 @@ func _save() -> void:
 ## The sum of one stat over everything the hero wears.
 ## Of all worn gear, the skill tree, the class and the buffs that are active now.
 func total(stat: String) -> float:
-	var sum: float = Passives.total(stat) + Skills.buff_total(stat) + Tuning.classes[Save.info()["class"]].bonus.get(stat, 0.0)
+	var hero_class: Dictionary = Tuning.classes[Save.info()["class"]]
+	var sum: float = Passives.total(stat) + Skills.buff_total(stat) + hero_class.bonus.get(stat, 0.0)
+	if stat in ATTRIBUTES:
+		sum += hero_class.attributes[stat] + total("attributes")
+	elif stat in DEFENCES:
+		return _defence(stat, sum)
 	for item: Dictionary in worn.values():
 		sum += item.base.get(stat, 0.0)
 		for roll: Dictionary in item.stats:
 			if Tuning.gear_stats[roll.id].stat == stat:
 				sum += roll.value
 	return sum + power_total(stat)
+
+
+## Each item first with its own bonus, then the bonus for everything.
+func _defence(stat: String, sum: float) -> float:
+	for item: Dictionary in worn.values():
+		var own: float = item.base.get(stat, 0.0)
+		var more := 1.0
+		for roll: Dictionary in item.stats:
+			var rolled: String = Tuning.gear_stats[roll.id].stat
+			if rolled == stat:
+				own += roll.value
+			elif rolled == "defence_percent":
+				more += roll.value / 100.0
+		sum += own * more
+	return (sum + power_total(stat)) * (1.0 + total(stat + "_percent") / 100.0)
+
+
+## In percent. more: what the skill itself adds.
+func crit_chance(more := 0.0) -> float:
+	var accuracy: float = total("accuracy") + total("dexterity") * Tuning.dexterity_accuracy
+	return (Tuning.crit_base + total("crit") + more) * (1.0 + (total("crit_more") + accuracy * Tuning.accuracy_crit) / 100.0)
+
+
+## The part of a hit of this kind that reaches you, without evasion. element: "" = physical.
+func reaches(element: String, hero: Node3D) -> float:
+	var part := 1.0
+	if element == "":
+		part = 1.0 - hero.blocked()
+	else:
+		part = Tuning.element_damage * (1.0 - resistance(element) / 100.0)
+		if element != "chaos":
+			part *= 1.0 - minf(hero.blocked() * total("armour_elemental") / 100.0, 0.9)
+	return part * (1.0 - minf(total("guard"), 60.0) / 100.0)
+
+
+func resistance(element: String) -> float:
+	return minf(total("res_" + element) + (total("res_all") if element != "chaos" else 0.0), Tuning.most_resistance)
 
 
 # --- The powers of legendary items ---
@@ -278,16 +342,19 @@ func _strength(hero: Node3D) -> Dictionary:
 		var power: float = stats.damage * (1.0 + stats.echo)
 		for element: String in stats.extra:
 			power += stats.damage * stats.extra[element][0]
-		power *= 1.0 + minf(total("crit") + stats.crit, 100.0) / 100.0 * (Tuning.crit_damage + total("crit_damage") / 100.0)
+		power *= 1.0 + minf(crit_chance(stats.crit), 100.0) / 100.0 * (Tuning.crit_damage + total("crit_damage") / 100.0)
 		power *= 1.0 + total("elite") / 200.0
-		power *= 1.0 + total("poison_hit") / 100.0 * (1.0 + total("poison") / 100.0)
+		power *= 1.0 + total("poison_hit") / 100.0 * (1.0 + (total("poison") + total("dot") + total("ailments")) / 100.0)
 		power *= pow(stats.projectiles, 0.6) * sqrt(1.0 + stats.jumps) * maxf(stats.most, 1)
 		all[skill] = maxf(power, 0.001) / maxf(maxf(stats.time, stats.wait), 0.05)
 	return all
 
 
 func _toughness(hero: Node3D) -> float:
-	return hero.max_health() / ((1.0 - hero.blocked()) * (1.0 - minf(total("guard"), 60.0) / 100.0) * (1.0 - clampf(total("dodge"), 0.0, 65.0) / 100.0))
+	var through := 0.5 * reaches("", hero) + 0.1 * reaches("chaos", hero)
+	for element: String in ["fire", "cold", "shock"]:
+		through += 0.4 / 3.0 * reaches(element, hero)
+	return (hero.max_health() + hero.max_shield()) / (through * (1.0 - hero.evades() / 100.0))
 
 
 # --- Wearing ---
@@ -376,6 +443,9 @@ func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 		var growth: float = 1.0 + Tuning.gear_base_growth[stat] * (item_level - 1)
 		base[stat] = roundi(randf_range(ends[0], ends[1]) * growth)
 	var item := {"kind": "gear", "id": slot, "rarity": rarity, "base": base, "stats": [], "level": item_level, "count": 1}
+	if Tuning.defence_size.has(slot):
+		var own: String = Tuning.classes[Save.info().get("class", "warrior")].defence
+		_add_defence(item, own if randf() < Tuning.defence_own else PIECES[slot].keys().pick_random())
 	if slot == "weapon":
 		item.type = type
 		if type == "":
@@ -412,7 +482,7 @@ func possible(item: Dictionary, kind: String) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in Tuning.gear_stats:
 		var stat: Dictionary = Tuning.gear_stats[id]
-		if stat.kind != kind or not (stat.slots.is_empty() or stat.slots.has(item.id)):
+		if stat.kind != kind or stat.has("old") or weight(item, id) <= 0.0:
 			continue
 		if item.stats.any(func(roll: Dictionary) -> bool: return roll.id == id):
 			continue
@@ -420,11 +490,40 @@ func possible(item: Dictionary, kind: String) -> Array[String]:
 	return ids
 
 
+## How often a stat comes on this item, compared to the others. The first place that fits counts: "bow" stands before "martial".
+func weight(item: Dictionary, id: String) -> float:
+	var slots: Dictionary = Tuning.gear_stats[id].slots
+	for slot: String in slots:
+		if _is(item, slot):
+			return slots[slot]
+	return 0.0
+
+
+func _pick_stat(item: Dictionary, ids: Array[String]) -> String:
+	var all := 0.0
+	for id: String in ids:
+		all += maxf(weight(item, id), 1.0)
+	var roll := randf() * all
+	for id: String in ids:
+		roll -= maxf(weight(item, id), 1.0)
+		if roll <= 0.0:
+			return id
+	return ids.back()
+
+
+func _is(item: Dictionary, slot: String) -> bool:
+	if item.id == slot or item.base.has(slot) and slot in DEFENCES:
+		return true
+	if item.id != "weapon":
+		return false
+	return item.type == slot or (slot == "caster" and item.type in CASTER) or (slot == "martial" and not item.type in CASTER) or (slot == "melee" and item.type in Gems.MELEE)
+
+
 func _add_stat(item: Dictionary, kind: String) -> void:
 	var ids := possible(item, kind)
 	if ids.is_empty():
 		return
-	item.stats.append(_roll_stat(ids.pick_random(), item.level))
+	item.stats.append(_roll_stat(_pick_stat(item, ids), item.level))
 
 
 # --- Tiers ---
@@ -503,7 +602,7 @@ func roll_craft(item: Dictionary, kind: String, place: int) -> Dictionary:
 		return {}
 	Gems.shards -= 1
 	Sound.play("cut")
-	var result := _roll_stat(pool(item, kind, place).pick_random(), item.level)
+	var result := _roll_stat(_pick_stat(item, pool(item, kind, place)), item.level)
 	Gems.save_bag()
 	return result
 
@@ -566,5 +665,4 @@ func short_line(roll: Dictionary) -> String:
 
 
 func stat_name(id: String) -> String:
-	var text: String = STAT_TEXT[Tuning.gear_stats[id].stat]
-	return text.replace("Adds %s ", "added ").replace(" to all hits", "").replace("+%s ", "").replace("%s%% more", "more").replace("%s%% ", "").replace(" %s%%", "").capitalize()
+	return Texts.title(Tuning.gear_stats[id].stat)

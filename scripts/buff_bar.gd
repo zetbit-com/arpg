@@ -136,7 +136,7 @@ func _lines(id: String) -> Array:
 	if about != "":
 		lines.append([about, white])
 	for stat: String in buff.gives:
-		if Passives.TEXT.has(stat) and not is_zero_approx(buff.gives[stat]):
+		if Passives.Texts.TEXT.has(stat) and not is_zero_approx(buff.gives[stat]):
 			lines.append([Passives.stat_text(stat, buff.gives[stat]), Color(0.75, 0.9, 1.0)])
 	lines.append(["%d seconds left" % ceili(buff.left), Color(0.62, 0.62, 0.67)])
 	return lines

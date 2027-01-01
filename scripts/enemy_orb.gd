@@ -6,6 +6,7 @@ const Effects := preload("res://scripts/effects.gd")
 var hero: Node3D
 var way := Vector3.FORWARD
 var damage := 10.0
+var element := ""      # "" = physical
 var color := Color(1.0, 0.3, 0.45)
 var _flown := 0.0
 
@@ -41,5 +42,5 @@ func _physics_process(delta: float) -> void:
 	var gap := hero.global_position - global_position
 	gap.y = 0.0
 	if gap.length() < 0.72 and not hero.is_dead() and not hero.is_rolling():
-		hero.take_hit(damage)
+		hero.take_hit(damage, element)
 		queue_free()

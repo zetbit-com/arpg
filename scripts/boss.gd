@@ -6,12 +6,12 @@ signal defeated
 
 ## name -> [color, own attack]
 const BOSSES := {
-	"Morvath the Hollow": [Color(0.42, 0.20, 0.58), "spiral"],      # orbs in all directions, turning
-	"Ashmaw": [Color(0.80, 0.30, 0.10), "trail"],                   # circles run after you in a line
-	"The Pale Warden": [Color(0.62, 0.74, 0.85), "cage"],           # a ring of circles around you, with one gap
-	"Grulk Bonegrinder": [Color(0.62, 0.46, 0.28), "charge"],       # runs at you, three times
-	"Sister Cinder": [Color(0.85, 0.20, 0.32), "meteors"],          # circles everywhere around her
-	"Old Thornback": [Color(0.30, 0.55, 0.26), "thorns"],           # rings of orbs, one after the other
+	"Morvath the Hollow": [Color(0.42, 0.20, 0.58), "spiral", "chaos"],      # orbs in all directions, turning
+	"Ashmaw": [Color(0.80, 0.30, 0.10), "trail", "fire"],                   # circles run after you in a line
+	"The Pale Warden": [Color(0.62, 0.74, 0.85), "cage", "cold"],           # a ring of circles around you, with one gap
+	"Grulk Bonegrinder": [Color(0.62, 0.46, 0.28), "charge", ""],       # runs at you, three times
+	"Sister Cinder": [Color(0.85, 0.20, 0.32), "meteors", "fire"],          # circles everywhere around her
+	"Old Thornback": [Color(0.30, 0.55, 0.26), "thorns", "chaos"],           # rings of orbs, one after the other
 }
 
 var title: String = BOSSES.keys().pick_random()
@@ -123,7 +123,7 @@ func _drop_circles() -> void:
 		if i > 0:
 			offset = Vector3.FORWARD.rotated(Vector3.UP, TAU * i / (count - 1) + randf_range(-0.4, 0.4)) * randf_range(3.5, 6.0)
 		Net.add_circle(hero.global_position + offset, Tuning.boss_circle_size,
-				Tuning.boss_special_windup + 0.15 * i, _hit_damage() * Tuning.boss_circle_damage)
+				Tuning.boss_special_windup + 0.15 * i, _hit_damage() * Tuning.boss_circle_damage, BOSSES[title][2])
 
 
 func _throw_orbs() -> void:
@@ -131,7 +131,7 @@ func _throw_orbs() -> void:
 	for i in count:
 		var way := _facing.rotated(Vector3.UP, deg_to_rad((i - (count - 1) / 2.0) * 16.0))
 		Net.add_orb(global_position + Vector3.UP * 0.9 + way * 0.9, way,
-				_hit_damage() * Tuning.boss_orb_damage, Color(1.0, 0.3, 0.45))
+				_hit_damage() * Tuning.boss_orb_damage, Color(1.0, 0.3, 0.45), BOSSES[title][2])
 
 
 # --- The attack of his own ---
@@ -156,8 +156,8 @@ func _start_own() -> void:
 			var gap := randi() % 9
 			for i in 9:
 				if i != gap:
-					Net.add_circle(hero.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 9.0) * 4.1, 1.75, 1.5, _hit_damage() * Tuning.boss_circle_damage * 0.8)
-			Net.add_circle(hero.global_position, 2.3, 1.5, _hit_damage() * Tuning.boss_circle_damage * 0.8)
+					Net.add_circle(hero.global_position + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 9.0) * 4.1, 1.75, 1.5, _hit_damage() * Tuning.boss_circle_damage * 0.8, BOSSES[title][2])
+			Net.add_circle(hero.global_position, 2.3, 1.5, _hit_damage() * Tuning.boss_circle_damage * 0.8, BOSSES[title][2])
 
 
 ## One step after the other, while he does his normal things.
@@ -182,11 +182,11 @@ func _do_own(delta: float) -> void:
 				_orb(_own_turn + TAU * i / 12.0, orb, 0.9)
 		"trail":
 			_own_wait = 0.24
-			Net.add_circle(hero.global_position, 1.7, 0.75, _hit_damage() * Tuning.boss_circle_damage * 0.5)
+			Net.add_circle(hero.global_position, 1.7, 0.75, _hit_damage() * Tuning.boss_circle_damage * 0.5, BOSSES[title][2])
 		"meteors":
 			_own_wait = 0.13
 			var spot := hero.global_position + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf_range(0.0, 6.5)
-			Net.add_circle(spot, 1.9, 1.05, _hit_damage() * Tuning.boss_circle_damage * 0.45)   # they overlap
+			Net.add_circle(spot, 1.9, 1.05, _hit_damage() * Tuning.boss_circle_damage * 0.45, BOSSES[title][2])   # they overlap
 		"charge":
 			_own_wait = 1.25
 			var way := hero.global_position - global_position
@@ -200,7 +200,7 @@ func _do_own(delta: float) -> void:
 
 func _orb(turn: float, color: Color, part: float) -> void:
 	var way := Vector3.FORWARD.rotated(Vector3.UP, turn)
-	Net.add_orb(global_position + Vector3.UP * 0.9 + way * 0.9, way, _hit_damage() * Tuning.boss_orb_damage * part, color)
+	Net.add_orb(global_position + Vector3.UP * 0.9 + way * 0.9, way, _hit_damage() * Tuning.boss_orb_damage * part, color, BOSSES[title][2])
 
 
 func _strike_damage() -> float:

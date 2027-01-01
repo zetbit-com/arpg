@@ -425,7 +425,7 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 			var never_full := power > 90.0    # Brink
 			ailments.add("stun", damage if not never_full else minf(damage, maxf(0.96 - ailments.filled.stun, 0.0) * _max_health * Tuning.ailment_threshold.stun * _toughness() / (power - 101.0 + 0.001)),
 					_max_health, _toughness(), power - (101.0 if never_full else 1.0), 1.0)
-		elif element != "":
+		elif element in Ailments.ELEMENTS:
 			ailments.add(element, damage, _max_health, _toughness(), power, boost)
 		for other: String in extra:
 			ailments.add(other, extra[other][0], _max_health, _toughness(), extra[other][1], extra[other][2])
@@ -490,7 +490,7 @@ func _last_effects() -> void:
 			if burst and gap < Tuning.tree_shatter_range + enemy.body_radius():
 				enemy.take_hit(full, (enemy.global_position - here).normalized() * 4.0, false, "cold", 0.6, Passives.ailment_strength("cold"))
 			if fire and gap < Tuning.tree_wildfire_range + enemy.body_radius() and enemy.is_in_group("enemies"):
-				var hot: float = Gear.weapon_damage() * Tuning.tree_wildfire_damage * (1.0 + (Gear.total("spell") + Gear.total("fire")) / 100.0)
+				var hot: float = Gear.weapon_damage() * Tuning.tree_wildfire_damage * Gems.increases(Gems.own_tags(), "fire")
 				enemy.take_hit(hot, Vector3.ZERO, false, "fire", 1000.0, Passives.ailment_strength("fire")))
 
 
@@ -503,9 +503,9 @@ func _show_health() -> void:
 func _start_windup() -> void:
 	_windup_left = windup_time
 	if kind == "bomber":
-		_circle = Net.add_circle(global_position, Tuning.bomb_size, windup_time, _strike_damage())
+		_circle = Net.add_circle(global_position, Tuning.bomb_size, windup_time, _strike_damage(), _element())
 	elif kind == "caster":
-		Net.add_circle(hero.global_position, Tuning.caster_circle_size, windup_time + 0.1, _strike_damage())
+		Net.add_circle(hero.global_position, Tuning.caster_circle_size, windup_time + 0.1, _strike_damage(), _element())
 	_show_windup(windup_time, true)
 	Net.monster_event(self, "windup", [windup_time, true])
 
@@ -537,7 +537,7 @@ func _strike() -> void:
 	_rest_left = rest_time
 	match kind:
 		"spitter":
-			Net.add_orb(global_position + Vector3.UP * 0.9 + _facing * 0.6, _facing, _strike_damage(), Color(0.5, 1.0, 0.3))
+			Net.add_orb(global_position + Vector3.UP * 0.9 + _facing * 0.6, _facing, _strike_damage(), Color(0.5, 1.0, 0.3), _element())
 			return
 		"charger":
 			_charging = true
@@ -563,6 +563,12 @@ func _strike() -> void:
 func _hit_damage() -> float:
 	var damage := Tuning.monster_at_level(Tuning.monster_damage, _level) * Net.mod("damage")
 	return damage * Tuning.easy_damage if _level - lifted - Net.challenge < Tuning.max_level else damage
+
+
+## What kind of damage it deals from afar. Casters are of fire, cold or lightning. "" = physical.
+func _element() -> String:
+	var own: String = Tuning.monster_kinds.get(kind, {}).get("element", "")
+	return ["fire", "cold", "shock"][net_id % 3] if own == "any" else own
 
 
 func _strike_damage() -> float:

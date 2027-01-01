@@ -9,15 +9,6 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t).timeout
 func equip(cls: String, level: int) -> void:
 	seed(level * 7 + 3)
-	Gear.worn = {}
-	for slot in Gear.SLOTS:
-		var best := {}; var score := -1.0
-		for i in 5:   # the best of a few
-			var it: Dictionary = Gear.make(slot, 2 if level > 12 and randf() < 0.7 else 1, maxi(level - 1, 1), Tuning.classes[cls].weapon if slot == "weapon" else "")
-			var s := 0.0
-			for r in it.stats: s += {"spell": 2.0, "health": 1.5, "health_percent": 1.5, "weapon_percent": 2.0, "phys": 1.2, "armour": 1.0}.get(r.id, 0.4) * (8 - r.tier)
-			if s > score: score = s; best = it
-		Gear.worn[slot] = best
 	var ids := List.SKILLS.keys().filter(func(i): return Skills.made_for(i, Tuning.classes[cls].weapon))
 	ids.sort_custom(func(a, z): return int(List.SKILLS[a].form == "minion") > int(List.SKILLS[z].form == "minion"))
 	Gems.skill_slots = [{}, {}, {}, {}, {}]
@@ -27,11 +18,21 @@ func equip(cls: String, level: int) -> void:
 	for i in picked.size():
 		var sup: Array = List.SKILLS[picked[i]].supports.filter(func(s): return s in ["heavy", "focus", "brutality", "arcane", "haste"]) if level > 8 else []
 		Gems.skill_slots[i] = {"id": picked[i], "level": clampi(1 + int(level / 3.2), 1, 20), "supports": (sup + ["", ""]).slice(0, 2), "tiers": [Gear.best_tier(level), Gear.best_tier(level)]}
+	Skills.slots.assign(Gems.skill_slots.map(func(x): return x.get("id", "")))
 	Passives.taken.clear()
 	for goal in ["embers", "might", "well", "chill", "quick", "storm", "searing", "cruel", "deep", "wide", "far", "dance"]:
 		var way: Array = Passives.way_to(("" if cls == "mage" else cls + "_") + goal)
 		for id in way: if Passives.points_left() > 0: Passives.taken[id] = true
 	Passives._add_up(); Gems.changed.emit()
+	Gear.worn = {}; Gear._give_first_weapon()
+	for slot in Gear.SLOTS:
+		var best := {}; var score := -1e9
+		for i in 5:   # the best of a few
+			var it: Dictionary = Gear.make(slot, 2 if level > 12 and randf() < 0.7 else 1, maxi(level - 1, 1), Tuning.classes[cls].weapon if slot == "weapon" else "")
+			var g := Gear.gain(it); var s: float = 0.0 if g.is_empty() or g.damage == null else g.damage + g.life * 0.5
+			if s > score: score = s; best = it
+		Gear.worn[slot] = best
+	Gems.changed.emit()
 ## DEPTH="5" plays endgame maps, with level 60.
 func start() -> void:
 	var depth := int(OS.get_environment("DEPTH")) if OS.has_environment("DEPTH") else 0

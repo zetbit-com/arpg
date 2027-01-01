@@ -330,7 +330,7 @@ func support_text(id: String, tier: int) -> String:
 		"conduction": text = "Shocks %d%% faster." % value
 		"overcharge": text = "Shocks are %d%% stronger, but build up a bit slower." % value
 		"comorbid": text = "Every hit adds a second poison with %d%% of the strength." % value
-		"plague": text = "Monsters it poisons burst when they die, and deal %d%% of their full health to all others around them." % value
+		"plague": text = "Monsters it poisons burst when they die, and deal %d%% of their full life to all others around them." % value
 		"corrosion": text = "Each hit makes the monster take %s%% more physical and poison damage from you, up to %d times." % [String.num(support_value(id, tier), 1).trim_suffix(".0"), Tuning.support_corrosion_most]
 		"glaciation": text = "Freezes monsters %d%% faster." % value
 		"bitefrost": text = "Deals %d%% more damage to a frozen monster, but that ends the freeze." % value
@@ -370,9 +370,9 @@ func support_text(id: String, tier: int) -> String:
 		"swift": text = "Poison, bleeding and other damage over time is %d%% stronger, but %d%% shorter." % [value, roundi(Tuning.support_swift_less * 100)]
 		"momentum": text = "Deals %d%% more damage when you have just walked at least 2 metres." % value
 		"lifeleech": text = "%s%% of the damage of each hit heals you." % String.num(support_value(id, tier), 1).trim_suffix(".0")
-		"vitality": text = "While it is active you get back %s%% of your health each second." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"vitality": text = "While it is active you get back %s%% of your life each second." % String.num(support_value(id, tier), 1).trim_suffix(".0")
 		"premeditation": text = "While it is active you deal %d%% more damage." % value
-		"ambush": text = "Deals %d%% more damage to monsters with full health, with %d%% more critical chance." % [value, value]
+		"ambush": text = "Deals %d%% more damage to monsters with full life, with %d%% more critical chance." % [value, value]
 	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
 
@@ -857,10 +857,12 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	if gem.is_empty():
 		return stats
 	var element: String = info.element
-	stats.damage *= _gear_factor(element)
-	var level: int = gem.level + int(Gear.total("gem_level"))
+	var tags: String = info.tags
+	var main_factor := increases(tags, element)
+	stats.damage *= main_factor
+	var level: int = gem.level + _more_levels(tags, element)
 	stats.mana *= 1.0 + Tuning.mana_per_gem_level * (gem.level - 1)
-	var faster: float = 1.0 + Gear.total("cast_speed") / 100.0
+	var faster: float = 1.0 + Gear.total("attack_speed" if "Attack" in tags else "cast_speed") / 100.0
 	stats.time /= faster
 	var more: float = 1.0 + Tuning.damage_per_gem_level * (level - 1)
 	var elements := 1.0      # Primal Armament
@@ -1035,19 +1037,19 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 					stats.pool.life *= 1.0 + part
 				if stats.wander > 0.0:
 					stats.range *= 1.0 + part
-				if stats.look == "gas":
+				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
 			"horde":
 				stats.most += 1
 				more *= 1.0 - part
-	stats.extra = _added(1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0, "spell")
+	stats.extra = _added(main_factor, tags)
 	if brutal:
 		for kind: String in stats.extra:
 			stats.extra[kind][0] *= 0.5
 	_infuse(stats, elements, infused)
 	more *= Passives.damage_factor(true, element)
-	if element != "":
+	if element != "" and element != "chaos":
 		more *= elements * (1.0 + infused.get(element, 0.0))
 	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
 	stats.wait /= 1.0 + Gear.total("ready") / 100.0
@@ -1062,11 +1064,10 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.blast *= 1.25
 	match info.form:
 		"minion", "tame":
-			more *= 1.0 + Gear.total("minion_damage") / 100.0
 			stats.most += int(Gear.total("minions"))
 			stats.life *= 1.0 + Gear.total("minion_life") / 100.0
 			if is_instance_valid(Net.local_hero):
-				stats.health = Net.local_hero.max_health() * Tuning.minion_health
+				stats.health = Net.local_hero.max_health() * Tuning.minion_health * (1.0 + Gear.total("minion_health") / 100.0)
 		"buff": stats.life *= 1.0 + Gear.total("buff_time") / 100.0
 	stats.percent *= more
 	stats.damage *= more
@@ -1077,7 +1078,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 func _infuse(stats: Dictionary, elements: float, infused: Dictionary) -> void:
 	if elements == 1.0 and infused.is_empty():
 		return
-	var main: float = elements * (1.0 + infused.get(stats.element, 0.0)) if stats.element != "" else 1.0
+	var main: float = elements * (1.0 + infused.get(stats.element, 0.0)) if stats.element in ["fire", "cold", "shock"] else 1.0
 	for other: String in infused:
 		stats.boost *= 1.25 if other == stats.element else 1.0
 		for kind: String in stats.extra:
@@ -1090,22 +1091,49 @@ func _infuse(stats: Dictionary, elements: float, infused: Dictionary) -> void:
 		stats.extra[kind][0] *= elements / main
 
 
-## What gear and tree add to the damage of skills. Physical counts for skills without an element.
-func _gear_factor(element: String) -> float:
-	return 1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0
+## All the "increased" damage that counts for a skill with these tags, added up like in Path of Exile 2. 1.5 = 50% more.
+func increases(tags: String, element: String) -> float:
+	if "Minion" in tags or "Companion" in tags:
+		return 1.0 + Gear.total("minion_damage") / 100.0
+	var sum := Gear.total(element if element != "" else "phys")
+	if "Attack" in tags:
+		sum += Gear.total("attack")
+	else:
+		sum += Gear.total("spell")
+	if element in ["fire", "cold", "shock"]:
+		sum += Gear.total("elemental") + (Gear.total("elem_attack") if "Attack" in tags else 0.0)
+	if "over time" in tags:
+		sum += Gear.total("dot")
+	return 1.0 + sum / 100.0
+
+
+func _more_levels(tags: String, element: String) -> int:
+	var sum := Gear.total("gem_level")
+	if "Spell" in tags:
+		sum += Gear.total("level_spell") + Gear.total("level_" + (element if element != "" else "phys"))
+	for tag: String in ["Melee", "Projectile", "Minion"]:
+		if tag in tags:
+			sum += Gear.total("level_" + tag.to_lower())
+	return int(sum)
+
+
+## What the basic attack or a spell of the weapon in the hand counts as.
+func own_tags() -> String:
+	return "Spell" if Gear.weapon_type() in Gear.CASTER else "Attack"
 
 
 ## Added fire, cold and lightning damage of the gear. It counts like weapon damage of that element, so a skill with
-## 200% of the weapon damage also deals 200% of it. It grows with the bonus of its own element and with
-## that of skills ("spell") or free attacks ("sword"). Saved as a part of the main damage, so echoes and so on keep it in balance.
-func _added(main_factor: float, kind: String) -> Dictionary:
+## 200% of the weapon damage also deals 200% of it, and it grows with the bonus of its own element. Also the part of the damage
+## gained as another element. Saved as a part of the main damage, so echoes and so on keep it in balance.
+func _added(main_factor: float, tags: String) -> Dictionary:
 	var extra := {}
 	for element: String in ["fire", "cold", "shock"]:
 		var flat := Gear.total("add_" + element)
-		if flat > 0.0:
-			var own: float = 1.0 + (Gear.total(kind) + Gear.total(element)) / 100.0
+		var gain := Gear.total("gain_" + element) / 100.0
+		if flat > 0.0 or gain > 0.0:
+			var own := increases(tags, element) / main_factor
 			var level: float = 1.0 + Tuning.hero_damage_per_level * (Progress.level - 1)
-			extra[element] = [flat * level * own / (Gear.weapon_damage() * main_factor),
+			extra[element] = [(flat * level / Gear.weapon_damage() + gain) * own,
 					1.0 + Gear.total("build_" + element) / 100.0, Passives.ailment_strength(element)]
 	return extra
 
@@ -1123,6 +1151,7 @@ func _add_tree(stats: Dictionary) -> void:
 	stats.blast *= 1.0 + Gear.total("area") / 100.0
 	stats.splash *= 1.0 + Gear.total("area") / 100.0
 	stats.reach *= 1.0 + Gear.total("reach") / 100.0
+	stats.stun *= 1.0 + Gear.total("build_stun") / 100.0
 	if stats.element != "":
 		stats.power *= 1.0 + Gear.total("build_" + stats.element) / 100.0
 		stats.boost *= Passives.ailment_strength(stats.element)
@@ -1149,7 +1178,7 @@ func basic_stats(damage: float, time: float) -> Dictionary:
 	_add_tree(stats)
 	stats.damage = damage
 	stats.time = time
-	stats.extra = _added(1.0 + Gear.total("sword") / 100.0, "sword")
+	stats.extra = _added(increases(SkillList.BASIC_INFO[stats.id][1], stats.element), SkillList.BASIC_INFO[stats.id][1])
 	return stats
 
 
@@ -1164,9 +1193,9 @@ func trigger_stats(does: Dictionary) -> Dictionary:
 	stats.depth = 1
 	if not does.has("color"):
 		stats.color = {"fire": Color(1.0, 0.5, 0.12), "cold": Color(0.6, 0.88, 1.0), "shock": Color(0.65, 0.62, 1.0)}.get(stats.element, Color(0.85, 0.7, 1.0))
-	stats.damage *= Gear.weapon_damage() * _gear_factor(stats.element) * Passives.damage_factor(true, stats.element) \
+	stats.damage *= Gear.weapon_damage() * increases(own_tags(), stats.element) * Passives.damage_factor(true, stats.element) \
 			* (1.0 + Tuning.damage_per_gem_level * (best_gem() - 1))
-	stats.extra = _added(_gear_factor(stats.element), "spell")
+	stats.extra = _added(increases(own_tags(), stats.element), own_tags())
 	stats.blast *= 1.0 + Gear.total("area") / 100.0
 	if stats.element != "":
 		stats.boost = Passives.ailment_strength(stats.element)

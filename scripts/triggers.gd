@@ -54,7 +54,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		damage *= 1.0 + stats.thaw
 		broke = true
 	_break_shards(enemy, stats)
-	var lucky: bool = stats.sure or randf() * 100.0 < (Gear.total("crit") + stats.crit + (stats.ambush * 100.0 if fresh else 0.0)) * stats.crit_part
+	var lucky: bool = stats.sure or randf() * 100.0 < Gear.crit_chance(stats.crit + (stats.ambush * 100.0 if fresh else 0.0)) * stats.crit_part
 	if lucky:
 		damage *= 1.0 + Tuning.crit_damage + (Gear.total("crit_damage") + stats.strong_crit) / 100.0
 		number_color = GOLD
@@ -208,6 +208,13 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 	var leech: float = stats.leech_part + Skills.buff_total("leech_part") / 100.0
 	if leech > 0.0 and is_instance_valid(Net.local_hero):
 		Net.local_hero.heal(minf(damage * leech, Net.local_hero.max_health() * 0.05))
+	if stats.depth == 0 and is_instance_valid(Net.local_hero):
+		var drunk := Gear.total("leech_life")
+		if drunk > 0.0:
+			Net.local_hero.heal(minf(damage * drunk / 100.0, Net.local_hero.max_health() * Tuning.leech_most))
+		drunk = Gear.total("leech_mana")
+		if drunk > 0.0:
+			Net.local_hero.mana = minf(Net.local_hero.mana + minf(damage * drunk / 100.0, Net.local_hero.max_mana() * Tuning.leech_most), Net.local_hero.max_mana())
 	if stats.slows > 0.0:
 		enemy.slow(stats.slows)
 		Net.effect(enemy, "slow", stats.slows)
@@ -281,13 +288,15 @@ func _later(from: Dictionary, look: String, element: String, damage: float, size
 
 func poison(enemy: Node3D, damage: float) -> void:
 	if enemy.is_in_group("enemies"):
-		add_dot(enemy, "poison", damage * weakness(enemy, "poison") * (1.0 + Gear.total("poison") / 100.0))
+		add_dot(enemy, "poison", damage * weakness(enemy, "poison"))
 
 
 ## Hurts it for a while. Of Essence Drain and Contagion there is only one on each monster, the others add up.
 func add_dot(enemy: Node3D, kind: String, damage: float, life := 0.0, stats := {}) -> void:
 	if not enemy.is_in_group("enemies"):
 		return
+	if kind in ["bleed", "poison", "fire"]:    # damaging ailments. Essence Drain and Contagion already have it from the skill
+		damage *= 1.0 + (Gear.total("dot") + Gear.total("ailments") + (Gear.total("poison") if kind == "poison" else 0.0)) / 100.0
 	var same := enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.kind == kind)
 	if kind in ["drain", "contagion"] and not same.is_empty():
 		same[0].renew(damage)
@@ -444,7 +453,7 @@ func _cast_free(not_this: String) -> void:
 
 
 func _spread(does: Dictionary, spot: Vector3, from: Node3D) -> void:
-	var hot: float = Gear.weapon_damage() * does.get("damage", 1.0) * (1.0 + Gear.total("spell") / 100.0) * Passives.damage_factor(true)
+	var hot: float = Gear.weapon_damage() * does.get("damage", 1.0) * Gems.increases(Gems.own_tags(), does.get("element", "")) * Passives.damage_factor(true)
 	Effects.wave(Net.world, spot, does.blast, Color(0.6, 1.4, 0.3, 0.9), 0.35)
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		if enemy != from and enemy.global_position.distance_to(spot) < does.blast + enemy.body_radius():

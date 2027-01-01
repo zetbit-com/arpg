@@ -122,7 +122,7 @@ func _refresh() -> void:
 	for old in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()
-	for stat: String in Passives.TEXT:
+	for stat: String in Passives.Texts.TEXT:
 		if Passives.sums().get(stat, 0.0) != 0.0:
 			_list.add_child(_text(Passives.stat_text(stat, Passives.sums()[stat]), 16, Color(0.80, 0.86, 1.0)))
 	for id: String in Passives.taken:

@@ -21,6 +21,8 @@ static func open() -> void:
 		if items[i] == null:
 			items[i] = {}
 		Gems.replace_old_gem(items[i])
+		if items[i].get("kind", "") == "gear":
+			Gear.update_old(items[i])
 
 
 static func _save() -> bool:

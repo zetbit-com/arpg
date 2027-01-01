@@ -6,6 +6,7 @@ const RIM := Color(0.62, 0.50, 0.30)
 
 var color := Color.RED
 var flask := false
+var shield := 0.0             # the part of the energy shield that is left
 var thin := false            # the experience bar
 var _ghost := 0.0            # follows the value slowly
 var _hold := 0.0
@@ -60,6 +61,9 @@ func _draw_bar() -> void:
 		draw_rect(Rect2(4, size.y * 0.72, maxf(wide - 6.0, 0.0), size.y * 0.22), Color(0, 0, 0, 0.18))
 		if part < 0.995 and not thin:
 			draw_rect(Rect2(2 + wide - 3.0, 3, 3, size.y - 6), Color(1, 1, 1, 0.45))
+	if shield > 0.0:    # energy shield
+		draw_rect(Rect2(3, 2, (size.x - 6.0) * shield, size.y * 0.34), Color(0.45, 0.85, 1.0, 0.85))
+		draw_rect(Rect2(3, 2, (size.x - 6.0) * shield, size.y * 0.12), Color(0.85, 1.0, 1.0, 0.8))
 
 
 ## A bar with cut corners.

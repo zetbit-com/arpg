@@ -45,6 +45,18 @@ var max_level: int
 var kills_for_level: Array
 var armour_base: float
 var armour_per_level: float
+var strength_life: float
+var intelligence_mana: float
+var dexterity_accuracy: float
+var accuracy_crit: float
+var most_resistance: float
+var most_evade: float
+var element_damage: float
+var shield_wait: float
+var shield_recharge: float
+var recoup_time: float
+var leech_most: float
+var mana_regen_part: float
 var mana_regen: float
 
 # Difficulty
@@ -90,6 +102,10 @@ var chest_extra_shard: float
 var worst_tier_below: int
 var gear_base: Dictionary
 var gear_base_growth: Dictionary
+var defence_base: Dictionary
+var defence_size: Dictionary
+var defence_both: float
+var defence_own: float
 var tier_from_level: Dictionary
 var best_tier_chance: Array
 var tier_one_chance: float
@@ -156,6 +172,7 @@ var charge_kills: int
 var charge_most: int
 var charge_life: float
 var crit_damage: float
+var crit_base: float
 var minion_health: float
 var minion_see: float
 var arrow_strike_damage: float

@@ -2,7 +2,7 @@ extends RefCounted
 ## All legendary items. Each has one power that no other item has, and random stats like a rare one, so it can be crafted.
 ## slot: where it is worn. for: the class it belongs to, "" = everybody.
 ## A power has one or more of these:
-##   gives: numbers added like those of gear and skill tree (names in Passives.TEXT), and
+##   gives: numbers added like those of gear and skill tree (names in stat_texts.gd), and
 ##          gem_level (skills count as higher level), blood (skills cost health), gamble (random damage)
 ##   skills: changes one skill: {skill: {"more": % damage, "size": % bigger, "wait": % of the cooldown, or any number of its stats}}
 ##   does: a rule that makes one thing start another, see triggers.gd
@@ -25,11 +25,11 @@ const ITEMS := {
 			"does": {"on": "cast", "chance": 0.25, "pause": 0.4, "do": "free"}},
 	"moonwell": {"name": "Moonwell Ring", "slot": "ring", "for": "", "text": "40% of the damage you take is paid with mana, as long as you have some. You have 30% more mana.",
 			"gives": {"mana_percent": 30}, "key": "skin"},
-	"blood": {"name": "Blood Oath", "slot": "amulet", "for": "", "text": "Your skills cost health instead of mana, and you deal 25% more damage.",
+	"blood": {"name": "Blood Oath", "slot": "amulet", "for": "", "text": "Your skills cost life instead of mana, and you deal 25% more damage.",
 			"gives": {"blood": 1, "all_damage": 25}},
 	"elder": {"name": "Elder Knot", "slot": "amulet", "for": "", "text": "All your skills count as 4 levels higher.",
 			"gives": {"gem_level": 4}},
-	"mountain": {"name": "Heart of the Mountain", "slot": "chest", "for": "", "text": "You have 60% more health. But potions give 50% less.",
+	"mountain": {"name": "Heart of the Mountain", "slot": "chest", "for": "", "text": "You have 60% more life. But potions give 50% less.",
 			"gives": {"health_percent": 60, "potion": -50}},
 	"bramble": {"name": "Bramble Coat", "slot": "chest", "for": "", "text": "When you are hit, 14 thorns fly out in all directions.",
 			"does": {"on": "hurt", "pause": 0.5, "do": "cast", "form": "shot", "look": "bone", "big": 0.6, "projectiles": 14, "around": true, "damage": 1.6, "range": 8.0, "pierce": 2}},
@@ -38,7 +38,7 @@ const ITEMS := {
 	"tyrant": {"name": "Tyrant's Crown", "slot": "helmet", "for": "", "text": "Every 6th hit on an elite or a boss pulls all monsters to it. You deal 25% more damage to elites and bosses.",
 			"gives": {"elite": 25},
 			"does": {"on": "hit", "if": "elite", "nth": 6, "pause": 2.0, "do": "cast", "form": "area", "look": "wave", "damage": 1.2, "blast": 7.0, "knockback": -14.0, "color": Color(1.0, 0.7, 0.25)}},
-	"executioner": {"name": "Executioner's Cord", "slot": "belt", "for": "", "text": "Monsters with less than 15% health die at once when you hit them. Not bosses.",
+	"executioner": {"name": "Executioner's Cord", "slot": "belt", "for": "", "text": "Monsters with less than 15% life die at once when you hit them. Not bosses.",
 			"key": "assassin_cruel"},
 	"bell": {"name": "The Hollow Bell", "slot": "gloves", "for": "", "text": "Every 6th kill rings a bell: a huge wave hits everything around the dead monster.",
 			"does": {"on": "kill", "nth": 6, "pause": 0.0, "do": "cast", "form": "area", "look": "spirit", "damage": 3.0, "blast": 5.0, "knockback": 10.0}},
@@ -152,7 +152,7 @@ const ITEMS := {
 			"does": {"on": "cast", "of": ["icestrike"], "do": "cast", "form": "shot", "look": "lance", "element": "cold", "projectiles": 2, "fan": 20.0, "damage": 0.8, "speed": 26.0, "range": 12.0, "from_hero": true}},
 	"flickerstep": {"name": "Flickerstep", "slot": "boots", "for": "monk", "text": "Flicker Strike hits 3 more times.",
 			"skills": {"flicker": {"count": 3}}},
-	"stillwater": {"name": "Stillwater", "slot": "ring", "for": "monk", "text": "Every 10th hit heals 8% of your health.",
+	"stillwater": {"name": "Stillwater", "slot": "ring", "for": "monk", "text": "Every 10th hit heals 8% of your life.",
 			"does": {"on": "hit", "nth": 10, "pause": 0.0, "do": "heal", "amount": 8}},
 	"cyclonesash": {"name": "Cyclone Sash", "slot": "belt", "for": "monk", "text": "Whirling Assault is 30% wider and ends in a ring of frost.",
 			"skills": {"whirlassault": {"size": 30}},

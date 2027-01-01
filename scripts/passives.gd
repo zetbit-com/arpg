@@ -25,27 +25,7 @@ const CLASSES := [
 	{"id": "monk", "name": "Monk", "weapon": "quarterstaff", "color": Color(1.0, 0.80, 0.35)},
 	{"id": "druid", "name": "Druid", "weapon": "talisman", "color": Color(0.55, 0.80, 0.35)},
 ]
-const TEXT := {
-	"leech_part": "%s%% of the damage of your hits heals you",
-	"spell": "%s%% more skill damage", "phys": "%s%% more physical damage", "fire": "%s%% more fire damage", "cold": "%s%% more cold damage", "shock": "%s%% more lightning damage",
-	"all_damage": "%s%% more damage", "cast_speed": "%s%% faster skills", "attack_speed": "%s%% faster basic attacks", "mana": "+%s mana", "mana_percent": "%s%% more mana",
-	"mana_regen": "+%s mana per second", "mana_cheap": "Spells cost %s%% less mana", "area": "%s%% bigger blasts",
-	"ignite": "Ignite burns %s%% harder", "freeze": "Freeze lasts %s%% longer", "shocked": "Shock is %s%% stronger",
-	"build_fire": "Ignites %s%% faster", "build_cold": "Freezes %s%% faster", "build_shock": "Shocks %s%% faster",
-	"projectiles": "Fireball throws +%s", "chain": "Spark throws %s more sparks",
-	"health": "+%s health", "health_percent": "%s%% more health", "health_regen": "+%s health per second",
-	"move_speed": "%s%% faster walking", "roll": "Rolls %s%% farther", "potion": "Potions give %s%% more",
-	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot", "gem_level": "All skills count %s levels higher",
-	"crit": "+%s%% critical chance", "crit_damage": "Critical hits deal %s%% more", "poison": "Poison deals %s%% more",
-	"poison_hit": "Every hit, also of minions, poisons for %s%% of its damage", "leech": "+%s health for each hit, also of minions",
-	"guard": "%s%% less damage taken", "dodge": "+%s%% chance to avoid a hit", "frail": "%s%% less health",
-	"reach": "Melee attacks reach %s%% farther", "shots": "All shots have +%s projectile", "ricochet": "Projectiles jump on to another monster (+%s)",
-	"homing": "Projectiles curve towards monsters", "fork": "Projectiles split in two behind the first monster", "back": "Projectiles fly back to you and hit everything again",
-	"again": "Area skills strike a second time for %s%% of the damage", "ready": "Movement and buff skills are ready %s%% sooner", "buff_time": "Buffs last %s%% longer",
-	"minion_damage": "Minions deal %s%% more damage", "minion_speed": "Minions attack and run %s%% faster", "minion_life": "Minions stay %s%% longer",
-	"minion_guard": "Minions take %s%% less damage", "minions": "+%s minions at the same time",
-	"elite": "%s%% more damage to elites and bosses", "armour": "+%s armour",
-}
+const Texts := preload("res://scripts/stat_texts.gd")
 ## Groups of 4: three small nodes with the same stats, and a big one behind them. In a class zone the place is
 ## [sideways, distance from the middle], in the middle it is only an angle.
 const MIDDLE := [
@@ -84,10 +64,10 @@ func _ready() -> void:
 func _build() -> void:
 	for i in CLASSES.size():
 		var turn := TAU * i / CLASSES.size()
-		_node("ring%d" % i, Vector2(0, -330).rotated(turn), "small", "", "heart" if i % 2 == 0 else "star",
-				{"health": 12} if i % 2 == 0 else {"all_damage": 4})
+		_node("ring%d" % i, Vector2(0, -330).rotated(turn), "small", "", "star" if i % 2 == 0 else "shield",
+				{"attributes": 6} if i % 2 == 0 else {"res_all": 5})
 	_node("second", Vector2.ZERO, "key", "Second Life", "heart", {},
-			"A deadly hit leaves you with half of your health instead. Once every 60 seconds.")
+			"A deadly hit leaves you with half of your life instead. Once every 60 seconds.")
 	for i in MIDDLE.size():
 		var group: Dictionary = MIDDLE[i]
 		var turn := TAU * (i + 0.5) / MIDDLE.size()
@@ -110,7 +90,16 @@ func _build_zone(i: int) -> void:
 	_node(start_of(zone), place.call([0, 430]), "start", CLASSES[i].name, CLASSES[i].weapon, {}, "", zone)
 	_link(start_of(zone), "ring%d" % i)
 	for id: String in plan.path:
-		_node(pre + id, place.call(LAYOUT.path[id][0]), "small", "", plan.path[id][0], plan.path[id][1], "", zone)
+		# On the way to the groups there are attributes, and in the middle what protects the class.
+		var stats: Dictionary = plan.path[id][1].duplicate()
+		var own: Dictionary = Tuning.classes[zone]
+		var main: Array = Gear.ATTRIBUTES.filter(func(one: String) -> bool: return own.attributes[one] > 7)
+		var attribute: String = main[plan.path.keys().find(id) % main.size()]
+		stats[attribute] = stats.get(attribute, 0) + 6
+		if id == "m2":
+			for kind: String in own.defence.split("_"):
+				stats[kind + "_percent"] = 15
+		_node(pre + id, place.call(LAYOUT.path[id][0]), "small", "", plan.path[id][0], stats, "", zone)
 		var from: String = LAYOUT.path[id][1]
 		_link(pre + id, start_of(zone) if from == "start" else pre + from)
 	for id: String in plan.groups:
@@ -291,15 +280,7 @@ func has(id: String) -> bool:
 
 
 func stat_text(stat: String, value: float) -> String:
-	if stat == "projectiles":
-		return "Fireball throws %d more fireball%s" % [value, "" if value == 1 else "s"]
-	if stat in ["homing", "fork", "back"]:   # they work or they do not, without a number
-		return TEXT[stat]
-	if stat == "gem_level" and value == 1:
-		return "All skills count 1 level higher"
-	if value < 0.0:
-		return TEXT[stat].replace("more", "less").replace("faster", "slower").replace("+%s", "-%s") % String.num(-value, 1).trim_suffix(".0")
-	return TEXT[stat] % String.num(value, 1).trim_suffix(".0")
+	return Texts.line(stat, value)
 
 
 ## Everything that multiplies the damage of an attack right now.
@@ -341,4 +322,7 @@ func casts_twice() -> bool:
 
 ## How strong the ailment of this element is, compared to normal.
 func ailment_strength(element: String) -> float:
-	return 1.0 + total({"fire": "ignite", "cold": "freeze", "shock": "shocked"}.get(element, "")) / 100.0
+	var more := total({"fire": "ignite", "cold": "freeze", "shock": "shocked"}.get(element, ""))
+	if element == "fire":
+		more += Gear.total("ailments") + Gear.total("dot")
+	return 1.0 + more / 100.0

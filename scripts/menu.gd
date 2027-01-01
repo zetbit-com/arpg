@@ -283,7 +283,7 @@ func _show_options() -> void:
 	_switch("Damage numbers", Settings.damage_numbers, func(on: bool) -> void:
 		Settings.damage_numbers = on
 		Settings.save())
-	_switch("Health bar above the character", Settings.health_above, func(on: bool) -> void:
+	_switch("Life bar above the character", Settings.health_above, func(on: bool) -> void:
 		Settings.health_above = on
 		Settings.save())
 	_switch("Mana bar above the character", Settings.mana_above, func(on: bool) -> void:

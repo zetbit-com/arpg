@@ -152,6 +152,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_fill(_health_bar, hero.health, hero.max_health())
+	var most: float = hero.max_shield()
+	_health_bar.shield = hero.shield / most if most > 0.0 else 0.0
+	if most > 0.0:
+		_health_bar.get_child(0).text += "   +%d" % ceili(hero.shield)
 	_fill(_mana_bar, hero.mana, hero.max_mana())
 	var part: float = hero.health / hero.max_health()
 	_danger.visible = part < Tuning.danger_health and not hero.is_dead()

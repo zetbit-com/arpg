@@ -21,6 +21,9 @@ const DamageNumber := preload("res://scripts/damage_number.gd")
 var player := 0               # 0 = the own hero, otherwise the copy of another player
 var _net := []                # the last news about a copy, see net_state
 var health: float = max_health()
+var shield: float = max_shield()    # energy shield: is hit before the life
+var _shield_wait := 0.0
+var _recoup := [0.0, 0.0]            # life and mana that still come back
 var mana: float = max_mana()
 var health_potions: float = Tuning.potion_uses   # 1.5 = one ready, the next half full
 var mana_potions: float = Tuning.potion_uses
@@ -186,12 +189,22 @@ func max_health() -> float:
 	if player != 0:
 		return _net[3] if not _net.is_empty() else 1.0
 	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
-	var most: float = (base + Gear.total("health")) * (1.0 + Gear.total("health_percent") / 100.0)
+	var most: float = (base + Gear.total("health") + Gear.total("strength") * Tuning.strength_life) * (1.0 + Gear.total("health_percent") / 100.0)
 	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("glass") else 1.0) * (1.0 - Gear.total("frail") / 100.0))
 
 
 func max_mana() -> float:
-	return roundf((Tuning.hero_mana + Tuning.hero_mana_per_level * (Progress.level - 1) + Gear.total("mana")) * (1.0 + Gear.total("mana_percent") / 100.0))
+	return roundf((Tuning.hero_mana + Tuning.hero_mana_per_level * (Progress.level - 1) + Gear.total("mana") + Gear.total("intelligence") * Tuning.intelligence_mana) * (1.0 + Gear.total("mana_percent") / 100.0))
+
+
+func max_shield() -> float:
+	return roundf(Gear.total("shield")) if player == 0 else 0.0
+
+
+## The chance in percent that a hit misses the hero.
+func evades() -> float:
+	var evasion := Gear.total("evasion")
+	return clampf(100.0 * evasion / (evasion + Tuning.armour_base + Tuning.armour_per_level * Progress.level) + Gear.total("dodge"), 0.0, Tuning.most_evade)
 
 
 ## The part of the damage that armour blocks, 0.25 = 25%.
@@ -204,11 +217,11 @@ func blocked() -> float:
 func basic_damage() -> float:
 	var percent: float = Tuning.basics[Gear.weapon_type()].damage
 	percent *= 1.0 + Tuning.basic_damage_per_level * (Progress.level - 1)
-	return Gear.weapon_damage() * percent * (1.0 + Gear.total("sword") / 100.0) * Passives.damage_factor(false)
+	return Gear.weapon_damage() * percent * Gems.increases(Skills.TAGS[Skills.basic()], "") * Passives.damage_factor(false)
 
 
 func basic_time() -> float:
-	return Tuning.basics[Gear.weapon_type()].time / (1.0 + Gear.total("attack_speed") / 100.0)
+	return Tuning.basics[Gear.weapon_type()].time / (1.0 + Gear.total("cast_speed" if Gear.weapon_type() in Gear.CASTER else "attack_speed") / 100.0)
 
 
 func aim() -> Vector3:
@@ -309,6 +322,7 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 ## Back to life in the same map, close to where he died.
 func revive() -> void:
 	health = max_health()
+	shield = max_shield()
 	mana = max_mana()
 	_healing = 0.0
 	_model.transform = Transform3D.IDENTITY
@@ -385,6 +399,9 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		if _shots % 3 == 0:
 			stats.damage *= 1.0 + stats.ruthless
 			stats.stun = maxf(stats.stun, 0.8) * 2.0
+	if stats.form == "shot":    # Surplus: 130% = one more, and a second one with 30%
+		var chance := Gear.total("shot_chance") / 100.0
+		stats.projectiles += int(chance) + (1 if randf() < chance - int(chance) else 0)
 	if stats.fist > 0.0 and Skills.since_used("fist") > 5.0:    # Fist of War
 		Skills.note_use("fist")
 		stats.damage *= 1.0 + stats.fist
@@ -736,9 +753,10 @@ func _on_level_up() -> void:
 	if is_dead():
 		return
 	health = max_health()
+	shield = max_shield()
 	mana = max_mana()
 	Sound.play("level_up")
-	Gems.message.emit("Level %d!   +%d health   +%d%% damage   +1 skill point" % [Progress.level,
+	Gems.message.emit("Level %d!   +%d life   +%d%% damage   +1 skill point" % [Progress.level,
 			Tuning.hero_health_per_level, roundi(Tuning.hero_damage_per_level * 100)])
 	if Progress.level == Tuning.max_level:
 		Gems.message.emit("Level %d!   The endless maps are open. Press T and use the map device" % Progress.level)
@@ -758,6 +776,7 @@ func _on_level_up() -> void:
 
 
 func _fill_potions(amount: float) -> void:
+	amount *= 1.0 + Gear.total("potion_charges") / 100.0
 	health_potions = minf(health_potions + amount, Tuning.potion_uses)
 	mana_potions = minf(mana_potions + amount, Tuning.potion_uses)
 
@@ -839,9 +858,25 @@ func _recover(delta: float) -> void:
 	var heal := minf(_healing, _potion_size(Tuning.potion_health * max_health()) / Tuning.potion_time * delta)
 	_healing -= heal
 	health = minf(health + heal + Gear.total("health_regen") * delta, max_health())
+	_shield_wait -= delta
+	if _shield_wait <= 0.0 and not is_dead():
+		shield += max_shield() * Tuning.shield_recharge * (1.0 + Gear.total("shield_rate") / 100.0) * delta
+	shield = clampf(shield, 0.0, max_shield())
+	for i in 2:
+		if _recoup[i] > 0.0:
+			var back := minf(_recoup[i], maxf(_recoup[i], [max_health(), max_mana()][i] * 0.1) / Tuning.recoup_time * delta)
+			_recoup[i] -= back
+			if i == 0:
+				health = minf(health + back, max_health())
+			else:
+				mana = minf(mana + back, max_mana())
 	var drink := minf(_mana_coming, _potion_size(Tuning.potion_mana * max_mana()) / Tuning.potion_time * delta)
 	_mana_coming -= drink
-	mana = minf(mana + drink + (Tuning.mana_regen + Gear.total("mana_regen")) * delta, max_mana())
+	mana = minf(mana + drink + _mana_back() * delta, max_mana())
+
+
+func _mana_back() -> float:
+	return (Tuning.mana_regen + max_mana() * Tuning.mana_regen_part + Gear.total("mana_regen")) * (1.0 + Gear.total("mana_rate") / 100.0)
 
 
 ## The free attack of the weapon.
@@ -1335,21 +1370,31 @@ func _throw(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D, mine
 		get_parent().add_child(ball)
 
 
-func take_hit(damage: float) -> void:
+## element: "" = physical.
+func take_hit(damage: float, element := "") -> void:
 	if player != 0:
-		Net.hurt_player(player, damage)
+		Net.hurt_player(player, damage, element)
 		return
 	if is_dead() or _roll_left > 0.0 or _safe_left > 0.0 or not _dash.is_empty():
 		return
-	if randf() * 100.0 < minf(Gear.total("dodge"), 65.0):
+	if randf() * 100.0 < evades():
 		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
-	damage *= 1.0 - blocked()
-	damage *= 1.0 - minf(Gear.total("guard") + (4.0 * my_minions().size() if Passives.has("summoner_living") else 0.0), 60.0) / 100.0
+	damage *= Gear.reaches(element, self)
+	if Passives.has("summoner_living"):
+		damage *= 1.0 - minf(4.0 * my_minions().size(), 50.0) / 100.0
+	if element == "":
+		_thorns()
+	_recoup[0] += damage * Gear.total("recoup_life") / 100.0
+	_recoup[1] += damage * Gear.total("recoup_mana") / 100.0
+	_shield_wait = Tuning.shield_wait
 	Triggers.fire("hurt", global_position, null, {})
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
-	health = maxf(health - (damage - from_mana), 1.0 if cannot_die else 0.0)
+	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield
+	var on_shield := minf(damage - from_mana, shield / costs)
+	shield -= on_shield * costs
+	health = maxf(health - (damage - from_mana - on_shield), 1.0 if cannot_die else 0.0)
 	if is_dead() and Passives.has("second") and Time.get_ticks_msec() > _second_life_at:
 		_second_life()
 	get_parent().add_child(DamageNumber.new().setup(
@@ -1364,6 +1409,20 @@ func take_hit(damage: float) -> void:
 	if is_dead():
 		create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
 				.tween_property(_model, "rotation:x", PI / 2.0, 0.3)
+
+
+## Hurts the monster that hit from close by.
+func _thorns() -> void:
+	var sharp := Gear.total("thorns")
+	if sharp <= 0.0:
+		return
+	var best: Node3D = null
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := enemy.global_position.distance_to(global_position)
+		if gap < 3.5 + enemy.body_radius() and (best == null or gap < best.global_position.distance_to(global_position)):
+			best = enemy
+	if best:
+		best.take_hit.call_deferred(sharp * (1.0 + Tuning.hero_damage_per_level * (Progress.level - 1)) * Passives.damage_factor(false), Vector3.ZERO)
 
 
 ## A node of the skill tree: a deadly hit leaves half of the health.

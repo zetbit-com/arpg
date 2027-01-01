@@ -602,15 +602,15 @@ func _hero_did(his_seed: int, action: String, stats: Dictionary, way: Vector3) -
 
 
 ## The host found that a monster hit the hero of another player.
-func hurt_player(id: int, damage: float) -> void:
+func hurt_player(id: int, damage: float, element := "") -> void:
 	if hosting and _ready_players.has(id):
-		_hurt.rpc_id(id, damage)
+		_hurt.rpc_id(id, damage, element)
 
 
 @rpc("authority", "call_remote", "reliable")
-func _hurt(damage: float) -> void:
+func _hurt(damage: float, element: String) -> void:
 	if is_instance_valid(local_hero):
-		local_hero.take_hit(damage)
+		local_hero.take_hit(damage, element)
 
 
 # --- Monsters ---
@@ -839,15 +839,15 @@ func _use_event(his_seed: int, id: int) -> void:
 
 # --- Danger circles and orbs: every player checks only his own hero ---
 
-func add_circle(spot: Vector3, radius: float, time: float, damage: float) -> int:
+func add_circle(spot: Vector3, radius: float, time: float, damage: float, element := "fire") -> int:
 	_next_circle += 1
-	_circle(_next_circle, spot, radius, time, damage)
-	_tell(&"_circle", [_next_circle, spot, radius, time, damage])
+	_circle(_next_circle, spot, radius, time, damage, element)
+	_tell(&"_circle", [_next_circle, spot, radius, time, damage, element])
 	return _next_circle
 
 
 @rpc("authority", "call_remote", "reliable")
-func _circle(id: int, spot: Vector3, radius: float, time: float, damage: float) -> void:
+func _circle(id: int, spot: Vector3, radius: float, time: float, damage: float, element: String) -> void:
 	if world == null:
 		return
 	var circle := DangerCircle.new()
@@ -855,6 +855,7 @@ func _circle(id: int, spot: Vector3, radius: float, time: float, damage: float) 
 	circle.radius = radius
 	circle.time = time
 	circle.damage = damage
+	circle.element = element
 	circle.position = spot
 	_circles[id] = circle
 	world.add_child(circle)
@@ -872,13 +873,13 @@ func _uncircle(id: int) -> void:
 	_circles.erase(id)
 
 
-func add_orb(spot: Vector3, way: Vector3, damage: float, color: Color) -> void:
-	_orb(spot, way, damage, color)
-	_tell(&"_orb", [spot, way, damage, color])
+func add_orb(spot: Vector3, way: Vector3, damage: float, color: Color, element := "") -> void:
+	_orb(spot, way, damage, color, element)
+	_tell(&"_orb", [spot, way, damage, color, element])
 
 
 @rpc("authority", "call_remote", "reliable")
-func _orb(spot: Vector3, way: Vector3, damage: float, color: Color) -> void:
+func _orb(spot: Vector3, way: Vector3, damage: float, color: Color, element: String) -> void:
 	if world == null:
 		return
 	Sound.play("bolt")
@@ -886,6 +887,7 @@ func _orb(spot: Vector3, way: Vector3, damage: float, color: Color) -> void:
 	orb.hero = local_hero
 	orb.way = way
 	orb.damage = damage
+	orb.element = element
 	orb.color = color
 	orb.position = spot
 	world.add_child(orb)

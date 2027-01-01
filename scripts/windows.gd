@@ -365,6 +365,8 @@ func _fill_pool(side: VBoxContainer) -> void:
 	var ids := Gear.pool(_craft_item, _craft_kind, _craft_place)
 	var tiers := Gear.tier_chances(_craft_item.level)
 	var best: int = tiers.keys().min()
+	ids.sort_custom(func(a: String, b: String) -> bool: return Gear.weight(_craft_item, a) > Gear.weight(_craft_item, b))
+	var all: float = ids.reduce(func(sum: float, id: String) -> float: return sum + maxf(Gear.weight(_craft_item, id), 1.0), 0.0)
 	for id: String in ids:
 		var row := HBoxContainer.new()
 		side.add_child(row)
@@ -373,7 +375,7 @@ func _fill_pool(side: VBoxContainer) -> void:
 		row.add_child(name_label)
 		var sign := "%" if "%%" in Gear.STAT_TEXT[Tuning.gear_stats[id].stat] else ""
 		row.add_child(_text("%d-%d%s" % [Gear.limits(id, Gear.WORST_TIER)[0], Gear.limits(id, best)[1], sign], 16, Color.WHITE))
-		var chance := _text("%.1f%%" % (100.0 / ids.size()), 16, GREY)
+		var chance := _text("%.1f%%" % (100.0 * maxf(Gear.weight(_craft_item, id), 1.0) / all), 16, GREY)
 		chance.custom_minimum_size.x = 72
 		chance.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(chance)
@@ -1574,7 +1576,7 @@ func _add_line(lines: VBoxContainer, title: String, left: String, left_color: Co
 		sides.append([right, right_color])
 	for side: Array in sides:
 		var label := _text(side[0], 15, side[1])
-		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0 if sides.size() == 2 else 350.0, 22)
+		label.custom_minimum_size = Vector2((BAG_WIDTH - 110) / 2.0 + 56.0 if sides.size() == 2 else 350.0, 22)
 		label.clip_text = true
 		row.add_child(label)
 
