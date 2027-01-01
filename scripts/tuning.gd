@@ -176,6 +176,9 @@ var crit_base: float
 var minion_health: float
 var minion_see: float
 var heat_most: int
+var infusion_most: int
+var infusion_time: float
+var mana_remnant: float
 var cull_part: float
 var low_life: float
 var wither_more: float

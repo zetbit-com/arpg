@@ -129,7 +129,7 @@ func _hit() -> void:
 	if not mine:
 		return
 	for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
-		if stats.id != "glacial" and crystal.global_position.distance_to(global_position) < stats.blast + 0.5:
+		if not stats.id in ["glacial", "frostwall"] and crystal.global_position.distance_to(global_position) < stats.blast + 0.5:
 			crystal.crack()
 	if stats.cluster > 0:
 		for i: int in stats.cluster:
@@ -279,6 +279,13 @@ func _show() -> void:
 			Effects.wave(world, here + Vector3.UP * 0.5, wide, Color(color * 1.5, 0.9), 0.3)
 			Effects.burst(world, here + Vector3.UP * 0.7, Color(0.9, 1.0, 0.95, 0.9), Color(0.5, 0.85, 0.7, 0.0), 12, 7.0, 0.24, 0.45, 1.0)
 			Effects.dust(world, here, 5, 4.0)
+		"rainfire":
+			if randf() < 0.4:
+				Sound.play("fire_cast")
+			for i in 2:
+				Effects.burst(world, here + Vector3(0.5, 3.5, -0.5) * (1.0 - i), Color(1.0, 0.85, 0.35), Color(1.0, 0.25, 0.05, 0.1), 7 + 5 * i, 4.0 + 2.0 * i, 0.26, 0.4)
+			Effects.wave(world, here, wide, Color(1.8, 0.8, 0.25, 0.9), 0.2)
+			Effects.scorch(world, here, wide * 0.7)
 		"sunspear":
 			Sound.play("explosion")
 			Sound.play("slam")

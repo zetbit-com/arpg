@@ -89,6 +89,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	_after_hit(enemy, stats, damage)
 	if is_instance_valid(hero) and hero.wild:
 		hero.wild.hit(enemy, stats, damage)
+		hero.magic.hit(enemy, stats, damage)
 	if broke:
 		_break_ice(enemy, stats)
 	elif stats.burst > 0.0:    # Snipe with perfect timing
@@ -128,6 +129,8 @@ func weakness(enemy: Node3D, element: String) -> float:
 	var more := 1.0
 	if element == "chaos":
 		more += Occult.cursed(enemy, "despair") + Occult.withered(enemy)
+	if element in ["fire", "cold", "shock"]:
+		more += Occult.cursed(enemy, "elemweak")
 	for mark: String in ["exposed_" + element, "exposed_all"]:
 		var exposed: Array = enemy.get_meta(mark, [0.0, 0])
 		more += exposed[0] if exposed[1] > now else 0.0
@@ -336,7 +339,7 @@ func _wake_others(enemy: Node3D, stats: Dictionary) -> void:
 			if stats.get("id", "") != "grenade" and grenade.global_position.distance_to(enemy.global_position) < 2.5:
 				grenade.light_up()
 	for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
-		if stats.get("id", "") != "glacial" and crystal.global_position.distance_to(enemy.global_position) < 1.0 + enemy.body_radius():
+		if not stats.get("id", "") in ["glacial", "frostwall"] and crystal.global_position.distance_to(enemy.global_position) < 1.0 + enemy.body_radius():
 			crystal.crack()
 
 
@@ -360,6 +363,9 @@ func add_dot(enemy: Node3D, kind: String, damage: float, life := 0.0, stats := {
 		return
 	if kind in ["bleed", "poison", "fire"]:    # damaging ailments. Essence Drain and Contagion already have it from the skill
 		damage *= 1.0 + (Gear.total("dot") + Gear.total("ailments") + (Gear.total("poison") if kind == "poison" else 0.0)) / 100.0
+	var chained := 1.0 + Occult.cursed(enemy, "tempchains")    # Temporal Chains: longer, so more of it
+	damage *= chained
+	life = (life if life > 0.0 else Tuning.poison_time) * chained
 	var same := enemy.get_children().filter(func(child: Node) -> bool: return child is Burning and child.kind == kind)
 	if kind in ["drain", "contagion"] and not same.is_empty():
 		same[0].renew(damage)
@@ -397,6 +403,7 @@ func died(enemy: Node3D) -> void:
 		Net.local_hero.occult.enemy_died(enemy)
 		Net.local_hero.gunner.enemy_died(enemy)
 		Net.local_hero.wild.enemy_died(enemy)
+		Net.local_hero.magic.enemy_died(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():
 		_later({"id": "gas"}, "plague", "", enemy.full_health() * plague[0], Tuning.support_plague_size, enemy.global_position)

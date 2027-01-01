@@ -100,6 +100,7 @@ func start_buff(skill: String, stats: Dictionary) -> void:
 	if stats.has("does"):
 		buffs[skill].does = stats.does
 	buffs[skill].dire = stats.dire
+	buffs[skill].mystic = stats.mystic
 
 
 ## A short buff from a rule of the skill tree.
@@ -353,6 +354,10 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		lines.append(["Your ghosts: none yet" if ghost.is_empty() else "Your ghosts: %s %s" % [" ".join(ghost.abilities), ghost.kind.capitalize()], Color(0.6, 1.0, 0.9)])
 	if stats.curse in ["despair", "vulnerability"]:
 		lines.append(["%d%% more %s damage" % [roundi(stats.strength * 100), "chaos and poison" if stats.curse == "despair" else "physical"], Color(0.9, 0.7, 1.0)])
+	if stats.curse == "elemweak":
+		lines.append(["%d%% more fire, cold and lightning damage" % roundi(stats.strength * 100), Color(0.9, 0.7, 1.0)])
+	if stats.curse == "tempchains":
+		lines.append(["Damage over time deals and lasts %d%% more" % roundi(stats.strength * 100), Color(0.9, 0.7, 1.0)])
 	if stats.hex > 0.0:
 		lines.append(["Each curse explodes for %d%% of the damage, an old one for %d%%" % [roundi(stats.hex * 100), roundi(stats.hex * 220)], Color(0.9, 0.7, 1.0)])
 	if stats.reap > 0.0:

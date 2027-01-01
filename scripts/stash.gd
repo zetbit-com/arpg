@@ -85,7 +85,7 @@ static func take(spot: int, place := -1) -> void:
 	var item := _leave(spot)
 	if item.is_empty():
 		return
-	if place >= 0 and Gems.bag[place].is_empty() and Gems.find_same(item) < 0 and (item.kind == "gear") == (place < Gems.GEAR_SLOTS):
+	if place >= 0 and Gems.bag[place].is_empty() and Gems.find_same(item) < 0 and Gems.belongs(item, place):
 		Gems.bag[place] = item.duplicate(true)
 		Gems.save_bag()
 	else:

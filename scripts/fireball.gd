@@ -47,6 +47,8 @@ func _ready() -> void:
 		add_child(_look)
 		_trail = Effects.trail(self, Color(stats.color.lightened(0.4), 0.7), Color(stats.color, 0.0), 12, 0.09 * stats.big, 0.2, 0.0)
 		_point()
+	if stats.id == "frostbolt":
+		add_to_group("frostbolts")     # Snap looks for them
 	if stats.look in ["ball", "wisp"] or stats.element != "":
 		var light := OmniLight3D.new()
 		light.light_color = stats.color
@@ -77,6 +79,26 @@ func _build_look() -> Node3D:
 			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.44, Effects._see_through(Color(0.4, 0.6, 1.0, 0.4)))
 			for i in 4:
 				Shapes.part(look, "cone", Vector3.ZERO, Vector3(0.06, 0.6, 0.06), Effects._see_through(Color(0.8, 0.9, 1.0, 0.6)), Vector3(i * 47, i * 80, i * 33))
+		"flame":
+			for i in 3:
+				var puff := Shapes.part(look, "ball", Vector3(randf_range(-0.2, 0.2), randf_range(-0.15, 0.2), i * 0.2), Vector3.ONE * randf_range(0.16, 0.28), Effects._see_through([Color(1.0, 0.85, 0.35, 0.75), Color(1.0, 0.5, 0.12, 0.65), Color(0.95, 0.25, 0.05, 0.5)][i]))
+				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			look.create_tween().tween_property(look, "scale", Vector3.ONE * 2.6 * stats.big, maxf(stats.range / stats.speed, 0.1)).from(Vector3.ONE * 0.5)
+		"ballbolt":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.26, Shapes.paint(Color(1.2, 1.3, 2.6), true))
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.42, Effects._see_through(Color(0.5, 0.55, 1.0, 0.4)))
+			for i in 5:
+				Shapes.part(look, "box", Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5.0) * 0.38 + Vector3.UP * (0.15 * (i % 3) - 0.15), Vector3(0.03, 0.22, 0.03), Shapes.paint(Color(1.8, 1.8, 2.6), true), Vector3(i * 50, i * 70, 30))
+		"frostorb":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.9, 1.4, 2.0), true))
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.34, Effects._see_through(Color(0.55, 0.85, 1.0, 0.4)))
+			for i in 4:
+				Shapes.part(look, "cone", Vector3(sin(i * 1.57) * 0.16, cos(i * 1.57) * 0.16, 0.15), Vector3(0.07, 0.26, 0.07), Shapes.paint(Color(0.78, 0.95, 1.0)), Vector3(100, 0, i * 90))
+		"eye":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.3, Shapes.paint(Color(0.85, 0.96, 1.0)))
+			Shapes.part(look, "ball", Vector3(0, 0.06, -0.2), Vector3.ONE * 0.16, Shapes.paint(Color(0.3, 0.9, 2.2), true))
+			for i in 8:
+				Shapes.part(look, "cone", Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8.0) * 0.36, Vector3(0.06, 0.2, 0.06), Shapes.paint(Color(0.65, 0.90, 1.0)), Vector3(-90, rad_to_deg(i * TAU / 8.0), 0))
 		"twister":
 			for i in 5:
 				Shapes.part(look, "stick", Vector3(sin(i * 1.7) * 0.12, i * 0.34 - 0.75, cos(i * 1.7) * 0.12), Vector3(0.22 + i * 0.13, 0.05, 0.22 + i * 0.13), Effects._see_through(Color(0.78, 1.0, 0.92, 0.55)), Vector3(7 * sin(i * 2.0), i * 40, 6))
@@ -153,6 +175,11 @@ func _physics_process(delta: float) -> void:
 			_again_in = stats.rehit
 			_burned.clear()
 		_look.rotation.y += delta * 14.0
+	if stats.emits > 0.0:    # Eye of Winter: splinters in a spiral. The eye itself does not hit
+		_emit(delta)
+		if _flown > stats.range:
+			_end()
+		return
 	if not _hot and (mine or not _flame_walls().is_empty()):
 		_through_fire()
 	if mine and not _copied and stats.depth == 0:
@@ -166,6 +193,8 @@ func _physics_process(delta: float) -> void:
 			if stats.catch > 1.5 and mine:   # wide waves hit everything they touch
 				_burned.append(enemy)
 				Triggers.strike(enemy, stats, way * stats.knockback)
+				if stats.look == "ballbolt":
+					Effects.spark(get_parent(), global_position, enemy.global_position + Vector3.UP * 0.9)
 				Effects.burst(get_parent(), enemy.global_position + Vector3.UP, stats.color.lightened(0.4), Color(stats.color, 0.0), 6, 4.0, 0.1, 0.3)
 			else:
 				_explode()
@@ -180,6 +209,26 @@ func _physics_process(delta: float) -> void:
 		if stats.blast > 1.0:
 			_explode()
 		_end()
+
+
+## Every player makes the splinters himself, only those of the owner do damage.
+func _emit(delta: float) -> void:
+	_again_in -= delta
+	_look.rotation.y += delta * 9.0
+	if _again_in > 0.0:
+		return
+	_again_in = stats.emits
+	_turn += 0.62
+	var shard := stats.duplicate()
+	shard.merge({"emits": 0.0, "look": "lance", "big": 0.5, "speed": 19.0, "range": 6.5, "depth": 1, "pierce": 0, "catch": 0.9, "chased": []}, true)
+	for side: float in [0.0, PI]:
+		var ball: Node3D = get_script().new()
+		ball.stats = shard
+		ball.mine = mine
+		ball.owner_hero = owner_hero
+		ball.way = Vector3.FORWARD.rotated(Vector3.UP, _turn + side)
+		ball.position = global_position
+		get_parent().add_child(ball)
 
 
 ## Tornado Shot: three more come out of it.

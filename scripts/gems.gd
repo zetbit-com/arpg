@@ -156,6 +156,21 @@ const SUPPORTS := {
 	"frozenspite": {"name": "Frozen Spite", "color": Color(0.70, 0.92, 1.0)},
 	"cannibalism": {"name": "Cannibalism", "color": Color(0.75, 0.25, 0.25)},
 	"coldmastery": {"name": "Cold Mastery", "color": Color(0.50, 0.80, 1.0)},
+	"firemastery": {"name": "Fire Mastery", "color": Color(1.0, 0.45, 0.20)},
+	"igniter": {"name": "Ignite", "color": Color(1.0, 0.60, 0.15)},
+	"wildfire": {"name": "Wildfire", "color": Color(1.0, 0.35, 0.05)},
+	"ancestralfire": {"name": "Ancestral Inferno", "color": Color(1.0, 0.70, 0.25)},
+	"abundant": {"name": "Abundant Remnants", "color": Color(0.75, 0.90, 1.0)},
+	"remnantpower": {"name": "Remnant Potency", "color": Color(0.90, 0.75, 1.0)},
+	"wildshards": {"name": "Wildshards", "color": Color(0.70, 0.85, 0.95)},
+	"shiftingcast": {"name": "Shifting Rapid Casting", "color": Color(0.45, 0.70, 1.0)},
+	"deliberation": {"name": "Deliberation", "color": Color(0.55, 0.50, 0.70)},
+	"zenith": {"name": "Zenith", "color": Color(0.60, 0.80, 1.0)},
+	"risingtempest": {"name": "Rising Tempest", "color": Color(0.85, 0.70, 0.90)},
+	"expand": {"name": "Expand", "color": Color(0.95, 0.80, 0.55)},
+	"hourglass": {"name": "Hourglass", "color": Color(0.90, 0.80, 0.45)},
+	"mysticism": {"name": "Mysticism", "color": Color(0.55, 0.70, 0.95)},
+	"expose_cold": {"name": "Cold Exposure", "color": Color(0.50, 0.75, 0.95)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -207,7 +222,7 @@ func load_character() -> void:
 				continue
 			if item.kind == "gear":
 				Gear.update_old(item)
-			if (item.kind == "gear") == (i < GEAR_SLOTS):
+			if belongs(item, i):
 				bag[i] = item
 			else:
 				moved.append(item)   # from before gems had their own place
@@ -287,7 +302,7 @@ func _save() -> void:
 
 # --- Names and descriptions ---
 
-## With the number of a stack: "Raw Support Gem (T5)  x3".
+## With the number of a stack: "Support Gem (T5)  x3".
 func stack_name(item: Dictionary) -> String:
 	var count: int = item.get("count", 1) if item.kind != "shards" else 1
 	return item_name(item) + ("  x%d" % count if count > 1 else "")
@@ -297,8 +312,8 @@ func item_name(item: Dictionary) -> String:
 	match item.kind:
 		"gear": return item.name
 		"shards": return "%d Shards" % item.count if item.count > 1 else "1 Shard"
-		"raw_skill": return "Raw Skill Gem (level %d)" % item.level
-		"raw_support": return "Raw Support Gem (T%d)" % item.level
+		"raw_skill": return "Skill Gem (level %d)" % item.level
+		"raw_support": return "Support Gem (T%d)" % item.level
 		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level] + (", %d sockets" % sockets_of(item) if sockets_of(item) > Tuning.start_sockets else "")
 		"orb": return Tuning.orbs[item.id].name
 		"tool", "jewel": return Relics.name_of(item)
@@ -349,6 +364,20 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"firemastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
+		"igniter": text = "Ignites monsters %d%% faster." % value
+		"wildfire": text = "Hits on a burning monster also set everybody around it on fire, for %d%% of the damage." % value
+		"ancestralfire": text = "Every 6 seconds one cast deals %d%% more damage and ignites harder." % value
+		"abundant": text = "%d%% chance to leave a second infusion." % value
+		"remnantpower": text = "Deals %d%% more damage when it uses an infusion, on top of everything else." % value
+		"wildshards": text = "%d%% chance to shoot 8 more in all directions." % value
+		"shiftingcast": text = "Casts %d%% faster for each different spell you used in the last 8 seconds." % value
+		"deliberation": text = "Deals %d%% more damage, but you walk slower while you use it." % value
+		"zenith": text = "Deals %d%% more damage while you have more than 80%% of your mana." % value
+		"risingtempest": text = "Deals %d%% more damage for each element you used in the last 8 seconds." % value
+		"expand": text = "%d%% bigger for each second you did not use it, up to 3 times." % value
+		"hourglass": text = "Deals %d%% more damage, but you have to wait 8 seconds before you can use it again." % value
+		"mysticism": text = "While it is active and your energy shield is full, you deal %d%% more spell damage." % value
 		"pursuit": text = "Deals %d%% more damage when you have hit with a projectile in the last 8 seconds." % value
 		"retreat": text = "Deals %d%% more damage when you have hit in melee in the last 8 seconds." % value
 		"rageforged": text = "Uses 8 rage if you have it, to deal %d%% more damage." % value
@@ -412,7 +441,7 @@ func support_text(id: String, tier: int) -> String:
 		"infuse_shock": text = "Deals %d%% more lightning damage, and shocks are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"infuse_fire": text = "Deals %d%% more fire damage, and ignites are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
 		"infuse_cold": text = "Deals %d%% more cold damage, and freezes last 25%% longer. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
-		"expose_shock", "expose_fire": text = "Monsters it hits take %d%% more %s damage from you for %d seconds." % [value, "fire" if id == "expose_fire" else "lightning", roundi(Tuning.support_expose_time)]
+		"expose_shock", "expose_fire", "expose_cold": text = "Monsters it hits take %d%% more %s damage from you for %d seconds." % [value, {"expose_fire": "fire", "expose_cold": "cold"}.get(id, "lightning"), roundi(Tuning.support_expose_time)]
 		"overpower": text = "Fills the yellow bar %d%% faster. When it is full the monster is stunned." % value
 		"fontrage": text = "Each time it rings you get %d rage." % value
 		"overabundance": text = "%d more at the same time, but each stays %d%% shorter." % [1 if value > 25 else 2, value]
@@ -494,7 +523,50 @@ func support_text(id: String, tier: int) -> String:
 ## An empty slot in the part of the bag where such an item belongs, -1 = full.
 func _free_slot(kind: String) -> int:
 	var spot := bag.find({}, 0 if kind == "gear" else GEAR_SLOTS)
-	return -1 if kind == "gear" and spot >= GEAR_SLOTS else spot
+	if kind == "gear" and (spot < 0 or spot >= GEAR_SLOTS):    # gems make room for gear, they go to their own tab
+		for i in GEAR_SLOTS:
+			if is_gem(bag[i]) and put_away(i, false):
+				return i
+		return -1
+	return spot
+
+
+func is_gem(item: Dictionary) -> bool:
+	return item.get("kind", "") in ["raw_skill", "raw_support", "skill", "support"]
+
+
+## Gems can lie between the gear, where they come first, or in their own tab. Everything else has one place.
+func belongs(item: Dictionary, slot: int) -> bool:
+	return is_gem(item) or (item.kind == "gear") == (slot < GEAR_SLOTS)
+
+
+## From between the gear into the tab for gems.
+func put_away(slot: int, save := true) -> bool:
+	var item: Dictionary = bag[slot]
+	if slot >= GEAR_SLOTS or not is_gem(item):
+		return false
+	var spot := find_same(item, GEAR_SLOTS)
+	if spot >= 0:
+		bag[spot].count += item.count
+	else:
+		spot = bag.find({}, GEAR_SLOTS)
+		if spot < 0:
+			return false
+		bag[spot] = item
+	bag[slot] = {}
+	if save:
+		Sound.play("socket")
+		_save()
+	return true
+
+
+func put_all_away() -> void:
+	var any := false
+	for i in GEAR_SLOTS:
+		any = put_away(i, false) or any
+	if any:
+		Sound.play("socket")
+		_save()
 
 
 func gear_fits() -> bool:
@@ -506,10 +578,11 @@ func is_single(item: Dictionary) -> bool:
 	return item.kind in ["gear", "jewel"]
 
 
-func find_same(item: Dictionary) -> int:
+## Looks in the slots from first on, until last.
+func find_same(item: Dictionary, first := 0, last := BAG_SIZE) -> int:
 	if is_single(item):
 		return -1
-	for i in bag.size():
+	for i in range(first, maxi(last, bag.size()) if last == BAG_SIZE else last):
 		var other: Dictionary = bag[i]
 		if not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
 				and (item.kind != "skill" or sockets_of(other) == sockets_of(item)):
@@ -529,7 +602,17 @@ func add_item(item: Dictionary, is_new := false) -> bool:
 		shards += item.count
 		_save()
 		return true
-	var spot := find_same(item)
+	var fresh_gem := is_new and is_gem(item)    # found gems come between the gear first
+	var spot := find_same(item, 0, GEAR_SLOTS) if fresh_gem else find_same(item)
+	if fresh_gem and spot < 0:
+		var place := bag.find({})
+		if place < GEAR_SLOTS and place >= 0:
+			bag[place] = item.duplicate(true)
+			bag[place].count = 0
+			bag[place].erase("new")
+			spot = place
+		else:
+			spot = find_same(item)
 	if spot >= 0:
 		bag[spot].count += item.get("count", 1)
 	else:
@@ -548,9 +631,9 @@ func add_item(item: Dictionary, is_new := false) -> bool:
 ## The player has looked at these things.
 func seen(which: Callable) -> void:
 	var any := false
-	for item: Dictionary in bag:
-		if item.has("new") and which.call(item):
-			item.erase("new")
+	for i in bag.size():
+		if bag[i].has("new") and which.call(i):
+			bag[i].erase("new")
 			any = true
 	if any:
 		_save()
@@ -946,6 +1029,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
 	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
 	"pursuit": 0.0, "retreat": 0.0, "rage_cost": 0.0, "charged": 0.0, "ancestral": 0.0, "spectral": 0.0, "eternal": false, "siphons": 0.0, "mark_boom": 0.0, "frostwave": 0.0, "bounty": 0.0, "profusion": 0.0, "second": false, "spite": 0.0,
+	"emits": 0.0, "infused": {}, "infusion": 0.0, "abundant": 0.0, "wild": 0.0, "zenith": 0.0, "swells": 0.0, "inferno": 0.0, "shifting": 0.0, "wildfire": 0.0, "mystic": 0.0,
 	"mark": "", "leaves": {}, "piece": "", "ends": false, "burst_look": "", "stage": 1, "enter": false,
 	"size": 1.0, "crazed": 0.0, "loyal": 0.0, "splashes": 0.0, "burns": 0.0, "curse": "", "strength": 0.0, "bloom": 0.0, "doom": 0.0, "ground": 0.0, "keeps": 0.0, "profanity": 0.0, "withers": 0.0, "hex": 0.0, "reap": 0.0, "part": 0.0, "hurt": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
@@ -1024,7 +1108,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if info.element == "":    # a physical skill gets lightning on top
 					infused["shock"] = infused.get("shock", 0.0) + part * 0.6
 			"infuse_shock", "infuse_cold", "infuse_fire": infused[id.trim_prefix("infuse_")] = part
-			"expose_shock", "expose_fire":
+			"expose_shock", "expose_fire", "expose_cold":
 				stats.expose = part
 				stats.expose_kind = id.trim_prefix("expose_")
 			"overpower": stats.stun = maxf(stats.stun, 0.6) * (1.0 + part)
@@ -1157,6 +1241,24 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"firemastery": more *= 1.0 + Tuning.damage_per_gem_level * value
+			"igniter": stats.power *= 1.0 + part
+			"wildfire": stats.wildfire = part
+			"ancestralfire": stats.inferno = part
+			"abundant": stats.abundant = part
+			"remnantpower": stats.infusion = part
+			"wildshards": stats.wild = part
+			"shiftingcast": stats.shifting = part
+			"deliberation":
+				more *= 1.0 + part
+				stats.walk *= 0.7
+			"zenith": stats.zenith = part
+			"risingtempest": more *= 1.0 + part * elements_used(info.element)
+			"expand": stats.swells = part
+			"hourglass":
+				more *= 1.0 + part
+				stats.wait = maxf(stats.wait, 8.0)
+			"mysticism": stats.mystic = value
 			"pursuit": stats.pursuit = part
 			"retreat": stats.retreat = part
 			"rageforged": stats.rage_cost = part
@@ -1274,7 +1376,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.blast *= 1.25
 	match info.form:
 		"minion", "tame", "spectre":
-			if "Totem" in tags:
+			if "Totem" in tags or "Orb" in tags:
 				stats.every /= faster
 			else:
 				stats.most += int(Gear.total("minions"))

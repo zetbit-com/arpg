@@ -77,6 +77,8 @@ func _draw_buff(box: Control, id: String) -> void:
 			color = Color(1.0, 0.35, 0.25)
 		elif id == "heat":
 			color = Color(1.0, 0.55, 0.20)
+		elif id.begins_with("inf_"):
+			color = Net.local_hero.magic.COLORS[id.trim_prefix("inf_")] if is_instance_valid(Net.local_hero) else color
 		elif id == "charges":
 			color = Color(0.45, 0.75, 1.0)
 		box.draw_circle(middle, 18.0, Color(0.10, 0.09, 0.14), true, -1.0, true)
@@ -134,6 +136,9 @@ func _lines(id: String) -> Array:
 	elif id == "heat":
 		title = "Heat  %d / %d" % [buff.count, Tuning.heat_most]
 		about = "From Rapid Shot. Grenades and Incendiary Shot use it up and burn harder."
+	elif id.begins_with("inf_"):
+		title = "%s  %d / %d" % [buff.title, buff.count, Tuning.infusion_most]
+		about = "The next spell that can use it gets much stronger. Look for \"Infusion\" in the text of your spells."
 	elif id == "charges":
 		title = "Charges  %d / %d" % [buff.count, Tuning.charge_most]
 		about = "You get one for every %d kills and for each elite. Some skills use them all and get stronger." % Tuning.charge_kills

@@ -19,6 +19,21 @@ const NEW := Color(1.0, 0.86, 0.50)
 const BETTER := Color(0.35, 0.95, 0.40)
 ## L = line, D = dot (x, y, size), R = ring, F = filled shape. Numbers from -1 to 1.
 const SUPPORT_PICTURES := {
+	"firemastery": "F0,-0.65,0.35,0,0.3,0.4,0,0.6,-0.3,0.4,-0.38,0.05",
+	"igniter": "F-0.1,-0.5,0.25,0,0.15,0.4,-0.1,0.5,-0.35,0.35,-0.4,0 L0.4,0.1,0.65,-0.15 L0.35,-0.3,0.5,-0.6",
+	"wildfire": "F-0.35,-0.35,-0.1,0.1,-0.35,0.45,-0.6,0.1 F0.35,-0.35,0.6,0.1,0.35,0.45,0.1,0.1 L-0.6,0.65,0.6,0.65",
+	"ancestralfire": "F0,-0.45,0.25,0.05,0.18,0.35,-0.18,0.35,-0.25,0.05 R0,0,0.66",
+	"abundant": "D-0.3,0.1,0.28 D0.35,-0.25,0.2 L0.3,0.3,0.3,0.6 L0.15,0.45,0.45,0.45",
+	"remnantpower": "D0,0.15,0.36 F0,-0.65,0.25,-0.32,-0.25,-0.32",
+	"wildshards": "F0,-0.68,0.1,-0.2,-0.1,-0.2 F0,0.68,0.1,0.2,-0.1,0.2 F-0.68,0,-0.2,-0.1,-0.2,0.1 F0.68,0,0.2,-0.1,0.2,0.1",
+	"shiftingcast": "L-0.6,-0.35,0.1,-0.35 L-0.6,0,0.35,0 L-0.6,0.35,0.1,0.35 F0.68,0,0.3,-0.3,0.3,0.3",
+	"deliberation": "R0,0,0.62 L0,0,0,-0.4 L0,0,0.28,0.15",
+	"zenith": "F0,-0.6,0.5,0.1,0.2,0.1,0.2,0.6,-0.2,0.6,-0.2,0.1,-0.5,0.1",
+	"risingtempest": "D-0.4,0.4,0.16 D0,0.05,0.2 D0.4,-0.38,0.25",
+	"expand": "R0,0,0.25 R0,0,0.66 L0.2,-0.2,0.42,-0.42 L-0.2,0.2,-0.42,0.42",
+	"hourglass": "F-0.4,-0.6,0.4,-0.6,0,0 F0,0,0.4,0.6,-0.4,0.6",
+	"mysticism": "R0,0,0.64 F0,-0.4,0.12,-0.12,0.4,0,0.12,0.12,0,0.4,-0.12,0.12,-0.4,0,-0.12,-0.12",
+	"expose_cold": "R0,0,0.42 L0,-0.68,0,0.68 L-0.68,0,0.68,0 D0,0,0.14",
 	"pursuit": "L-0.65,0,0.1,0 F0.6,0,0.1,-0.3,0.1,0.3 D-0.3,-0.45,0.14",
 	"retreat": "L0.65,0,-0.1,0 F-0.6,0,-0.1,-0.3,-0.1,0.3 D0.3,-0.45,0.14",
 	"rageforged": "F0,-0.65,0.4,0,0.3,0.5,-0.3,0.5,-0.4,0 L-0.55,0.65,0.55,0.65",
@@ -638,7 +653,7 @@ func _fill_skills(list: VBoxContainer, pick := false) -> void:
 			sockets.add_child(button)
 	if pick:
 		list.add_child(_text("Click the spell that should get the new support." if Gems.skill_slots.any(func(skill: Dictionary) -> bool: return not skill.is_empty()) \
-				else "You have no spell yet. Cut a raw skill gem and socket it first.", 16, GREY))
+				else "You have no spell yet. Cut a skill gem and socket it first.", 16, GREY))
 		list.add_child(_back_button("Back", 200, _open.bind(_page)))
 		return
 	list.add_child(_text("Right click sockets a gem from the bag, or takes a socketed gem out.\nLeft click selects a spell. Supports from the bag go into the selected one (gold).", 16, GREY))
@@ -963,14 +978,14 @@ func _fill_bag(list: VBoxContainer) -> void:
 	tabs.add_theme_constant_override("separation", 6)
 	list.add_child(tabs)
 	for id: String in TABS:
-		var count := Gems.bag.filter(func(item: Dictionary) -> bool: return not item.is_empty() and _tab_of(item) == id).size()
+		var count := range(Gems.bag.size()).filter(func(i: int) -> bool: return not Gems.bag[i].is_empty() and _tab_at(i) == id).size()
 		var tab := _tab_button("%s  %d" % [TABS[id], count], id == _tab, 128)
 		tab.pressed.connect(_show_tab.bind(id))
 		tab.mouse_entered.connect(func() -> void:   # carrying something over a tab opens it
 			if get_viewport().gui_is_dragging():
 				_show_tab(id))
 		_can_drag(tab, "anywhere", id, {})
-		if id != _tab and Gems.bag.any(func(item: Dictionary) -> bool: return item.has("new") and _tab_of(item) == id):
+		if id != _tab and range(Gems.bag.size()).any(func(i: int) -> bool: return Gems.bag[i].has("new") and _tab_at(i) == id):
 			tab.draw.connect(func() -> void: tab.draw_circle(Vector2(tab.size.x - 10, 10), 4.0, NEW, true, -1.0, true))
 		tabs.add_child(tab)
 	var space := Control.new()
@@ -993,10 +1008,15 @@ func _tab_of(item: Dictionary) -> String:
 	return "gems"
 
 
+## Found gems lie between the gear until the player moves them.
+func _tab_at(slot: int) -> String:
+	return "gear" if slot < Gems.GEAR_SLOTS else _tab_of(Gems.bag[slot])
+
+
 ## What was new in this tab is not new any more.
 func _leave_tab() -> void:
 	var left := _tab
-	Gems.seen(func(item: Dictionary) -> bool: return _tab_of(item) == left)
+	Gems.seen(func(i: int) -> bool: return _tab_at(i) == left)
 
 
 func _show_tab(id: String) -> void:
@@ -1018,9 +1038,11 @@ func _fill_gear_tab(list: VBoxContainer) -> void:
 	tools.add_theme_constant_override("separation", 6)
 	list.add_child(tools)
 	_fill_recycling(tools)
+	if not _recycling and range(Gems.GEAR_SLOTS).any(func(i: int) -> bool: return Gems.is_gem(Gems.bag[i])):
+		_action(tools, "Move all gems to their tab", Gems.put_all_away)
 	_bag_hint(list, "Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling
 			else ("Right click, or drag it: put it into the stash.\nDrag it out of the windows to throw it away." if _page == "stash"
-			else "Left click: options and crafting.   Right click: wear.\nDrag items to move them. Drag them out to throw them away."))
+			else "Left click: options and crafting.   Right click: wear, or cut a gem.\nDrag items to move them. Drag them out to throw them away."))
 
 
 ## Like in Path of Exile 2: one group for each level, the best on top, with the uncut gems first.
@@ -1158,6 +1180,9 @@ func _bag_cell(i: int) -> Button:
 		_add_count(button, item.count)
 	button.mouse_entered.connect(_show_hover.bind(button, item, i))
 	button.mouse_exited.connect(_unhover)
+	if _recycling and item.kind != "gear":
+		button.modulate.a = 0.35
+		return button
 	if _recycling:
 		button.pressed.connect(_mark.bind(i))
 		button.gui_input.connect(_on_right_click.bind(_mark.bind(i)))
@@ -1695,6 +1720,12 @@ func _add_actions(list: VBoxContainer) -> void:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
 		if item.kind == "jewel":
 			_action(row, "Break (1 shard)", Gems.break_jewel.bind(_selected))
+		if _selected is int and _selected < Gems.GEAR_SLOTS and Gems.is_gem(item):
+			var slot: int = _selected
+			_action(row, "Move to the Gems tab", func() -> void:
+				_selected = null
+				Gems.put_away(slot)
+				_rebuild.call_deferred())
 		_action(row, "Drop" if item.count == 1 else "Drop 1", _drop_selected)
 		if item.count > 1:
 			_action(row, "Drop all %d" % item.count, _drop_selected.bind(true))
@@ -1782,9 +1813,9 @@ func _can_drop(_at: Vector2, data: Variant, place: String, where: Variant) -> bo
 		return false
 	var item: Dictionary = data.item
 	match place:
-		"anywhere": return data.place != "bag"
+		"anywhere": return data.place != "bag" or (Gems.is_gem(item) and data.where < Gems.GEAR_SLOTS and _tab != "gear")
 		"bag":
-			return data.place in ["skill", "socket"] or ((item.kind == "gear") == (where < Gems.GEAR_SLOTS) and (data.place != "bag" or item.kind == "gear")) or (data.place == "bag" and _for_gear(item) and not Gems.bag[where].is_empty())
+			return data.place in ["skill", "socket"] or (Gems.belongs(item, where) and (data.place != "bag" or item.kind == "gear" or data.where < Gems.GEAR_SLOTS)) or (data.place == "bag" and _for_gear(item) and Gems.bag[where].get("kind", "") == "gear")
 		"stash": return data.place in ["bag", "stash"]
 		"worn": return data.place == "bag" and (item.kind == "gear" or (_for_gear(item) and Gear.worn.has(where)))
 		"skill", "socket": return data.place == "bag" and item.kind != "gear"
@@ -1808,6 +1839,8 @@ func _move(data: Dictionary, place: String, where: Variant) -> void:
 	_craft_result = {}
 	var from: Variant = data.where
 	match [data.place, place]:
+		["bag", "anywhere"]: Gems.put_away(from)
+		["bag", "bag"] when from < Gems.GEAR_SLOTS and where >= Gems.GEAR_SLOTS: Gems.put_away(from)
 		["bag", "bag"] when _for_gear(data.item) and where < Gems.GEAR_SLOTS: Relics.use_on(Gems.bag[where], from)
 		["bag", "bag"]: Gems.move(from, where)
 		["bag", "worn"] when _for_gear(data.item): Relics.use_on(Gear.worn[where], from)

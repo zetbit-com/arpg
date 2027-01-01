@@ -35,6 +35,11 @@ func _ready() -> void:
 		stage = 2
 		_swirl()
 		_swirl()
+	elif stats.look == "frostbomb":
+		_build_bomb()
+	elif stats.look == "tempest":
+		add_to_group("tempests")
+		_swirl()
 	elif stats.look == "stormlance":
 		_build_lance()
 	elif stats.look == "whirl":
@@ -71,6 +76,12 @@ func _show_point(i: int) -> void:
 			_flames.append(smoke)
 		"jagged":
 			Effects.spikes.call_deferred(world, position + points[i], thick * 0.7, 3, 0.5, Color(0.50, 0.43, 0.36))
+		"tempest":
+			Effects.mark.call_deferred(world, position, thick, Color(0.20, 0.25, 0.75, 0.45), stats.life)
+			var rain := Effects.trail(self, Color(0.75, 0.8, 1.0, 0.9), Color(0.3, 0.35, 1.0, 0.0), 26, 0.13, 0.9, 3.0)
+			rain.emission_sphere_radius = thick * 0.9
+			rain.scale.y = 0.3
+			_flames.append(rain)
 		"bloom":
 			Effects.mark.call_deferred(world, position, thick, Color(0.28, 0.50, 0.10, 0.5), stats.life)
 			for k in 14:
@@ -112,6 +123,11 @@ func _physics_process(delta: float) -> void:
 	if stats.look == "storm":
 		_storm()
 		return
+	if stats.look == "tempest" and randf() < 0.5:
+		var side := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * thick * randf_range(0.5, 1.0)
+		Effects.spark(get_parent(), global_position + side + Vector3.UP * 3.0, global_position + side)
+	if stats.look == "frostbomb":
+		Effects.wave(get_parent(), global_position, thick, Color(0.7, 1.2, 1.8, 0.8), 0.4)
 	if stats.look == "stormlance":
 		var near := _inside()
 		if near.is_empty():
@@ -156,6 +172,17 @@ func _collapse() -> void:
 	_left = 0.0
 	if mine:
 		Triggers._later(stats, "wave", "", stats.damage / stats.base * (0.8 + 0.9 * (stage - 1)), thick * 1.1, global_position)
+
+
+func _build_bomb() -> void:
+	var ball := Node3D.new()
+	ball.position.y = 1.0
+	add_child(ball)
+	Shapes.part(ball, "ball", Vector3.ZERO, Vector3.ONE * 0.34, Shapes.paint(Color(0.8, 1.4, 2.1), true))
+	Shapes.part(ball, "ball", Vector3.ZERO, Vector3.ONE * 0.52, Effects._see_through(Color(0.5, 0.8, 1.0, 0.4)))
+	var tween := ball.create_tween()
+	tween.tween_property(ball, "scale", Vector3.ONE * 1.7, stats.life).from(Vector3.ONE * 0.6)
+	Effects.mark.call_deferred(get_parent(), position, thick, Color(0.35, 0.65, 1.0, 0.3), stats.life)
 
 
 func _build_lance() -> void:

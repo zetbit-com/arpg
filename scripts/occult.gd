@@ -4,7 +4,7 @@ extends Node
 
 const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")
-const CURSES := {"despair": Color(0.72, 0.42, 0.95), "enfeeble": Color(0.55, 0.60, 0.95), "vulnerability": Color(0.95, 0.35, 0.30)}
+const CURSES := {"elemweak": Color(0.85, 0.60, 0.85), "tempchains": Color(0.80, 0.75, 0.50), "despair": Color(0.72, 0.42, 0.95), "enfeeble": Color(0.55, 0.60, 0.95), "vulnerability": Color(0.95, 0.35, 0.30)}
 const SKELETONS := ["arsonist", "sniper", "frostmage", "stormmage", "cleric", "brute", "reaver", "ghost"]   # those can rise again
 
 var hero: Node3D
@@ -23,6 +23,9 @@ static func curse(enemy: Node3D, stats: Dictionary) -> void:
 	var fresh: bool = not curses.has(stats.curse) or curses[stats.curse].until < now
 	curses[stats.curse] = {"until": now + int(stats.life * 1000), "began": now if fresh else curses[stats.curse].began, "power": stats.strength, "stats": stats}
 	enemy.set_meta("curses", curses)
+	if stats.curse == "tempchains":
+		enemy.slow(stats.life)
+		Net.effect(enemy, "slow", stats.life)
 	if stats.curse == "enfeeble":
 		enemy.weaken(stats.life)
 		Net.effect(enemy, "weaken", stats.life)

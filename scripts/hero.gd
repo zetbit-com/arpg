@@ -15,6 +15,7 @@ const Minion := preload("res://scripts/minion.gd")
 const Occult := preload("res://scripts/occult.gd")
 const Gunner := preload("res://scripts/gunner.gd")
 const Wild := preload("res://scripts/wild.gd")
+const Sorcery := preload("res://scripts/sorcery.gd")
 const Mine := preload("res://scripts/mine.gd")
 const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -68,6 +69,7 @@ var _spin_left := 0.0
 var _flick := {}
 var gunner: Node
 var wild: Node
+var magic: Node
 var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
 var _all_walked := 0.0
@@ -117,6 +119,9 @@ func _ready() -> void:
 		wild = Wild.new()
 		wild.hero = self
 		add_child(wild)
+		magic = Sorcery.new()
+		magic.hero = self
+		add_child(magic)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -440,6 +445,7 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		occult.prepare(spell, stats)
 		gunner.prepare(spell, stats)
 		wild.prepare(spell, stats)
+		magic.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -938,6 +944,7 @@ func _cast(spell: String, changes := {}) -> void:
 		occult.cast(spell, stats)
 		gunner.cast(spell, stats)
 		wild.cast(spell, stats)
+		magic.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -1443,6 +1450,7 @@ func take_hit(damage: float, element := "") -> void:
 	_shield_wait = Tuning.shield_wait
 	Triggers.fire("hurt", global_position, null, {})
 	wild.hurt()
+	magic.hurt()
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
 	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield

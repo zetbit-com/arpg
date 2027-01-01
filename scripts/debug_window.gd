@@ -85,9 +85,9 @@ func _build() -> void:
 	_button(row, "10 shards", func() -> void: _drop([_thing("shards", "", 1, 10)]))
 	_button(row, "100 shards", func() -> void: _drop([_thing("shards", "", 1, 100)]))
 	row = _row(list)
-	_button(row, "Raw skill gem", func() -> void: _drop([Gems._raw_skill(level)]))
-	_button(row, "Raw support gem", func() -> void: _drop([Gems._raw_support(level)]))
-	_button(row, "Raw support gem T%d" % Gear.best_tier(level), func() -> void: _drop([_thing("raw_support", "", Gear.best_tier(level))]))
+	_button(row, "Skill gem", func() -> void: _drop([Gems._raw_skill(level)]))
+	_button(row, "Support gem", func() -> void: _drop([Gems._raw_support(level)]))
+	_button(row, "Support gem T%d" % Gear.best_tier(level), func() -> void: _drop([_thing("raw_support", "", Gear.best_tier(level))]))
 	for id: String in Tuning.orbs:
 		_button(row, ORB_NAMES[id] + " orb", func() -> void: _drop([_thing("orb", id, 1)]))
 

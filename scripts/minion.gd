@@ -9,8 +9,8 @@ const Walk := preload("res://scripts/walk.gd")
 
 ## How fast each kind runs, and those that stop far away from the monster.
 const SPEED := {"skull": 1.7, "swarm": 1.25, "zombie": 0.75, "brute": 0.8, "construct": 1.15, "cleric": 0.95}
-const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar", "mirage"]
-const TOTEMS := ["effigy", "siege", "artillery", "mortar", "mirage"]     # they stand where you put them
+const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar", "mirage", "stormorb", "solerai"]
+const TOTEMS := ["effigy", "siege", "artillery", "mortar", "mirage", "stormorb"]     # they stand where you put them
 
 var _stood := 0.0
 
@@ -42,7 +42,7 @@ func _ready() -> void:
 	add_child(_model)
 	if kind in ["beast", "ghost"]:
 		_build_beast()
-	elif kind in ["zombie", "skull", "swarm"] + TOTEMS:
+	elif kind in ["zombie", "skull", "swarm", "solerai"] + TOTEMS:
 		_build_other()
 	else:
 		_build_skeleton()
@@ -89,6 +89,8 @@ func go() -> void:
 		Triggers._later(stats, "boom", "fire", stats.damage * boom, 2.6, global_position)
 	if mine and fell and owner_hero.occult:
 		owner_hero.occult.minion_died(stats)
+	if mine and kind == "stormorb":
+		owner_hero.magic.drop("shock", global_position, stats.abundant)
 	if mine:
 		Triggers.fire("expire", global_position, null, stats)
 	queue_free()
@@ -233,6 +235,8 @@ func _shoot(gap: Vector3) -> void:
 			var bomb: Dictionary = stats.load.duplicate()
 			bomb.thrown_from = hand
 			_send(bomb, _target.global_position, gap.normalized())
+		"stormorb": _send({"form": "chain", "range": stats.range + 2.0, "depth": 1}, global_position + Vector3.UP * 1.6, gap.normalized())
+		"solerai": _send({"look": "ball", "blast": 1.1, "speed": 16.0, "homing": 120.0, "range": 12.0}, hand, gap.normalized())
 		"stormmage": _send({"form": "chain", "range": stats.range + 2.0}, hand, gap.normalized())
 		"frostmage": _send({"look": "lance", "speed": 21.0, "fan": 12.0, "big": 0.7}, hand, gap.normalized())
 		"ghost": _send({"look": "wisp", "speed": 17.0, "homing": 120.0}, hand, gap.normalized())
@@ -450,6 +454,21 @@ func _build_other() -> void:
 				for side: float in [-1.0, 1.0]:
 					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
 				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
+		"stormorb":
+			Shapes.part(body, "ball", Vector3(0, 1.6, 0), Vector3.ONE * 0.32, Shapes.paint(Color(1.0, 1.1, 2.4), true))
+			Shapes.part(body, "ball", Vector3(0, 1.6, 0), Vector3.ONE * 0.52, Effects._see_through(Color(0.45, 0.5, 1.0, 0.4)))
+			var sparks := Effects.trail(self, Color(0.95, 0.95, 1.0), Color(0.5, 0.5, 1.0, 0.0), 14, 0.1, 0.35, 0.0)
+			sparks.position.y = 1.6
+			sparks.emission_sphere_radius = 0.6
+		"solerai":
+			_arm = Node3D.new()
+			body.add_child(_arm)
+			Shapes.part(body, "ball", Vector3(0, 1.1, 0), Vector3.ONE * 0.19, Shapes.paint(Color(2.4, 1.6, 0.5), true))
+			for i in 6:
+				Shapes.part(body, "cone", Vector3(0, 1.1, 0) + Vector3(sin(i * TAU / 6.0), cos(i * TAU / 6.0), 0) * 0.3, Vector3(0.06, 0.14, 0.06), Shapes.paint(Color(2.0, 0.9, 0.2), true), Vector3(0, 0, -rad_to_deg(i * TAU / 6.0)))
+			var flame := Effects.trail(self, Color(1.0, 0.8, 0.3, 0.9), Color(1.0, 0.3, 0.05, 0.0), 10, 0.16, 0.5, 1.5)
+			flame.position.y = 1.05
+			flame.emission_sphere_radius = 0.15
 		"mirage":    # a ghost of an archer
 			var air := Effects._see_through(Color(0.45, 1.0, 0.88, 0.5))
 			Shapes.part(body, "cone", Vector3(0, 0.62, 0), Vector3(0.3, 0.62, 0.3), air)

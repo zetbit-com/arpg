@@ -407,7 +407,7 @@ func arrow_ended(spot: Vector3, stats: Dictionary) -> void:
 	else:
 		if stats.fuse > 0.2:    # it can be seen in the ground
 			Effects.mark(Net.world, spot, 0.5, Color(stats.color, 0.8), stats.fuse)
-		_drop(stats, {"form": "area", "look": leaves.look, "leaves": {}, "projectiles": 1, "depth": 1, "delay": 0.0, "fuse": 0.0, "pierce": 0, "sets_off": 0.0, "damage": stats.damage * leaves.part, "blast": leaves.blast * stats.blast / Gems.EMPTY.blast}, spot, maxf(stats.fuse, 0.02))
+		_drop(stats, {"form": "area", "look": leaves.look, "element": leaves.get("element", stats.element), "leaves": {}, "projectiles": 1, "depth": 1, "delay": 0.0, "fuse": 0.0, "pierce": 0, "sets_off": 0.0, "damage": stats.damage * leaves.part, "blast": leaves.blast * stats.blast / Gems.EMPTY.blast}, spot, maxf(stats.fuse, 0.02))
 
 
 func _pustule(enemy: Node3D, stats: Dictionary) -> void:
