@@ -13,7 +13,7 @@ var mana_above := false
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		volume = file.get_value("options", "volume", volume)
 		full_screen = file.get_value("options", "full_screen", full_screen)
 		shake = file.get_value("options", "shake", shake)
@@ -32,7 +32,7 @@ func save() -> void:
 	file.set_value("options", "damage_numbers", damage_numbers)
 	file.set_value("options", "health_above", health_above)
 	file.set_value("options", "mana_above", mana_above)
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 
 
 func set_full_screen(on: bool) -> void:

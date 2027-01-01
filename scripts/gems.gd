@@ -66,7 +66,7 @@ func load_character() -> void:
 	skill_slots.resize(SKILL_SLOTS)
 	skill_slots.fill({})
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		# Shards from before one shard was one roll are worth less now.
 		shards = file.get_value("gems", "craft_shards", ceili(file.get_value("gems", "shards", 0) / 6.0))
 		var old_bag: Array = file.get_value("gems", "bag", [])
@@ -84,7 +84,12 @@ func load_character() -> void:
 				moved.append(item)   # from before gems had their own place
 		for item: Dictionary in moved:
 			var spot := _free_slot(item.kind)
-			bag[spot if spot >= 0 else bag.find({})] = item
+			if spot < 0:
+				spot = bag.find({})
+			if spot < 0:   # no free place at all
+				spot = bag.size()
+				bag.append({})
+			bag[spot] = item
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
 		if not file.get_value("gems", "has_tiers", false):
@@ -123,7 +128,7 @@ func _save() -> void:
 	file.set_value("gems", "bag", bag)
 	file.set_value("gems", "craft_shards", shards)
 	file.set_value("gems", "skill_slots", skill_slots)
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 	changed.emit()
 
 
@@ -336,11 +341,21 @@ func socketed_skill(id: String) -> Dictionary:
 	return {}
 
 
+## One gem leaves this slot and another one comes into the bag. Is there a place for it?
+func _old_fits(bag_slot: int, comes: Dictionary) -> bool:
+	if bag[bag_slot].count > 1 and not has_room(comes):
+		message.emit("Your bag is full")
+		return false
+	return true
+
+
 ## Cuts a raw skill gem. It raises the socketed spell if there is one, else makes a new gem.
 func cut_skill(bag_slot: int, id: String) -> void:
 	var level: int = bag[bag_slot].level
 	var owned := socketed_skill(id)
 	if not owned.is_empty() and owned.level >= level:
+		return
+	if owned.is_empty() and not _old_fits(bag_slot, {"kind": "skill", "id": id, "level": level}):
 		return
 	Sound.play("cut")
 	_take_one(bag_slot)
@@ -487,6 +502,8 @@ func _socket_skill(bag_slot: int, item: Dictionary) -> void:
 		# Swap the gem, keep its supports.
 		# The gem in use always keeps the most sockets of the two.
 		var old := {"kind": "skill", "id": owned.id, "level": owned.level, "sockets": mini(owned.supports.size(), sockets_of(item))}
+		if not _old_fits(bag_slot, old):
+			return
 		owned.level = item.level
 		_grow(owned, sockets_of(item))
 		_take_one(bag_slot)
@@ -530,6 +547,8 @@ func _socket_support(bag_slot: int, item: Dictionary) -> void:
 		# The same support: they change places.
 		var place: int = skill.supports.find(item.id)
 		var old := {"kind": "support", "id": item.id, "level": skill.tiers[place]}
+		if not _old_fits(bag_slot, old):
+			return
 		skill.tiers[place] = item.level
 		_take_one(bag_slot)
 		Sound.play("socket")

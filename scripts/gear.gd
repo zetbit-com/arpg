@@ -52,12 +52,12 @@ func load_character() -> void:
 	worn = {}
 	known = {}
 	var book := ConfigFile.new()
-	if book.load(_book()) == OK:
+	if Save.fetch(book, _book()) == OK:
 		for id: String in book.get_value("book", "known", []):
 			if Legendaries.ITEMS.has(id):
 				known[id] = true
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		worn = file.get_value("gear", "worn", {})
 	for item: Dictionary in worn.values():
 		update_old(item)
@@ -112,7 +112,7 @@ func start_over() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("gear", "worn", worn)
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 
 
 ## The sum of one stat over everything the hero wears.
@@ -141,7 +141,7 @@ func learn(item: Dictionary) -> void:
 	known[id] = true
 	var book := ConfigFile.new()
 	book.set_value("book", "known", known.keys())
-	book.save(_book())
+	Save.store(book, _book())
 	Gems.message.emit.call_deferred("New in your Book of Legends:   %s   [L]" % Legendaries.ITEMS[id].name)
 
 

@@ -13,7 +13,7 @@ var current := ""        # id of the character being played, "" = none yet
 
 func _ready() -> void:
 	var file := ConfigFile.new()
-	if file.load(_list_path()) == OK:
+	if fetch(file, _list_path()) == OK:
 		characters = file.get_value("characters", "all", {})
 		current = file.get_value("characters", "current", "")
 	else:
@@ -41,11 +41,40 @@ func path(file: String) -> String:
 	return "%scharacters/%s/%s" % [_start(), current if current != "" else "none", file]
 
 
+# --- Files ---
+# All saves go through these two, so a crash in the middle of writing never costs more than the last moment.
+
+## Writes a new file next to the old one, and only then lets it take its place. The one before stays as .bak.
+func store(file: ConfigFile, where: String) -> Error:
+	var error := file.save(where + ".new")
+	if error != OK:
+		push_warning("Could not save %s" % where)
+		return error
+	if FileAccess.file_exists(where):
+		if FileAccess.file_exists(where + ".bak"):
+			DirAccess.remove_absolute(where + ".bak")
+		DirAccess.rename_absolute(where, where + ".bak")
+	if FileAccess.file_exists(where):   # something holds the old file: write over it
+		return file.save(where)
+	return DirAccess.rename_absolute(where + ".new", where)
+
+
+## Reads a file, or the one before it when it is broken or missing.
+func fetch(file: ConfigFile, where: String) -> Error:
+	if FileAccess.file_exists(where):
+		if file.load(where) == OK and not file.get_sections().is_empty():
+			return OK
+		push_warning("%s is broken, taking the one before" % where)
+		DirAccess.copy_absolute(where, where + ".broken")
+	file.clear()
+	return file.load(where + ".bak") if FileAccess.file_exists(where + ".bak") else ERR_FILE_NOT_FOUND
+
+
 func save_list() -> void:
 	var file := ConfigFile.new()
 	file.set_value("characters", "all", characters)
 	file.set_value("characters", "current", current)
-	file.save(_list_path())
+	store(file, _list_path())
 
 
 ## The save from before there were characters becomes the first one. The old files stay.
@@ -60,7 +89,7 @@ func _adopt_old_save() -> void:
 		DirAccess.copy_absolute(_start() + file, path(file))
 	var level := 1
 	var progress := ConfigFile.new()
-	if progress.load(path("progress.cfg")) == OK:
+	if fetch(progress, path("progress.cfg")) == OK:
 		level = progress.get_value("hero", "level", 1)
 	characters[current] = {"name": "Exile", "class": "mage", "level": level}
 	save_list()
@@ -89,6 +118,7 @@ func create(hero_name: String, hero_class: String) -> void:
 
 ## Switches to a character: everything of the old one is left, everything of the new one loaded.
 func choose(id: String) -> void:
+	Progress.save_now()
 	current = id
 	DirAccess.make_dir_recursive_absolute(path("").trim_suffix("/"))
 	save_list()

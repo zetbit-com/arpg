@@ -46,7 +46,7 @@ func load_character() -> void:
 	buffs = {}
 	waits = {}
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
 	_match_gems()
@@ -175,7 +175,7 @@ func assign(slot: int, skill: String) -> void:
 	var file := ConfigFile.new()
 	for i in slots.size():
 		file.set_value("slots", str(i), slots[i])
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 	changed.emit()
 
 

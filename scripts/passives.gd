@@ -232,7 +232,7 @@ func load_character() -> void:
 	taken = {}
 	_casts = 0
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		for id: String in file.get_value("tree", "taken", []):
 			if nodes.has(id) and can_walk(id):
 				taken[id] = true
@@ -252,7 +252,7 @@ func load_character() -> void:
 func _save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("tree", "taken", taken.keys())
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 	_add_up()
 
 

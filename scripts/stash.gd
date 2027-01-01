@@ -14,7 +14,7 @@ static func _file() -> String:
 static func open() -> void:
 	items = []
 	var file := ConfigFile.new()
-	if file.load(_file()) == OK:
+	if Save.fetch(file, _file()) == OK:
 		items = file.get_value("stash", "items", [])
 	items.resize(SIZE)
 	for i in SIZE:
@@ -25,7 +25,7 @@ static func open() -> void:
 static func _save() -> bool:
 	var file := ConfigFile.new()
 	file.set_value("stash", "items", items)
-	return file.save(_file()) == OK
+	return Save.store(file, _file()) == OK
 
 
 ## A whole stack from the bag. It leaves the bag only after it is saved here.
@@ -63,29 +63,42 @@ static func move(from: int, to: int) -> void:
 
 ## The whole stack on the ground.
 static func throw_out(spot: int) -> void:
-	var item: Dictionary = items[spot]
+	var item: Dictionary = _leave(spot)
 	if item.is_empty():
 		return
-	items[spot] = {}
-	_save()
 	Sound.play("roll")
 	Net.local_hero.throw_away(item)
 
 
 ## place: the bag slot to put it in, when that one is free.
 static func take(spot: int, place := -1) -> void:
-	var item: Dictionary = items[spot]
+	if items[spot].is_empty():
+		return
+	if not Gems.has_room(items[spot]):
+		Gems.message.emit("Your bag is full")
+		return
+	var item := _leave(spot)
 	if item.is_empty():
 		return
 	if place >= 0 and Gems.bag[place].is_empty() and Gems.find_same(item) < 0 and (item.kind == "gear") == (place < Gems.GEAR_SLOTS):
 		Gems.bag[place] = item.duplicate(true)
 		Gems.save_bag()
-	elif not Gems.add_item(item):
-		Gems.message.emit("Your bag is full")
-		return
-	items[spot] = {}
-	_save()
+	else:
+		Gems.add_item(item)
 	Sound.play("socket")
+
+
+## Takes it out of the chest. {} = there is nothing, or the stash could not be saved, then it stays.
+static func _leave(spot: int) -> Dictionary:
+	var item: Dictionary = items[spot]
+	if item.is_empty():
+		return {}
+	items[spot] = {}
+	if not _save():
+		items[spot] = item
+		Gems.message.emit("The stash could not be saved")
+		return {}
+	return item
 
 
 static func _same(item: Dictionary) -> int:

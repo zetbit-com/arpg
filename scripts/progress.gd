@@ -13,14 +13,18 @@ var depth := 1           # the deepest endgame map that is open
 var tier := 0            # how hard the player wants it, see Tuning.tiers
 var stars := 0           # levels after the highest one, without end
 var star_points := {}    # what they are used for: name in Tuning.stars -> points
+var _dirty := false
+var _wait := 0.0
 var offers := 0          # counts opened maps, so the map device shows new ones after each
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	load_character()
 
 
 func load_character() -> void:
+	_dirty = false
 	level = 1
 	xp = 0.0
 	depth = 1
@@ -29,7 +33,7 @@ func load_character() -> void:
 	tier = 0
 	offers = randi()
 	var file := ConfigFile.new()
-	if file.load(Save.path(SAVE_FILE)) == OK:
+	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		level = file.get_value("hero", "level", 1)
 		xp = file.get_value("hero", "xp", 0.0)
 		depth = file.get_value("hero", "depth", 1)
@@ -40,6 +44,8 @@ func load_character() -> void:
 
 
 func _save() -> void:
+	_dirty = false
+	_wait = 3.0
 	var file := ConfigFile.new()
 	file.set_value("hero", "level", level)
 	file.set_value("hero", "xp", xp)
@@ -48,8 +54,25 @@ func _save() -> void:
 	file.set_value("hero", "stars", stars)
 	file.set_value("hero", "tier", tier)
 	file.set_value("hero", "star_points", star_points)
-	file.save(Save.path(SAVE_FILE))
+	Save.store(file, Save.path(SAVE_FILE))
 	Save.note_level(level)
+
+
+## Experience comes many times in a second, so it is written only every few seconds.
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _dirty and _wait <= 0.0:
+		save_now()
+
+
+func save_now() -> void:
+	if _dirty and Save.characters.has(Save.current):
+		_save()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE, NOTIFICATION_CRASH]:
+		save_now()
 
 
 func needed() -> float:
@@ -60,21 +83,22 @@ func needed() -> float:
 
 func gain_kill(worth := 1.0) -> void:
 	xp += worth
+	_dirty = true
 	if level >= Tuning.max_level:
 		while xp >= needed():
 			xp -= needed()
 			stars += 1
+			_save()
 			star_up.emit()
-		_save()
 		changed.emit()
 		return
 	while level < Tuning.max_level and xp >= needed():
 		xp -= needed()
 		level += 1
+		if level >= Tuning.max_level:
+			xp = 0.0
+		_save()
 		leveled_up.emit()
-	if level >= Tuning.max_level:
-		xp = 0.0
-	_save()
 	changed.emit()
 
 
