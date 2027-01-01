@@ -228,6 +228,7 @@ func enter_left() -> void:
 
 
 ## One of the three maps the device shows for a depth: seed and curses. They change after a map was opened.
+## Depth 0 is for levelling: the first of the three has no curse.
 func offer(depth: int, place: int) -> Dictionary:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([Progress.offers, depth, place])
@@ -235,6 +236,8 @@ func offer(depth: int, place: int) -> Dictionary:
 	for from: int in Tuning.curses_from:
 		if depth >= from:
 			count = Tuning.curses_from[from]
+	if depth == 0 and place == 0:
+		count = 0
 	var ids: Array = Tuning.map_curses.keys().filter(func(id: String) -> bool: return id != "gauntlet")
 	var mods := []
 	for i in count:
@@ -253,12 +256,12 @@ func offer(depth: int, place: int) -> Dictionary:
 	return {"seed": fresh, "mods": mods}
 
 
-## The host chose a map at the device: a portal opens next to it.
-func open_map(depth: int, chosen: Dictionary) -> void:
+## The host chose a map at the device: a portal opens next to it. extra: levels above the hero, for depth 0.
+func open_map(depth: int, chosen: Dictionary, extra := 0) -> void:
 	if is_client() or not at_home():
 		return
 	Progress.next_offers()
-	_map_opened(map_seed, {"seed": chosen.seed, "depth": depth, "mods": chosen.mods})
+	_map_opened(map_seed, {"seed": chosen.seed, "depth": depth, "mods": chosen.mods, "extra": depth if depth > 0 else extra})
 	_tell(&"_map_opened", [map_seed, opened])
 
 
@@ -274,7 +277,7 @@ func _map_opened(his_seed: int, what: Dictionary) -> void:
 func enter_opened() -> void:
 	if not is_client() and not opened.is_empty():
 		left_map = {}
-		_travel({"place": "map", "depth": opened.depth, "mods": opened.mods}, opened.seed, opened.depth)
+		_travel({"place": "map", "depth": opened.depth, "mods": opened.mods}, opened.seed, opened.extra)
 
 
 ## The curses and the difficulty of this map: mod multiplies, more adds up.
@@ -292,12 +295,10 @@ func more(stat: String) -> int:
 	return sum
 
 
-## T: a portal home at this spot. The host decides if there is a hideout.
+## T: a portal home at this spot, at any level.
 func call_home(spot: Vector3) -> void:
 	if is_client():
 		_call_home.rpc_id(1, map_seed, spot)
-	elif Progress.level < Tuning.max_level:
-		Gems.message.emit("The hideout opens at level %d" % Tuning.max_level)
 	elif at_home():
 		Gems.message.emit("You are at home")
 	else:
@@ -309,8 +310,8 @@ func call_home(spot: Vector3) -> void:
 func _call_home(his_seed: int, spot: Vector3) -> void:
 	if not hosting or his_seed != map_seed or world == null:
 		return
-	if Progress.level < Tuning.max_level or at_home():
-		_say.rpc_id(multiplayer.get_remote_sender_id(), "You are at home" if at_home() else "The host has no hideout yet")
+	if at_home():
+		_say.rpc_id(multiplayer.get_remote_sender_id(), "You are at home")
 		return
 	_home_gate(map_seed, spot)
 	_tell(&"_home_gate", [map_seed, spot])

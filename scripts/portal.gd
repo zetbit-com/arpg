@@ -152,7 +152,7 @@ func _number() -> int:
 func _goal() -> String:
 	match kind:
 		"home": return "Hideout"
-		"map": return "Depth %d" % Net.opened.get("depth", 1)
+		"map": return "Depth %d" % Net.opened.get("depth", 1) if Net.opened.get("depth", 0) > 0 else "The new map"
 		"back": return "Back to depth %d" % Net.left_map.get("depth", 1) if Net.left_map.get("depth", 0) > 0 else "Back to the map"
 	return "Hideout" if Progress.level >= Tuning.max_level and not Net.is_client() else "Next zone"
 

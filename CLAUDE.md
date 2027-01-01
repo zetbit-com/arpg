@@ -134,6 +134,7 @@ better graphics and sound.
 - Stash (`stash.gd`): 120 places shared by all characters, opened from the bag anywhere or at the chest in the hideout.
 - Big numbers are shown with `Tuning.short` (5k, 1.22M, 3B). Items are dragged with `_can_drag` in `windows.gd`; dropped outside the windows they fall on the ground.
 - Saves: always use `Save.store` and `Save.fetch`, never `ConfigFile.save/load` (they keep the version before as .bak, so a crash cannot wipe a character). Check `Gems.has_room` before anything that puts an item into the bag.
+- The hideout is open at every level (owner: no reason to lock it). Below 60 the game still starts in a levelling map, T goes home, and the map device offers maps of your level (`_levelling()` in `map_window.gd`, depth 0, +0..+5 levels, first one without a curse). Depths begin at 60.
 - F1 opens the test page (`debug_window.gd`): test characters, levels, loot, jumping to bosses and events. It only works when started with play.bat, not in a release (`allowed()`). When something new can drop or appear, add a button for it there.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).

@@ -274,10 +274,7 @@ func _new_map() -> void:
 
 
 func _hideout() -> void:
-	if Progress.level < Tuning.max_level:
-		_news = "The hideout needs level %d" % Tuning.max_level
-	else:
-		Net.next_map()
+	Net.go_home()
 
 
 func _go_to_boss() -> void:

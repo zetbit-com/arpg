@@ -91,9 +91,14 @@ func _show_main() -> void:
 		_button("Characters", _show_characters)
 	_button("Play together", _show_together)
 	if not _at_start and not Net.is_client():
-		_button("New map" if Progress.level < Tuning.max_level else "Hideout", func() -> void:
-			_close()
-			Net.next_map())
+		if Progress.level < Tuning.max_level:
+			_button("New map", func() -> void:
+				_close()
+				Net.next_map())
+		if not Net.at_home():
+			_button("Hideout", func() -> void:
+				_close()
+				Net.go_home())
 	if not Net.is_client():
 		_button("Difficulty:  " + Tuning.tiers[Progress.tier].name, _show_tiers)
 	_button("Options", _show_options)

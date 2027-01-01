@@ -98,7 +98,7 @@ func _ready() -> void:
 	_windows = windows
 	add_child(tooltip)
 
-	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      L  legends" + ("      T  hideout" if Progress.level >= Tuning.max_level else "") + "      Esc  menu", 17)
+	_hint = _label("F  pick up, open, travel      G  gems      C  equipment      P  skill tree      L  legends      T  hideout      Esc  menu", 17)
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_hint.offset_top = 14
 	_hint.offset_bottom = 40

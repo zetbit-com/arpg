@@ -1,20 +1,28 @@
 extends Control
 ## The window of the map device: choose a depth, then one of three maps. Each has curses with a reward.
+## While levelling there are no depths (_depth 0), but monsters can be some levels above the hero (_extra).
 
 const Themes := preload("res://scripts/themes.gd")
 const GOLD := Color(1.0, 0.80, 0.36)
 const GREY := Color(0.65, 0.64, 0.70)
 
 var close: Callable
-static var _depth := 0        # 0 = the deepest one
+static var _depth := 0
+static var _extra := 0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _depth <= 0 or _depth > Progress.depth:
+	if _levelling():
+		_depth = 0
+	elif _depth <= 0 or _depth > Progress.depth:
 		_depth = Progress.depth
 	_build()
+
+
+func _levelling() -> bool:
+	return Progress.level < Tuning.max_level
 
 
 func _build() -> void:
@@ -35,14 +43,18 @@ func _build() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	list.add_child(row)
-	for step: int in [-10, -1]:
+	for step: int in [-1] if _levelling() else [-10, -1]:
 		row.add_child(_step_button(step))
 	var middle := VBoxContainer.new()
 	middle.custom_minimum_size.x = 330
 	row.add_child(middle)
-	middle.add_child(_text("Depth %d" % _depth, 40, GOLD, true))
-	middle.add_child(_text("Monster level %d      your deepest: %d" % [Tuning.max_level + _depth, Progress.depth], 17, GREY, true))
-	for step: int in [1, 10]:
+	if _levelling():
+		middle.add_child(_text("Level %d" % (Progress.level + _extra), 40, GOLD, true))
+		middle.add_child(_text("Monsters like you" if _extra == 0 else "+%d levels:   +%d%% experience, better loot" % [_extra, roundi(_extra * Tuning.challenge_xp * 100.0)], 17, GREY, true))
+	else:
+		middle.add_child(_text("Depth %d" % _depth, 40, GOLD, true))
+		middle.add_child(_text("Monster level %d      your deepest: %d" % [Tuning.max_level + _depth, Progress.depth], 17, GREY, true))
+	for step: int in [1] if _levelling() else [1, 10]:
 		row.add_child(_step_button(step))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 18)
@@ -51,7 +63,7 @@ func _build() -> void:
 		cards.add_child(_card(Net.offer(_depth, i)))
 	var special := _button("The Gauntlet:   all six bosses, one after the other. Each one drops its loot.", Color(0.50, 0.14, 0.16), 19)
 	special.pressed.connect(func() -> void:
-		Net.open_map(_depth, {"seed": Net.offer(_depth, 0).seed + 77, "mods": ["gauntlet"]})
+		Net.open_map(_depth, {"seed": Net.offer(_depth, 0).seed + 77, "mods": ["gauntlet"]}, _extra)
 		close.call())
 	list.add_child(special)
 	var hard := _button("Difficulty:   %s     (click to change)" % Tuning.tiers[Progress.tier].name, Color(0.20, 0.20, 0.26), 17)
@@ -61,7 +73,7 @@ func _build() -> void:
 		Progress.choose_tier((Progress.tier + 1) % Tuning.tiers.size())
 		_build.call_deferred())
 	list.add_child(hard)
-	list.add_child(_text("Defeat the boss of your deepest map to open the next depth. Deeper maps have better loot.\nPress T in a map to come home. You can go back into it until you open another one.", 16, GREY, true))
+	list.add_child(_text("Press T in a map to come home. You can go back into it until you open another one.\nFrom level %d on there are endless maps here, deeper and deeper." % Tuning.max_level if _levelling() else "Defeat the boss of your deepest map to open the next depth. Deeper maps have better loot.\nPress T in a map to come home. You can go back into it until you open another one.", 16, GREY, true))
 	var button := _button("Close", Color(0.13, 0.25, 0.42), 20)
 	button.pressed.connect(func() -> void: close.call())
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -73,9 +85,14 @@ func _step_button(step: int) -> Button:
 	var button := _button("%+d" % step, Color(0.22, 0.17, 0.34), 22)
 	button.custom_minimum_size = Vector2(64, 58)
 	button.disabled = (step < 0 and _depth <= 1) or (step > 0 and _depth >= Progress.depth)
+	if _levelling():
+		button.disabled = _extra + step < 0 or _extra + step > Tuning.challenge_most
 	button.pressed.connect(func() -> void:
 		Sound.play("socket")
-		_depth = clampi(_depth + step, 1, Progress.depth)
+		if _levelling():
+			_extra = clampi(_extra + step, 0, Tuning.challenge_most)
+		else:
+			_depth = clampi(_depth + step, 1, Progress.depth)
 		_build.call_deferred())
 	return button
 
@@ -93,6 +110,8 @@ func _card(offer: Dictionary) -> Control:
 	picture.draw.connect(_draw_land.bind(picture, look))
 	list.add_child(picture)
 	list.add_child(_text(look.name, 23, Color(1.0, 0.93, 0.78), true))
+	if offer.mods.is_empty():
+		list.add_child(_text("A quiet map without a curse.", 17, GREY))
 	for id: String in offer.mods:
 		var curse: Dictionary = Tuning.map_curses[id]
 		list.add_child(_text(curse.bad, 17, Color(1.0, 0.52, 0.42)))
@@ -102,7 +121,7 @@ func _card(offer: Dictionary) -> Control:
 	list.add_child(space)
 	var button := _button("Open this map", Color(0.36, 0.22, 0.60), 21)
 	button.pressed.connect(func() -> void:
-		Net.open_map(_depth, offer)
+		Net.open_map(_depth, offer, _extra)
 		close.call())
 	list.add_child(button)
 	return card

@@ -398,7 +398,7 @@ func _on_level_up() -> void:
 	Gems.message.emit("Level %d!   +%d health   +%d%% damage   +1 skill point" % [Progress.level,
 			Tuning.hero_health_per_level, roundi(Tuning.hero_damage_per_level * 100)])
 	if Progress.level == Tuning.max_level:
-		Gems.message.emit("Level %d!   You have a hideout now. Press T to go there" % Progress.level)
+		Gems.message.emit("Level %d!   The endless maps are open. Press T and use the map device" % Progress.level)
 	var world := get_parent()
 	Effects.wave(world, global_position, 4.0, Color(1.6, 1.2, 0.45, 0.95), 0.5)
 	Effects.wave(world, global_position, 2.4, Color(1.6, 1.4, 0.7, 0.95), 0.7)
