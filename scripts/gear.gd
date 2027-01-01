@@ -115,7 +115,7 @@ func update_old(item: Dictionary) -> void:
 	if Tuning.defence_size.has(item.id) and defence_of(item) == "":   # from before there were armour, evasion and energy shield
 		for stat: String in ["health", "attack_speed"]:
 			item.base.erase(stat)
-		_add_defence(item, Tuning.classes[Save.info().get("class", "warrior")].defence)
+		_add_defence(item, Tuning.classes[Save.info().get("class", "duelist")].defence)
 	elif item.id == "amulet" and item.base.has("spell"):
 		item.base = {"attributes": roundi(4 * (1.0 + 0.03 * (item.level - 1)))}
 	for roll: Dictionary in item.stats:
@@ -444,7 +444,7 @@ func make(slot: String, rarity: int, item_level: int, type := "") -> Dictionary:
 		base[stat] = roundi(randf_range(ends[0], ends[1]) * growth)
 	var item := {"kind": "gear", "id": slot, "rarity": rarity, "base": base, "stats": [], "level": item_level, "count": 1}
 	if Tuning.defence_size.has(slot):
-		var own: String = Tuning.classes[Save.info().get("class", "warrior")].defence
+		var own: String = Tuning.classes[Save.info().get("class", "duelist")].defence
 		_add_defence(item, own if randf() < Tuning.defence_own else PIECES[slot].keys().pick_random())
 	if slot == "weapon":
 		item.type = type

@@ -6,6 +6,8 @@ extends Node
 ## so two running games never write the same files.
 
 const MAX_CHARACTERS := 8
+## The ids of classes in saves from before January 2027. "warrior" was the Duelist then.
+const OLD_CLASSES := {"mage": "sorceress", "summoner": "witch", "assassin": "shadow", "warrior": "duelist", "hunter": "mercenary", "smith": "warrior"}
 
 var characters := {}     # id (text) -> {name, class, level}
 var current := ""        # id of the character being played, "" = none yet
@@ -16,6 +18,10 @@ func _ready() -> void:
 	if fetch(file, _list_path()) == OK:
 		characters = file.get_value("characters", "all", {})
 		current = file.get_value("characters", "current", "")
+		if file.get_value("characters", "version", 1) < 2:
+			for id: String in characters:
+				characters[id]["class"] = OLD_CLASSES.get(characters[id]["class"], characters[id]["class"])
+			save_list()
 	else:
 		_adopt_old_save()
 	if not characters.has(current):
@@ -72,6 +78,7 @@ func fetch(file: ConfigFile, where: String) -> Error:
 
 func save_list() -> void:
 	var file := ConfigFile.new()
+	file.set_value("characters", "version", 2)
 	file.set_value("characters", "all", characters)
 	file.set_value("characters", "current", current)
 	store(file, _list_path())
@@ -91,12 +98,12 @@ func _adopt_old_save() -> void:
 	var progress := ConfigFile.new()
 	if fetch(progress, path("progress.cfg")) == OK:
 		level = progress.get_value("hero", "level", 1)
-	characters[current] = {"name": "Exile", "class": "mage", "level": level}
+	characters[current] = {"name": "Exile", "class": "sorceress", "level": level}
 	save_list()
 
 
 func info() -> Dictionary:
-	return characters.get(current, {"name": "Nobody", "class": "mage", "level": 1})
+	return characters.get(current, {"name": "Nobody", "class": "sorceress", "level": 1})
 
 
 func start_weapon() -> String:

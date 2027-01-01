@@ -16,7 +16,7 @@ const Occult := preload("res://scripts/occult.gd")
 const Gunner := preload("res://scripts/gunner.gd")
 const Wild := preload("res://scripts/wild.gd")
 const Sorcery := preload("res://scripts/sorcery.gd")
-const Smith := preload("res://scripts/smith.gd")
+const Warrior := preload("res://scripts/warrior.gd")
 const Duel := preload("res://scripts/duel.gd")
 const Monk := preload("res://scripts/monk.gd")
 const Druid := preload("res://scripts/druid.gd")
@@ -74,7 +74,7 @@ var _flick := {}
 var gunner: Node
 var wild: Node
 var magic: Node
-var smith: Node
+var warrior: Node
 var druid: Node
 var monk: Node
 var duel: Node
@@ -130,9 +130,9 @@ func _ready() -> void:
 		magic = Sorcery.new()
 		magic.hero = self
 		add_child(magic)
-		smith = Smith.new()
-		smith.hero = self
-		add_child(smith)
+		warrior = Warrior.new()
+		warrior.hero = self
+		add_child(warrior)
 		druid = Druid.new()
 		druid.hero = self
 		add_child(druid)
@@ -234,7 +234,7 @@ func max_health() -> float:
 		return _net[3] if not _net.is_empty() else 1.0
 	var base: float = Tuning.hero_health + Tuning.hero_health_per_level * (Progress.level - 1)
 	var most: float = (base + Gear.total("health") + Gear.total("strength") * Tuning.strength_life) * (1.0 + Gear.total("health_percent") / 100.0)
-	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("glass") else 1.0) * (1.0 - Gear.total("frail") / 100.0))
+	return roundf(most * (1.0 - Tuning.tree_glass_health if Passives.has("sorceress_glass") else 1.0) * (1.0 - Gear.total("frail") / 100.0))
 
 
 func max_mana() -> float:
@@ -466,7 +466,7 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		gunner.prepare(spell, stats)
 		wild.prepare(spell, stats)
 		magic.prepare(spell, stats)
-		smith.prepare(spell, stats)
+		warrior.prepare(spell, stats)
 		druid.prepare(spell, stats)
 		monk.prepare(spell, stats)
 		duel.prepare(spell, stats)
@@ -969,7 +969,7 @@ func _cast(spell: String, changes := {}) -> void:
 		gunner.cast(spell, stats)
 		wild.cast(spell, stats)
 		magic.cast(spell, stats)
-		smith.cast(spell, stats)
+		warrior.cast(spell, stats)
 		druid.cast(spell, stats)
 		monk.cast(spell, stats)
 		duel.cast(spell, stats)
@@ -1270,7 +1270,7 @@ func _fly(delta: float) -> void:
 		_release_part(stats, "area", global_position)
 		if stats.slam:
 			_wake_pillars(global_position, 3.0)
-			smith.slammed(global_position, 5.0)
+			warrior.slammed(global_position, 5.0)
 	elif stats.style == "twoslams":
 		var hard := stats.duplicate()
 		hard.damage *= 2.0
@@ -1478,7 +1478,7 @@ func take_hit(damage: float, element := "") -> void:
 	if randf() * 100.0 < evades():
 		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
-	if duel.blocks() or smith.blocks():
+	if duel.blocks() or warrior.blocks():
 		return
 	damage *= Gear.reaches(element, self)
 	var loyal := my_minions().filter(func(one: Node3D) -> bool: return one.stats.loyal > 0.0)
@@ -1487,7 +1487,7 @@ func take_hit(damage: float, element := "") -> void:
 		for one: Node3D in loyal:
 			one.take_hit(damage * away / loyal.size())
 		damage *= 1.0 - away
-	if Passives.has("summoner_living"):
+	if Passives.has("witch_living"):
 		damage *= 1.0 - minf(4.0 * my_minions().size(), 50.0) / 100.0
 	if element == "":
 		_thorns()
@@ -1497,10 +1497,10 @@ func take_hit(damage: float, element := "") -> void:
 	Triggers.fire("hurt", global_position, null, {})
 	wild.hurt()
 	magic.hurt()
-	smith.hurt(damage)
+	warrior.hurt(damage)
 	monk.hurt(damage)
 	druid.hurt(damage)
-	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
+	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("sorceress_skin") else 0.0
 	mana -= from_mana
 	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield
 	var on_shield := minf(damage - from_mana, shield / costs)

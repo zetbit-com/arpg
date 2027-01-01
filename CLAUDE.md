@@ -31,7 +31,7 @@ First playable version only:
 - [x] Events: the Rift, the Blood Circle, the Spectral Cat
 - [x] Ten classes with about 60 skills, minions, buffs, movement skills; skill tree zones for all of them
 - [x] A red portal to harder maps, +1 to +5
-- [x] Skill tree with the Mage zone and the shared middle
+- [x] Skill tree with the Sorceress zone and the shared middle
 - [x] Levels 1-60, one skill point each, monsters always at the level of the hero
 - [x] Item tiers T7 to T1 and Torchlight-style crafting
 - [x] Boss at the end of each map (`scripts/boss.gd`, extends `monster.gd`); the portal opens when it dies; more loot, a gem for certain if none dropped in the map
@@ -67,7 +67,7 @@ better graphics and sound.
   No friendly fire, ever: spells only look for the group `enemies`, and heroes are never in it.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
-- Planned classes by weapon (owner): sword, staff (Mage), bow, crossbow, dagger, sceptre (summoner).
+- Planned classes by weapon (owner): sword, staff, bow, crossbow, dagger, sceptre.
 - Classes : Sorceress (staff), Duelist (sword), Ranger (bow), Mercenary (crossbow), Shadow (dagger), Witch (sceptre). `classes` in `game.cfg`: first weapon, color, small bonus.
   Owner's pattern: every class has at least one skill for a single target, one area, one buff and one movement skill (`role` in `skill_list.gd`). Inspiration is Path of Exile 2, with our own names.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
@@ -78,7 +78,6 @@ better graphics and sound.
 - `docs/skills_of_poe2.md` is the owner's list: 45 skills and 90 supports that replace the old ones. One weapon at a time, he tries each one before the next. Names exactly as in the list (this is his exception to "original names"); art and story stay our own.
 - The movement skills and buffs we have stay next to the new ones.
 - Classes match Path of Exile 2 one to one (10 of them): Sorceress (staff), Witch (sceptre), Shadow (dagger), Duelist (sword), Mercenary (crossbow), Ranger (bow) Warrior (mace), Huntress (spear), Monk (quarterstaff), Druid (talisman).
-  The ids in code and saves stay the old ones: mage = Sorceress, summoner = Witch, assassin = Shadow, warrior = DUELIST, hunter = Mercenary. The new Warrior is "smith".
 - All ten are done (2027-01-01). The dagger keeps its own skills, with new supports. Old supports that are gone are in `OLD_SUPPORTS`.
 - New keys in the numbers of a skill: `wakes` (shock/slam/strike: rods, pillars and bells in `lightning_rod.gd`), `combo_need`, `payoff`, `marks`, `sky`, `step_in`, `uses_charges`, `pool` (what a skill leaves behind, `hero.make_pool`), `along`, `rehit`, `shape` (bear, wyvern, wolf: `HeroLooks.beast`), forms "flicker" and "tame". The tamed beast is saved in `Skills.beast`.
 - How: a skill is an entry in `SKILLS` (`best`: the first so many supports are the five of the list and get a star; after them others that make sense), numbers in `game.cfg`. Old ids go into `OLD_SKILLS`, `Gems._replace_old` also changes supports that no longer fit. Supports: name and color in `SUPPORTS`, numbers in `supports`, effect in `spell_stats`, text in `support_text`, picture in `_draw_support`. Effects on a hit are in `Triggers.strike`.
@@ -94,7 +93,8 @@ better graphics and sound.
 - Witch: `occult.gd` sits on the own hero: corpses (only she sees them, 20 seconds), curses and withering (metas on the monster), minions that stand up again, buffs that do something every second. `minion.gd` has every kind of minion (`kind` = `look` of the stats). Skills that need a corpse in the real game always do something without one too (no restrictions), and real "persistent" skills are buffs of 30 seconds until there is Spirit.
 - Duelist and Shadow: `duel.gd` sits on the own hero: buried blades (rods with look "blade", lightning wakes them), afterimages, floating swords, darkness on monsters (meta "engulfed", bursts when they die, are stunned or frozen), and blocks. Traps are mines (`mine.gd`) with trigger "trap"; Detonate calls `go_off` on them.
 - Monk and Druid: `monk.gd` and `druid.gd` sit on the own hero. `monk.gd` also holds the supports that came with them (Crater, Holy Descent, Crescendo, Retaliate ...). A new volcano, tornado or vine field replaces the old one (`_keep` in `druid.gd`). Slams make volcanoes erupt.
-- Warrior: `smith.gd` sits on the own hero. Every skill with `slam` in game.cfg (and every cry, tag "Cry") calls `slammed`: cracks of Earthquake open, lava of Volcanic Fissure bursts (zones with `bang`, group "cracks"), walls of Shield Wall break.
+- Ids of classes are their names in small letters (sorceress, witch, shadow, duelist, mercenary, ranger, warrior, huntress, monk, druid). Nodes of a class zone in the skill tree are `<class>_<place>`. Keep ids the same as names: when something gets a new name, rename the id too and add the old one to `OLD_SKILLS`, `OLD_SUPPORTS` (`skill_list.gd`) or `OLD_CLASSES` (`save.gd`), so old characters keep working.
+- Warrior: `warrior.gd` sits on the own hero. Every skill with `slam` in game.cfg (and every cry, tag "Cry") calls `slammed`: cracks of Earthquake open, lava of Volcanic Fissure bursts (zones with `bang`, group "cracks"), walls of Shield Wall break.
 - Sorceress: `sorcery.gd` sits on the own hero. Infusions (buffs `inf_fire`, `inf_cold`, `inf_shock`): some spells leave a remnant (`remnant.gd`) that flies to the hero, others use it up with `take`. The simple case is `infused` in game.cfg. No infusion is ever needed, it only makes a spell stronger.
 - Gems that are found go between the gear first (slots below GEAR_SLOTS). "Move to the Gems tab" and "Move all gems" put them in their own tab, and they make room by themselves when gear needs the place. Uncut gems are called "Skill Gem" and "Support Gem", never "Raw" (owner asked for both).
 - Ranger and Huntress: `wild.gd` sits on the own hero (marks as meta "mark" on the monster, Barrage, Wind Dancer, Trinity, Plague Bearer, what an arrow leaves behind: `leaves`, ice fragments and caltrops with `scatter`). Never give a new skill the id of an old one in `OLD_SKILLS`, it would be changed back with every start (that happened to Siege Ballista).

@@ -45,7 +45,7 @@ func _ready() -> void:
 		elif stats.look == "grenade":
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.25, 0.25, 0.28)))
 			Shapes.part(_thrown, "ball", Vector3(0, 0.2, 0), Vector3.ONE * 0.08, Shapes.paint(Color(2.0, 0.9, 0.2), true))
-		elif stats.look == "gas" and stats.id != "canister":   # an arrow with a green head
+		elif stats.look == "gas" and stats.id != "gasgrenade":   # an arrow with a green head
 			Shapes.part(_thrown, "stick", Vector3.ZERO, Vector3(0.04, 0.5, 0.04), Shapes.paint(Color(0.55, 0.4, 0.25)), Vector3(90, 0, 0))
 			Shapes.part(_thrown, "ball", Vector3(0, 0, -0.5), Vector3.ONE * 0.16, Shapes.paint(Color(0.9, 1.6, 0.3), true))
 		else:
@@ -121,7 +121,7 @@ func _fly() -> void:
 	if done >= 1.0:   # it lies there and glows
 		_thrown.global_position.y = 0.2
 		_thrown.scale = Vector3.ONE * (1.0 + 0.25 * absf(sin(_wait * 14.0)))
-	if stats.look == "gas" and stats.id != "canister":   # the point of the arrow leads
+	if stats.look == "gas" and stats.id != "gasgrenade":   # the point of the arrow leads
 		var way := global_position - from
 		_thrown.rotation = Vector3(lerpf(0.8, -0.9, done), atan2(-way.x, -way.z), 0)
 

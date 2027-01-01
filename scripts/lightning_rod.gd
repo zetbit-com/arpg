@@ -133,7 +133,7 @@ func pulse() -> void:
 		if stats.wakes == "strike":
 			Sound.play("socket")
 			if stats.look == "anvil":
-				owner_hero.smith.add_forged()
+				owner_hero.warrior.add_forged()
 			if stats.ruthless > 0.0 and _bursts % 3 == 2:
 				part *= 1.0 + stats.ruthless
 			if stats.pulse_rage > 0.0:

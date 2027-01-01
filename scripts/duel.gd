@@ -1,6 +1,6 @@
 extends Node
 ## What only the Duelist and the Shadow do: buried blades, echoes, floating swords, traps, shades and darkness.
-## Sits on the own hero, like wild.gd, sorcery.gd and smith.gd.
+## Sits on the own hero, like wild.gd, sorcery.gd and warrior.gd.
 
 const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")

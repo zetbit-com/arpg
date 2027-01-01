@@ -2,7 +2,7 @@ extends RefCounted
 ## What stands in the zone of each class in the skill tree. All zones have the same shape (LAYOUT).
 ## A group is [icon, stats of its 3 small nodes, name of the big node, stats of the big node, rule text, does].
 ## A key is [icon, name, rule text, stats, does]. `does` makes one skill call another, see triggers.gd.
-## Rules without `does` are asked for in the code with Passives.has("<class>_<place>"), for the Mage only "<place>".
+## Rules without `does` are asked for in the code with Passives.has("<class>_<place>").
 
 const LAYOUT := {
 	"path": {"m1": [[-115, 525], "start"], "m2": [[0, 545], "start"], "m3": [[115, 525], "start"], "h1": [[0, 640], "m2"], "h2": [[0, 760], "h1"]},
@@ -14,7 +14,7 @@ const LAYOUT := {
 }
 
 const ZONES := {
-	"mage": {
+	"sorceress": {
 		"path": {"m1": ["star", {"spell": 8}], "m2": ["drop", {"mana": 15, "mana_regen": 1}], "m3": ["clock", {"cast_speed": 4}],
 				"h1": ["star", {"spell": 6}], "h2": ["bolt", {"build_shock": 15, "shock": 5}]},
 		"groups": {
@@ -48,7 +48,7 @@ const ZONES := {
 			"skin": ["drop", "Mana Skin", "40% of the damage you take is paid with mana, as long as you have some."],
 		},
 	},
-	"warrior": {
+	"duelist": {
 		"path": {"m1": ["sword", {"phys": 8}], "m2": ["heart", {"health": 14, "health_regen": 1}], "m3": ["clock", {"attack_speed": 4}],
 				"h1": ["shield", {"armour": 8, "guard": 1}], "h2": ["burst", {"area": 6}]},
 		"groups": {
@@ -114,7 +114,7 @@ const ZONES := {
 			"skin": ["link", "Endless Ricochet", "Arrows jump on to 3 more monsters.\nBut you deal 20% less damage.", {"ricochet": 3, "all_damage": -20}],
 		},
 	},
-	"hunter": {
+	"mercenary": {
 		"path": {"m1": ["crossbow", {"phys": 5, "fire": 5}], "m2": ["heart", {"health": 14}], "m3": ["clock", {"attack_speed": 4}],
 				"h1": ["burst", {"area": 6}], "h2": ["flame", {"fire": 8}]},
 		"groups": {
@@ -150,7 +150,7 @@ const ZONES := {
 			"skin": ["burst", "Shell Shock", "Explosions strike twice, the second time for 60%.\nBut you shoot 12% slower.", {"again": 60, "attack_speed": -12}],
 		},
 	},
-	"assassin": {
+	"shadow": {
 		"path": {"m1": ["dagger", {"phys": 8}], "m2": ["roll", {"dodge": 3}], "m3": ["clock", {"attack_speed": 4}],
 				"h1": ["fang", {"crit": 4}], "h2": ["fang", {"poison": 15}]},
 		"groups": {
@@ -184,7 +184,7 @@ const ZONES := {
 					{"on": "kill", "if": "poisoned", "pause": 0.05, "do": "cast", "form": "area", "look": "spirit", "damage": 0.0, "part": 0.25, "blast": 3.0, "poison": 0.5, "color": Color(0.5, 0.9, 0.3)}],
 		},
 	},
-	"summoner": {
+	"witch": {
 		"path": {"m1": ["skull", {"minion_damage": 8}], "m2": ["drop", {"mana": 15, "mana_regen": 1}], "m3": ["clock", {"cast_speed": 4}],
 				"h1": ["star", {"chaos": 6, "dot": 4}], "h2": ["skull", {"minion_speed": 6}]},
 		"groups": {
@@ -217,7 +217,7 @@ const ZONES := {
 			"skin": ["star", "Lich", "Your own skills deal 35% more damage, and you have 25% more mana.\nBut you have 25% less life.", {"spell": 35, "mana_percent": 25, "frail": 25}],
 		},
 	},
-	"smith": {
+	"warrior": {
 		"path": {"m1": ["mace", {"phys": 8}], "m2": ["heart", {"health": 16, "health_regen": 1}], "m3": ["clock", {"attack_speed": 4}],
 				"h1": ["shield", {"armour": 10}], "h2": ["burst", {"area": 6}]},
 		"groups": {

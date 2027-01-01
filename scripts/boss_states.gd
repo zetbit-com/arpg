@@ -7,7 +7,7 @@ const Occult := preload("res://scripts/occult.gd")
 const SIZE := 38.0
 const GOOD := Color(1.0, 0.80, 0.40)
 const BAD := Color(0.62, 0.85, 1.0)
-const MARK_SKILLS := {"sniper": "snipermark", "voltaic": "voltmark", "freezing": "frostmark", "bloodhound": "bloodmark"}
+const MARK_SKILLS := {"sniper": "snipermark", "voltaic": "voltmark", "freezing": "freezingmark", "bloodhound": "bloodmark"}
 const MAGIC := {"fire": ["Fire", "st_burn"], "cold": ["Cold", "st_cold"], "shock": ["Lightning", "st_shock"], "chaos": ["Chaos", "st_wither"]}
 
 var boss: Node3D

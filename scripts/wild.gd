@@ -45,7 +45,7 @@ func prepare(spell: String, stats: Dictionary) -> void:
 		stats.angle = 360.0
 		Effects.wave(Net.world, hero.global_position, stats.reach, Color(1.8, 1.3, 0.5, 0.95), 0.3)
 	match spell:
-		"arrowrain":
+		"rainofarrows":
 			if Skills.use_charge():
 				stats.ticks *= 2
 		"spiral":
@@ -94,7 +94,7 @@ func cast(spell: String, stats: Dictionary) -> void:
 			for i: int in stats.count + (stats.projectiles - 1):
 				lay(stats, _around(stats.spot, 2.3, 0.2), 0.25 + 0.05 * i)
 		"spiral": _spiral(stats)
-		"snipermark", "voltmark", "frostmark", "bloodmark": _mark(stats)
+		"snipermark", "voltmark", "freezingmark", "bloodmark": _mark(stats)
 		"plaguebearer":
 			var made := stats.duplicate()
 			made.merge({"form": "area", "look": "plague", "damage": stats.damage + stored, "blast": minf(stats.blast * (1.0 + stored / maxf(stats.damage, 1.0) * 0.12), 6.5)}, true)
@@ -344,7 +344,7 @@ func hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 				_set_off(enemy, mark)
 	if stats.frostwave > 0.0:
 		Triggers._later(stats, "cold", "cold", damage * stats.frostwave, 2.3, enemy.global_position)
-	if stats.id == "electrocute" and alive and int(enemy.get_meta("current", 0)) < Time.get_ticks_msec():
+	if stats.id == "electrocutingarrow" and alive and int(enemy.get_meta("current", 0)) < Time.get_ticks_msec():
 		enemy.set_meta("current", Time.get_ticks_msec() + 5000)
 		enemy.stun(1.5)
 		Net.effect(enemy, "stun", 1.5)

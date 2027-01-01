@@ -444,7 +444,7 @@ static var _sparking := false   # a spark does not make more sparks
 
 ## Living Storm: hitting a shocked monster sends a spark to another one.
 func _spark(damage: float, element: String) -> void:
-	if _sparking or element == "" or not Passives.has("living") or not ailments.is_shocked():
+	if _sparking or element == "" or not Passives.has("sorceress_living") or not ailments.is_shocked():
 		return
 	var best: Node3D = null
 	var best_gap: float = Tuning.tree_spark_range
@@ -466,8 +466,8 @@ func _last_effects() -> void:
 	if not is_instance_valid(Net.local_hero) or Net.local_hero.global_position.distance_to(global_position) > 18.0:
 		return
 	Triggers.died(self)
-	var burst: bool = Passives.has("shatter") and is_frozen()
-	var fire: bool = Passives.has("wildfire") and ailments.is_burning()
+	var burst: bool = Passives.has("sorceress_shatter") and is_frozen()
+	var fire: bool = Passives.has("sorceress_wildfire") and ailments.is_burning()
 	if not burst and not fire:
 		return
 	var world := get_parent()

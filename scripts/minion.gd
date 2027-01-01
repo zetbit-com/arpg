@@ -238,7 +238,7 @@ func _shoot(gap: Vector3) -> void:
 		"slamtotem":
 			_send({"form": "area", "look": "quake", "projectiles": 1, "delay": 0.05, "slam": false}, global_position, gap.normalized())
 			if mine:
-				owner_hero.smith.slammed(global_position, 5.0)
+				owner_hero.warrior.slammed(global_position, 5.0)
 			create_tween().tween_property(_model, "position:y", 0.0, 0.16).from(0.7)
 		"stormorb": _send({"form": "chain", "range": stats.range + 2.0, "depth": 1}, global_position + Vector3.UP * 1.6, gap.normalized())
 		"solerai": _send({"look": "ball", "blast": 1.1, "speed": 16.0, "homing": 120.0, "range": 12.0}, hand, gap.normalized())

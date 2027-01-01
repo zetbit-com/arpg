@@ -27,9 +27,9 @@ static func build(hero_class: String, cloth: StandardMaterial3D) -> Node3D:
 		MonsterLooks._limb(body, walk, Vector3(0.16 * side, 0.5, 0), 0.4, 0.11, cloth, 0.0 if side > 0 else PI, boots, 1.3)
 	var arm: Node3D
 	match hero_class:
+		"duelist": arm = _duelist(body, cloth, walk)
+		"sorceress": arm = _sorceress(body, cloth, walk)
 		"warrior": arm = _warrior(body, cloth, walk)
-		"mage": arm = _mage(body, cloth, walk)
-		"smith": arm = _smith(body, cloth, walk)
 		_: arm = _light(body, cloth, walk, hero_class)
 	root.set_meta("hand_arm", arm)
 	root.set_meta("walk", walk)
@@ -44,7 +44,7 @@ static func _face(body: Node3D) -> void:
 
 
 ## The Sorceress: a robe, long hair and a pointed hat with a bent tip.
-static func _mage(body: Node3D, cloth: Material, walk: Node) -> Node3D:
+static func _sorceress(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	var gold := Shapes.paint(GOLD)
 	Shapes.part(body, "cone", Vector3(0, 0.82, 0), Vector3(0.44, 0.62, 0.38), cloth)
 	Shapes.part(body, "ball", Vector3(0, 1.02, 0), Vector3(0.33, 0.28, 0.27), cloth)
@@ -67,7 +67,7 @@ static func _light(body: Node3D, cloth: StandardMaterial3D, walk: Node, hero_cla
 	var leather := Shapes.paint(LEATHER)
 	var dark := Shapes.paint(DARK.lightened(0.08))
 	var gold := Shapes.paint(GOLD)
-	Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.33, 0.34, 0.26), leather if hero_class in ["ranger", "hunter"] else cloth)
+	Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.33, 0.34, 0.26), leather if hero_class in ["ranger", "mercenary"] else cloth)
 	Shapes.part(body, "cone", Vector3(0, 0.7, 0), Vector3(0.36, 0.34, 0.31), cloth)
 	Shapes.part(body, "stick", Vector3(0, 0.78, 0), Vector3(0.28, 0.045, 0.24), leather if hero_class != "ranger" else dark)
 	_face(body)
@@ -79,14 +79,14 @@ static func _light(body: Node3D, cloth: StandardMaterial3D, walk: Node, hero_cla
 			Shapes.part(body, "stick", Vector3(0.1, 1.12, 0.32), Vector3(0.11, 0.3, 0.11), leather, Vector3(-15, 0, 22))
 			for i in 3:
 				Shapes.part(body, "ball", Vector3(-0.06 + i * 0.07, 1.48, 0.38), Vector3(0.035, 0.09, 0.035), Shapes.paint(WHITE))
-		"hunter":   # a wide hat, a scarf and grenades at the belt
+		"mercenary":   # a wide hat, a scarf and grenades at the belt
 			Shapes.part(body, "stick", Vector3(0, 1.57, 0.0), Vector3(0.52, 0.03, 0.5), leather, Vector3(-6, 0, 0))
 			Shapes.part(body, "stick", Vector3(0, 1.70, 0.02), Vector3(0.27, 0.14, 0.27), leather, Vector3(-6, 0, 0))
 			Shapes.part(body, "stick", Vector3(0, 1.62, 0.01), Vector3(0.285, 0.04, 0.285), cloth, Vector3(-6, 0, 0))
 			Shapes.part(body, "ball", Vector3(0, 1.18, -0.02), Vector3(0.3, 0.11, 0.28), cloth)
 			for side: float in [-1.0, 1.0]:
 				Shapes.part(body, "ball", Vector3(0.27 * side, 0.72, -0.17), Vector3.ONE * 0.09, Shapes.paint(Color(0.3, 0.3, 0.34)))
-		"assassin":   # a dark hood, a mask and a long scarf
+		"shadow":   # a dark hood, a mask and a long scarf
 			Shapes.part(body, "ball", Vector3(0, 1.46, 0.06), Vector3(0.33, 0.33, 0.33), cloth)
 			Shapes.part(body, "ball", Vector3(0, 1.29, -0.1), Vector3(0.24, 0.14, 0.22), dark)
 			Shapes.part(body, "ball", Vector3(0, 1.17, 0.02), Vector3(0.27, 0.09, 0.25), Shapes.paint(Color(0.75, 0.16, 0.2)))
@@ -122,7 +122,7 @@ static func _light(body: Node3D, cloth: StandardMaterial3D, walk: Node, hero_cla
 				Shapes.part(body, "ball", Vector3(0.36 * side, 1.14, 0), Vector3(0.17, 0.1, 0.18), moss)
 			for i in 4:
 				Shapes.part(body, "ball", Vector3(-0.21 + i * 0.14, 0.8 - (i % 2) * 0.1, 0.3), Vector3(0.11, 0.24, 0.04), moss)
-		_:   # the summoner: a skull mask with horns under a hood
+		_:   # the Witch: a skull mask with horns under a hood
 			Shapes.part(body, "cone", Vector3(0, 0.6, 0), Vector3(0.43, 0.5, 0.38), cloth)
 			Shapes.part(body, "ball", Vector3(0, 1.47, 0.09), Vector3(0.34, 0.33, 0.32), cloth)
 			var bone := Shapes.paint(Color(0.94, 0.92, 0.84))
@@ -132,11 +132,11 @@ static func _light(body: Node3D, cloth: StandardMaterial3D, walk: Node, hero_cla
 				Shapes.part(body, "ball", Vector3(0.095 * side, 1.43, -0.29), Vector3(0.06, 0.065, 0.04), Shapes.paint(Color(0.9, 0.35, 1.8), true))
 				Shapes.part(body, "cone", Vector3(0.3 * side, 1.72, 0.0), Vector3(0.06, 0.2, 0.06), bone, Vector3(0, 0, -28.0 * side))
 				Shapes.part(body, "ball", Vector3(0.36 * side, 1.16, 0), Vector3(0.15, 0.1, 0.16), bone)
-	return MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.1, cloth, 0.0, Shapes.paint(SKIN) if hero_class != "assassin" else dark, 1.1)
+	return MonsterLooks._limb(body, walk, Vector3(-0.32, 1.12, 0), 0.46, 0.1, cloth, 0.0, Shapes.paint(SKIN) if hero_class != "shadow" else dark, 1.1)
 
 
 ## Iron plates, a helmet with a plume and a round shield.
-static func _warrior(body: Node3D, cloth: Material, walk: Node) -> Node3D:
+static func _duelist(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	var iron := Shapes.paint(IRON)
 	Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.39, 0.37, 0.3), iron)
 	Shapes.part(body, "cone", Vector3(0, 0.66, 0), Vector3(0.38, 0.3, 0.32), cloth)
@@ -156,7 +156,7 @@ static func _warrior(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 
 
 ## The Warrior: a bald giant with a beard, heavy shoulders and an apron of leather.
-static func _smith(body: Node3D, cloth: Material, walk: Node) -> Node3D:
+static func _warrior(body: Node3D, cloth: Material, walk: Node) -> Node3D:
 	var iron := Shapes.paint(IRON.darkened(0.15))
 	var skin := Shapes.paint(SKIN)
 	var beard := Shapes.paint(Color(0.60, 0.26, 0.10))
@@ -230,9 +230,9 @@ static func beast(kind: String) -> Node3D:
 static func weapon_arm(pivot: Node3D, hero_class: String, cloth: Material) -> Node3D:
 	var arm := Node3D.new()
 	pivot.add_child(arm)
-	var warrior := hero_class == "warrior"
-	Shapes.part(arm, "ball", Vector3(0.1, 0.05, -0.32), Vector3(0.11, 0.11, 0.27), Shapes.paint(IRON) if warrior else (Shapes.paint(SKIN) if hero_class == "smith" else cloth))
-	Shapes.part(arm, "ball", Vector3(0, 0, -0.56), Vector3.ONE * 0.115, Shapes.paint(IRON.darkened(0.2)) if warrior else Shapes.paint(SKIN))
+	var duelist := hero_class == "duelist"
+	Shapes.part(arm, "ball", Vector3(0.1, 0.05, -0.32), Vector3(0.11, 0.11, 0.27), Shapes.paint(IRON) if duelist else (Shapes.paint(SKIN) if hero_class == "warrior" else cloth))
+	Shapes.part(arm, "ball", Vector3(0, 0, -0.56), Vector3.ONE * 0.115, Shapes.paint(IRON.darkened(0.2)) if duelist else Shapes.paint(SKIN))
 	return arm
 
 
@@ -240,10 +240,10 @@ static func weapon_arm(pivot: Node3D, hero_class: String, cloth: Material) -> No
 static func staff_arm(rig: Node3D, hero_class: String, cloth: Material) -> Node3D:
 	var arm := Node3D.new()
 	rig.add_child(arm)
-	var warrior := hero_class == "warrior"
-	var sleeve := Shapes.part(arm, "ball", Vector3(0.41, 1.05, -0.14), Vector3(0.11, 0.11, 0.24), Shapes.paint(IRON) if warrior else (Shapes.paint(SKIN) if hero_class == "smith" else cloth))
+	var duelist := hero_class == "duelist"
+	var sleeve := Shapes.part(arm, "ball", Vector3(0.41, 1.05, -0.14), Vector3(0.11, 0.11, 0.24), Shapes.paint(IRON) if duelist else (Shapes.paint(SKIN) if hero_class == "warrior" else cloth))
 	sleeve.rotation = Vector3(-0.35, -0.55, 0)
-	Shapes.part(arm, "ball", Vector3(0.52, 0.97, -0.32), Vector3(0.12, 0.13, 0.12), Shapes.paint(IRON.darkened(0.2)) if warrior else Shapes.paint(SKIN))
+	Shapes.part(arm, "ball", Vector3(0.52, 0.97, -0.32), Vector3(0.12, 0.13, 0.12), Shapes.paint(IRON.darkened(0.2)) if duelist else Shapes.paint(SKIN))
 	return arm
 
 

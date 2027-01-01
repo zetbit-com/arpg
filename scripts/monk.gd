@@ -1,6 +1,6 @@
 extends Node
 ## What only the Monk does, and the supports that came with him and the Druid.
-## Sits on the own hero, like duel.gd and smith.gd.
+## Sits on the own hero, like duel.gd and warrior.gd.
 
 const Effects := preload("res://scripts/effects.gd")
 

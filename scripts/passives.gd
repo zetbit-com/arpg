@@ -14,13 +14,13 @@ const SAVE_FILE := "passives.cfg"
 const OUT := 720.0      # the zones stand this far out, so ten of them have room
 ## Class zones clockwise, the first one points up. Only classes with nodes in ZONES work.
 const CLASSES := [
-	{"id": "mage", "name": "Sorceress", "weapon": "staff", "color": Color(0.45, 0.62, 1.0)},
-	{"id": "summoner", "name": "Witch", "weapon": "sceptre", "color": Color(0.70, 0.45, 0.95)},
-	{"id": "assassin", "name": "Shadow", "weapon": "dagger", "color": Color(0.45, 0.80, 0.50)},
-	{"id": "warrior", "name": "Duelist", "weapon": "sword", "color": Color(0.95, 0.42, 0.35)},
-	{"id": "hunter", "name": "Mercenary", "weapon": "crossbow", "color": Color(0.90, 0.62, 0.30)},
+	{"id": "sorceress", "name": "Sorceress", "weapon": "staff", "color": Color(0.45, 0.62, 1.0)},
+	{"id": "witch", "name": "Witch", "weapon": "sceptre", "color": Color(0.70, 0.45, 0.95)},
+	{"id": "shadow", "name": "Shadow", "weapon": "dagger", "color": Color(0.45, 0.80, 0.50)},
+	{"id": "duelist", "name": "Duelist", "weapon": "sword", "color": Color(0.95, 0.42, 0.35)},
+	{"id": "mercenary", "name": "Mercenary", "weapon": "crossbow", "color": Color(0.90, 0.62, 0.30)},
 	{"id": "ranger", "name": "Ranger", "weapon": "bow", "color": Color(0.70, 0.85, 0.35)},
-	{"id": "smith", "name": "Warrior", "weapon": "mace", "color": Color(0.90, 0.58, 0.36)},
+	{"id": "warrior", "name": "Warrior", "weapon": "mace", "color": Color(0.90, 0.58, 0.36)},
 	{"id": "huntress", "name": "Huntress", "weapon": "spear", "color": Color(0.35, 0.82, 0.76)},
 	{"id": "monk", "name": "Monk", "weapon": "quarterstaff", "color": Color(1.0, 0.80, 0.35)},
 	{"id": "druid", "name": "Druid", "weapon": "talisman", "color": Color(0.55, 0.80, 0.35)},
@@ -85,7 +85,7 @@ func _build_zone(i: int) -> void:
 	var zone: String = CLASSES[i].id
 	var turn := TAU * i / CLASSES.size()
 	var plan: Dictionary = ZONES[zone]
-	var pre := "" if zone == "mage" else zone + "_"
+	var pre := zone + "_"
 	var place := func(at: Array) -> Vector2: return Vector2(at[0], -at[1] - OUT).rotated(turn)
 	_node(start_of(zone), place.call([0, 430]), "start", CLASSES[i].name, CLASSES[i].weapon, {}, "", zone)
 	_link(start_of(zone), "ring%d" % i)
@@ -230,7 +230,9 @@ func load_character() -> void:
 	_casts = 0
 	var file := ConfigFile.new()
 	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
-		for id: String in file.get_value("tree", "taken", []):
+		var older: bool = file.get_value("tree", "version", 1) < 2
+		for saved: String in file.get_value("tree", "taken", []):
+			var id := _new_id(saved) if older else saved
 			if nodes.has(id) and can_walk(id):
 				taken[id] = true
 	# The tree may have changed since the last time: drop what hangs in the air or is too much.
@@ -246,8 +248,20 @@ func load_character() -> void:
 	_add_up()
 
 
+## Until January 2027 some classes had other ids, and the nodes of the Sorceress had no class in front.
+func _new_id(id: String) -> String:
+	if id.begins_with("start_"):
+		var zone := id.trim_prefix("start_")
+		return "start_" + Save.OLD_CLASSES.get(zone, zone)
+	for old: String in Save.OLD_CLASSES:
+		if id.begins_with(old + "_"):
+			return Save.OLD_CLASSES[old] + id.trim_prefix(old)
+	return id if nodes.has(id) else "sorceress_" + id
+
+
 func _save() -> void:
 	var file := ConfigFile.new()
+	file.set_value("tree", "version", 2)
 	file.set_value("tree", "taken", taken.keys())
 	Save.store(file, Save.path(SAVE_FILE))
 	_add_up()
@@ -288,20 +302,20 @@ func damage_factor(is_spell: bool, element := "") -> float:
 	var factor := 1.0 + (total("all_damage") + Gear.power_total("all_damage")) / 100.0
 	factor *= 1.0 + Skills.buff_total("all_damage") / 100.0
 	var hero: Node3D = Net.local_hero
-	if has("warrior_living") and is_instance_valid(hero):
+	if has("duelist_living") and is_instance_valid(hero):
 		factor *= 1.0 + 0.6 * (1.0 - clampf(hero.health / hero.max_health(), 0.0, 1.0))
-	if has("hunter_glass") and is_instance_valid(hero) and hero.velocity.length() < 0.5:
+	if has("mercenary_glass") and is_instance_valid(hero) and hero.velocity.length() < 0.5:
 		factor *= 1.45
 	if is_instance_valid(hero) and hero.health < hero.max_health() * Tuning.low_life:
 		for id: String in Skills.buffs:
 			factor *= 1.0 + Skills.buffs[id].get("dire", 0.0)
-	if has("glass") and is_spell:
+	if has("sorceress_glass") and is_spell:
 		factor *= 1.0 + Tuning.tree_glass_damage
 	if has("potion") and _since(drank_at) < Tuning.tree_potion_time:
 		factor *= 1.0 + Tuning.tree_potion_damage
 	if has("phantom") and _since(rolled_at) < Tuning.tree_phantom_time:
 		factor *= 1.0 + Tuning.tree_phantom_damage
-	if has("dance") and element != "":
+	if has("sorceress_dance") and element != "":
 		factor *= 1.0 + Tuning.tree_dance_damage * (Gems.elements_used(element) - 1)
 	return factor
 
@@ -317,7 +331,7 @@ func attacked() -> void:
 
 ## True for every 4th spell with Twin Cast.
 func casts_twice() -> bool:
-	if not has("quick"):
+	if not has("sorceress_quick"):
 		return false
 	_casts += 1
 	return _casts % Tuning.tree_twin_every == 0

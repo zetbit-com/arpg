@@ -1497,7 +1497,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 		"fireball": stats.projectiles += int(Gear.total("projectiles"))
 		"spark": stats.projectiles += int(Gear.total("chain"))
 		"comet":
-			if Passives.has("deep"):
+			if Passives.has("sorceress_deep"):
 				stats.fall = 0.5
 				stats.blast *= 1.25
 	match info.form:

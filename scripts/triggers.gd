@@ -41,7 +41,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		damage *= 1.0 + stats.cold_bonus
 	if Passives.has("ranger_shatter") and is_instance_valid(hero):
 		damage *= 1.0 + 0.5 * clampf(enemy.global_position.distance_to(hero.global_position) / 14.0, 0.0, 1.0)
-	if Passives.has("assassin_wildfire") and enemy.health_part() > 0.99:
+	if Passives.has("shadow_wildfire") and enemy.health_part() > 0.99:
 		damage *= 2.0
 	if Gear.power_total("gamble") > 0.0:
 		damage *= randf_range(Tuning.gamble[0], Tuning.gamble[1])
@@ -61,11 +61,11 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		number_color = GOLD
 		Sound.play("crit")
 		Effects.burst(enemy.get_parent(), enemy.global_position + Vector3.UP, Color(1.0, 0.9, 0.4), Color(1.0, 0.6, 0.1, 0.0), 6, 6.0, 0.13, 0.3)
-	if Passives.has("assassin_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
+	if Passives.has("shadow_cruel") and enemy.health_part() < 0.15 and not enemy.is_in_group("boss"):
 		damage = maxf(damage, enemy.full_health())
 	damage *= _before_hit(enemy, stats)
 	if is_instance_valid(hero) and hero.wild:
-		damage *= hero.wild.before_hit(enemy, stats, lucky) * hero.smith.before_hit(enemy, stats) * hero.druid.before_hit(enemy, stats, lucky) * hero.monk.before_hit(enemy, stats, lucky) * hero.duel.before_hit(enemy, stats, lucky)
+		damage *= hero.wild.before_hit(enemy, stats, lucky) * hero.warrior.before_hit(enemy, stats) * hero.druid.before_hit(enemy, stats, lucky) * hero.monk.before_hit(enemy, stats, lucky) * hero.duel.before_hit(enemy, stats, lucky)
 	damage += _pull_impale(enemy)
 	var extra := {}
 	var all := 0.0
@@ -90,7 +90,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	if is_instance_valid(hero) and hero.wild:
 		hero.wild.hit(enemy, stats, damage)
 		hero.magic.hit(enemy, stats, damage)
-		hero.smith.hit(enemy, stats, damage)
+		hero.warrior.hit(enemy, stats, damage)
 		hero.druid.hit(enemy, stats, damage)
 		hero.monk.hit(enemy, stats, damage)
 		hero.duel.hit(enemy, stats, damage)
@@ -409,7 +409,7 @@ func died(enemy: Node3D) -> void:
 		Net.local_hero.gunner.enemy_died(enemy)
 		Net.local_hero.wild.enemy_died(enemy)
 		Net.local_hero.magic.enemy_died(enemy)
-		Net.local_hero.smith.enemy_died(enemy)
+		Net.local_hero.warrior.enemy_died(enemy)
 		Net.local_hero.druid.enemy_died(enemy)
 		Net.local_hero.monk.enemy_died(enemy)
 		Net.local_hero.duel.enemy_died(enemy)

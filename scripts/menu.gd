@@ -466,7 +466,7 @@ func _show_create() -> void:
 	box.add_theme_font_size_override("font_size", 30)
 	_list.add_child(box)
 	box.grab_focus.call_deferred()
-	var picked := ["mage"]   # a list, so the buttons below can change it
+	var picked := ["sorceress"]   # a list, so the buttons below can change it
 	var row := GridContainer.new()
 	row.columns = 2
 	row.add_theme_constant_override("h_separation", 8)
@@ -477,9 +477,9 @@ func _show_create() -> void:
 	about.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	about.custom_minimum_size = Vector2(380, 78)
 	about.add_theme_font_size_override("font_size", 18)
-	about.text = Tuning.classes["mage"].about
+	about.text = Tuning.classes["sorceress"].about
 	if _scene:
-		_scene.show_hero("mage", "staff")
+		_scene.show_hero("sorceress", "staff")
 	var buttons := {}
 	for id: String in Tuning.classes:
 		var button := _make_button(Tuning.classes[id].name, func() -> void:
@@ -490,7 +490,7 @@ func _show_create() -> void:
 			for other: String in buttons:
 				buttons[other].add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if other == id else Color(0.6, 0.6, 0.65)))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if id == "mage" else Color(0.6, 0.6, 0.65))
+		button.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4) if id == "sorceress" else Color(0.6, 0.6, 0.65))
 		buttons[id] = button
 		row.add_child(button)
 	_list.add_child(about)

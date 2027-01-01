@@ -11,11 +11,11 @@ const HIT := ["haste", "close", "heavy"]
 const SHOT := ["multi", "haste", "pierce", "armament"]
 
 ## What is heard when a skill starts. Skills that are not here have the sound of what they make (see _throw in hero.gd and area_hit.gd).
-const SOUNDS := {"furymountain": "slam", "lunarassault": "swing", "thrashvines": "slam", "wingblast": "wind", "arctichowl": "roar", "crossslash": "swing", "devour": "stab", "flamebreath": "fire_cast", "furiousslam": "heavy", "rollingmagma": "fire_cast", "tornado": "wind", "volcano": "slam", "wolfpack": "roar", "walkingcalamity": "roar", "frozenlocus": "leap", "gatherstorm": "dash", "siphoning": "dash", "stormwave": "lightning", "vaulting": "leap", "fallingthunder": "heavy", "glacialcascade": "frost", "killingpalm": "dash", "staggerpalm": "dash", "tempestflurry": "swing", "wavefrost": "frost", "windblast": "wind", "shadowassault": "stab", "bladenight": "swing", "bladevortex": "knife", "clustertrap": "throw", "concussivetrap": "throw", "electrotrap": "throw", "firetrap": "throw", "freezetrap": "throw", "nulltrap": "throw", "poisontrap": "throw", "detonator": "socket", "ethereal": "leap", "nightmare": "spirit", "pestilent": "leap", "shadowextract": "swing", "shroud": "shade", "viperbite": "dash", "whirlingblades": "knife", "whispers": "spirit", "cobralash": "knife", "bladeconduit": "lightning", "bladeplunge": "heavy", "earthrend": "heavy", "engage": "stab", "eviscerate": "dash", "gladiator": "swing", "intimidate": "roar", "rainsteel": "roar", "rendingdash": "dash", "sandscour": "swing", "sandblast": "wind", "skewer": "dash", "worldcutter": "heavy", "earthquake": "heavy", "armourbreaker": "heavy", "sunder": "slam", "superslam": "heavy", "volcanic": "slam", "forgehammer": "throw", "moltenforge": "heavy", "hammergods": "roar", "resonating": "hit", "shieldwall": "slam", "shieldcharge": "dash", "stampede": "roar", "seismiccry": "roar", "fortifycry": "roar", "ancestralcry": "roar", "berserk": "roar", "ironward": "heavy", "shocktotem": "slam", "balllightning": "lightning", "frostbolt": "frost", "frostdarts": "lance", "eyewinter": "frost", "frostwall": "frost", "ember": "bolt", "firestorm": "fire_cast", "livingbomb": "fire_cast", "incinerate": "fire_cast", "elemweak": "spirit", "tempchains": "spirit", "manatempest": "wind", "orbstorms": "lightning", "detonating": "snipe", "freezingsalvo": "arrow", "magnetic": "arrow", "tornadoshot": "wind", "toxicdomain": "poison", "toxicgrowth": "arrow", "vinearrow": "arrow", "spiral": "arrow", "arrowrain": "arrow", "escapeshot": "leap", "barrage": "buff", "snipermark": "shade", "frostmark": "frost", "voltmark": "shade", "bloodmark": "shade", "plaguebearer": "poison", "cullweak": "stab", "sundering": "heavy", "explosivespear": "throw", "fangs": "stab", "rake": "dash", "solaris": "heavy", "stormlance": "throw", "thunderleap": "leap", "whirlance": "throw", "serpent": "wind", "bloodhunt": "dash", "bloodrage": "pact", "disengage": "leap", "glaciallance": "throw", "rapidassault": "stab", "spearfield": "slam", "hailstorm": "crossbow", "iceshards": "crossbow", "stormblast": "crossbow", "cascade": "crossbow", "cluster": "throw", "flash": "throw", "oilbomb": "throw", "voltgrenade": "throw", "explosive": "crossbow", "incendiary": "crossbow", "despair": "spirit", "vulnerability": "spirit", "enfeeble": "spirit", "perfectstrike": "heavy", "boneshatter": "heavy", "rollingslam": "slam", "earthshatter": "heavy", "infernalcry": "roar", "lightningspear": "throw", "whirlingslash": "wind",
+const SOUNDS := {"furymountain": "slam", "lunarassault": "swing", "thrashvines": "slam", "wingblast": "wind", "arctichowl": "roar", "crossslash": "swing", "devour": "stab", "flamebreath": "fire_cast", "furiousslam": "heavy", "rollingmagma": "fire_cast", "tornado": "wind", "volcano": "slam", "wolfpack": "roar", "walkingcalamity": "roar", "frozenlocus": "leap", "gatherstorm": "dash", "siphoning": "dash", "stormwave": "lightning", "vaulting": "leap", "fallingthunder": "heavy", "glacialcascade": "frost", "killingpalm": "dash", "staggerpalm": "dash", "tempestflurry": "swing", "wavefrost": "frost", "windblast": "wind", "shadowassault": "stab", "bladenight": "swing", "bladevortex": "knife", "clustertrap": "throw", "concussivetrap": "throw", "electrotrap": "throw", "firetrap": "throw", "freezingtrap": "throw", "nulltrap": "throw", "poisontrap": "throw", "detonator": "socket", "ethereal": "leap", "nightmare": "spirit", "pestilent": "leap", "shadowextract": "swing", "shroud": "shade", "viperbite": "dash", "whirlingblades": "knife", "whispers": "spirit", "cobralash": "knife", "bladeconduit": "lightning", "bladeplunge": "heavy", "earthrend": "heavy", "engage": "stab", "eviscerate": "dash", "gladiator": "swing", "intimidate": "roar", "rainsteel": "roar", "rendingdash": "dash", "sandscour": "swing", "sandblast": "wind", "skewer": "dash", "worldcutter": "heavy", "earthquake": "heavy", "armourbreaker": "heavy", "sunder": "slam", "superslam": "heavy", "volcanic": "slam", "forgehammer": "throw", "moltenforge": "heavy", "hammergods": "roar", "resonating": "hit", "shieldwall": "slam", "shieldcharge": "dash", "stampede": "roar", "seismiccry": "roar", "fortifycry": "roar", "ancestralcry": "roar", "berserk": "roar", "ironward": "heavy", "shocktotem": "slam", "balllightning": "lightning", "frostbolt": "frost", "frostdarts": "lance", "eyewinter": "frost", "frostwall": "frost", "ember": "bolt", "firestorm": "fire_cast", "livingbomb": "fire_cast", "incinerate": "fire_cast", "elemweak": "spirit", "tempchains": "spirit", "manatempest": "wind", "orbstorms": "lightning", "detonating": "snipe", "freezingsalvo": "arrow", "magnetic": "arrow", "tornadoshot": "wind", "toxicdomain": "poison", "toxicgrowth": "arrow", "vinearrow": "arrow", "spiral": "arrow", "rainofarrows": "arrow", "escapeshot": "leap", "barrage": "buff", "snipermark": "shade", "freezingmark": "frost", "voltmark": "shade", "bloodmark": "shade", "plaguebearer": "poison", "cullweak": "stab", "sundering": "heavy", "explosivespear": "throw", "fangs": "stab", "rake": "dash", "solaris": "heavy", "stormlance": "throw", "thunderleap": "leap", "whirlance": "throw", "serpent": "wind", "bloodhunt": "dash", "bloodrage": "pact", "disengage": "leap", "glaciallance": "throw", "rapidassault": "stab", "spearfield": "slam", "hailstorm": "crossbow", "iceshards": "crossbow", "stormblast": "crossbow", "cascade": "crossbow", "cluster": "throw", "flash": "throw", "oilgrenade": "throw", "voltgrenade": "throw", "explosive": "crossbow", "incendiary": "crossbow", "despair": "spirit", "vulnerability": "spirit", "enfeeble": "spirit", "perfectstrike": "heavy", "boneshatter": "heavy", "rollingslam": "slam", "earthshatter": "heavy", "infernalcry": "roar", "lightningspear": "throw", "whirlingslash": "wind",
 	"twister": "wind", "primalstrikes": "stab", "tamebeast": "buff", "bell": "slam", "icestrike": "swing", "palm": "dash", "flicker": "blink", "whirlassault": "swing", "rampage": "slam", "entangle": "spirit",
 	"thunderstorm": "wind", "oil": "poison", "lunar": "roar", "maul": "heavy", "jab": "stab",
 	"perforate": "stab", "haemorrhage": "swing", "charged": "heavy", "cyclone": "swing", "bloodied": "pact", "viper": "stab", "stab": "stab", "rod": "arrow", "gas": "arrow", "grenade": "throw", "flask": "throw",
-	"snipe": "snipe", "velocity": "siege", "glacial": "crossbow", "canister": "throw", "surge": "buff", "cry": "roar", "winddancer": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
+	"snipe": "snipe", "velocity": "siege", "glacial": "crossbow", "gasgrenade": "throw", "surge": "buff", "cry": "roar", "winddancer": "wind", "rounds": "buff", "shadowform": "shade", "pact": "pact",
 	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "arsonist": "bones", "bonecage": "bones", "contagion": "poison", "drain": "wisp", "bonestorm": "bone", "spark": "lightning"}
 
 ## The free attack of each weapon.
@@ -34,7 +34,8 @@ const BASIC_INFO := {
 }
 
 ## Skills that are gone, and what takes their place in old saves.
-const OLD_SKILLS := {"rain": "gas", "wind": "winddancer", "scatter": "permafrost", "ballista": "canister", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage",
+const OLD_SKILLS := {"static": "lightningarrow", "electrocute": "electrocutingarrow", "arrowrain": "rainofarrows", "frostmark": "freezingmark", "canister": "gasgrenade", "piercer": "armourpiercing", "oilbomb": "oilgrenade", "defybanner": "defiancebanner", "shade": "shadowform", "freezetrap": "freezingtrap", "souls": "soulextraction",
+		"rain": "gas", "wind": "winddancer", "scatter": "permafrost", "ballista": "gasgrenade", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage",
 		"lightning": "spark", "frost": "nova", "lance": "flamewall", "spear": "bonestorm", "spirit": "bonecage", "raise": "arsonist"}
 const OLD_SUPPORTS := {"damage": "heavy", "zenith": "focus", "storm": "elemfocus", "cheap": "arcane", "homing": "pierce", "burn": "infuse_fire"}
 
@@ -213,7 +214,7 @@ const SKILLS := {
 			"tags": "Buff", "about": "For 30 seconds: every few seconds you stop one hit completely. A wave throws everybody back, and you get mana.",
 			"supports": ["lasting", "ready", "vitality", "clarity", "blast"]},
 	# --- Ranger ---
-	"static": {"name": "Lightning Arrow", "color": Color(0.70, 0.66, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "shot", "best": 5,
+	"lightningarrow": {"name": "Lightning Arrow", "color": Color(0.70, 0.66, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "shot", "best": 5,
 			"tags": "Attack, Projectile, Lightning, Chaining", "about": "A fast arrow of lightning. When it hits, beams jump from there to three more monsters close by. Beams that find no other strike the same one.",
 			"supports": ["multi", "armament", "haste", "chain", "infuse_shock", "pierce", "close", "ambush", "supercrit", "heavy", "expose_shock", "chargedshots", "burstnova", "spectral", "innervate", "shockcond"]},
 	"rod": {"name": "Lightning Rod", "color": Color(0.62, 0.72, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "rod", "best": 5,
@@ -234,7 +235,7 @@ const SKILLS := {
 	"detonating": {"name": "Detonating Arrow", "color": Color(1.0, 0.55, 0.20), "weapon": "bow", "element": "fire", "role": "single", "form": "shot", "best": 5,
 			"tags": "Attack, Projectile, Area, Fire, Hold", "about": "Hold the button to load the arrow with fire. It explodes, and sets off gas, grenades, pustules and charged bolts close by. Let go in the golden moment for much more damage.",
 			"supports": ["window", "blast", "infuse_fire", "searing", "expose_fire", "heavy", "focus", "armament", "supercrit"]},
-	"electrocute": {"name": "Electrocuting Arrow", "color": Color(0.78, 0.74, 1.0), "weapon": "bow", "element": "shock", "role": "single", "form": "shot", "best": 5,
+	"electrocutingarrow": {"name": "Electrocuting Arrow", "color": Color(0.78, 0.74, 1.0), "weapon": "bow", "element": "shock", "role": "single", "form": "shot", "best": 5,
 			"tags": "Attack, Projectile, Lightning", "about": "An arrow full of current. The monster cannot move for a moment, takes more lightning damage, and sparks jump to two others.",
 			"supports": ["haste", "infuse_shock", "shockcond", "pierce", "overcharge", "innervate", "culling", "armament", "penetrate", "chargedshots"]},
 	"freezingsalvo": {"name": "Freezing Salvo", "color": Color(0.60, 0.88, 1.0), "weapon": "bow", "element": "cold", "role": "area", "form": "corpse", "best": 5,
@@ -270,7 +271,7 @@ const SKILLS := {
 	"spiral": {"name": "Spiral Volley", "color": Color(0.95, 0.90, 0.65), "weapon": "bow", "element": "", "role": "area", "form": "corpse", "best": 5,
 			"tags": "Attack, Projectile, Charges", "about": "You spin and shoot 20 arrows, most of them straight at monsters. Your charges make them stronger, and then they also jump on.",
 			"supports": ["pierce", "armament", "close", "chain", "brutality", "haste", "retreat", "culling", "profusion"]},
-	"arrowrain": {"name": "Rain of Arrows", "color": Color(0.85, 0.80, 0.60), "weapon": "bow", "element": "", "role": "area", "form": "area", "best": 5,
+	"rainofarrows": {"name": "Rain of Arrows", "color": Color(0.85, 0.80, 0.60), "weapon": "bow", "element": "", "role": "area", "form": "area", "best": 5,
 			"tags": "Attack, Area, Charges", "about": "Arrows fall from the sky on everything where you point. Uses one charge to rain twice as long.",
 			"supports": ["blast", "focus", "haste", "armament", "pin", "maim", "brutality", "execute", "culling"]},
 	"escapeshot": {"name": "Escape Shot", "color": Color(0.60, 0.86, 0.98), "weapon": "bow", "element": "cold", "role": "move", "form": "move", "best": 5,
@@ -282,7 +283,7 @@ const SKILLS := {
 	"snipermark": {"name": "Sniper's Mark", "color": Color(1.0, 0.40, 0.30), "weapon": "bow", "element": "", "role": "buff", "form": "corpse", "best": 4,
 			"tags": "Mark, Critical", "about": "Marks a monster. Your next critical hit on it deals more than twice the damage and gives you charges.",
 			"supports": ["eternalmark", "siphoning", "chargedmark", "lasting"]},
-	"frostmark": {"name": "Freezing Mark", "color": Color(0.55, 0.86, 1.0), "weapon": "bow", "element": "cold", "role": "buff", "form": "corpse", "best": 4,
+	"freezingmark": {"name": "Freezing Mark", "color": Color(0.55, 0.86, 1.0), "weapon": "bow", "element": "cold", "role": "buff", "form": "corpse", "best": 4,
 			"tags": "Mark, Cold", "about": "Marks a monster: it takes 25% more cold damage. When you hit it while it is frozen, you deal 30% extra cold damage for 10 seconds.",
 			"supports": ["eternalmark", "siphoning", "chargedmark", "lasting"]},
 	"voltmark": {"name": "Voltaic Mark", "color": Color(0.72, 0.70, 1.0), "weapon": "bow", "element": "shock", "role": "buff", "form": "corpse", "best": 4,
@@ -316,7 +317,7 @@ const SKILLS := {
 	"grenade": {"name": "Explosive Grenade", "color": Color(1.0, 0.45, 0.15), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area", "best": 5,
 			"tags": "Attack, Area, Fire, Grenade", "about": "A grenade that flies to where you point, lies there for a moment and explodes. Other fire sets it off at once.",
 			"supports": ["multi", "blast", "infuse_fire", "payload", "fuse", "haste", "armament", "focus", "longfuse", "armourboom"]},
-	"canister": {"name": "Gas Grenade", "color": Color(0.60, 0.88, 0.28), "weapon": "crossbow", "element": "chaos", "role": "area", "form": "area", "best": 5,
+	"gasgrenade": {"name": "Gas Grenade", "color": Color(0.60, 0.88, 0.28), "weapon": "crossbow", "element": "chaos", "role": "area", "form": "area", "best": 5,
 			"tags": "Attack, Area, Chaos, Poison, Grenade, Damage over time", "about": "Breaks open into a growing cloud of poison gas that slows. Fire damage, or a burning monster inside, makes the whole cloud explode.",
 			"supports": ["multi", "blast", "potent", "comorbid", "lasting", "plague", "corrosion", "swift", "longfuse"]},
 	"permafrost": {"name": "Permafrost Bolts", "color": Color(0.62, 0.90, 1.0), "weapon": "crossbow", "element": "cold", "role": "area", "form": "shot", "best": 5,
@@ -332,7 +333,7 @@ const SKILLS := {
 			"tags": "Buff, Fire", "about": "For a while your bolts explode when they hit.", "supports": BUFF},
 	"rocket": {"name": "Rocket Jump", "color": Color(1.0, 0.55, 0.25), "weapon": "crossbow", "element": "fire", "role": "move", "form": "move",
 			"tags": "Attack, Movement, Area, Fire", "about": "An explosion at your feet throws you to where you point, and there is another one where you land.", "supports": MOVE + ["crater", "holydescent"]},
-	"piercer": {"name": "Armour Piercing Rounds", "color": Color(0.85, 0.85, 0.95), "weapon": "crossbow", "element": "", "role": "single", "form": "shot", "best": 5,
+	"armourpiercing": {"name": "Armour Piercing Rounds", "color": Color(0.85, 0.85, 0.95), "weapon": "crossbow", "element": "", "role": "single", "form": "shot", "best": 5,
 			"tags": "Attack, Projectile, Hold", "about": "Hold the button: a stream of fast bolts that break armour. Good together with High Velocity Rounds.",
 			"supports": ["haste", "demolisher", "armourboom", "heft", "brutality", "stoicism", "mobility", "pierce", "execute"]},
 	"rapid": {"name": "Rapid Shot", "color": Color(1.0, 0.55, 0.25), "weapon": "crossbow", "element": "fire", "role": "single", "form": "shot", "best": 5,
@@ -374,7 +375,7 @@ const SKILLS := {
 	"flash": {"name": "Flash Grenade", "color": Color(1.0, 0.95, 0.65), "weapon": "crossbow", "element": "", "role": "area", "form": "area", "best": 5,
 			"tags": "Attack, Area, Grenade", "about": "A blinding flash: monsters are stunned, and after that they hit much softer for a while.",
 			"supports": ["blast", "multi", "fuse", "overpower", "payload", "haste"]},
-	"oilbomb": {"name": "Oil Grenade", "color": Color(0.45, 0.38, 0.55), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area", "best": 5,
+	"oilgrenade": {"name": "Oil Grenade", "color": Color(0.45, 0.38, 0.55), "weapon": "crossbow", "element": "fire", "role": "area", "form": "area", "best": 5,
 			"tags": "Attack, Area, Fire, Grenade, Stays", "about": "Bursts into a puddle of oil. Monsters in it are slow and take more fire, cold and lightning damage. Fire sets the oil alight.",
 			"supports": ["multi", "blast", "lasting", "fuse", "infuse_fire", "haste", "searing"]},
 	"voltgrenade": {"name": "Voltaic Grenade", "color": Color(0.62, 0.62, 1.0), "weapon": "crossbow", "element": "shock", "role": "area", "form": "area", "best": 5,
@@ -407,7 +408,7 @@ const SKILLS := {
 	"warbanner": {"name": "War Banner", "color": Color(0.90, 0.25, 0.20), "weapon": "crossbow", "element": "", "role": "buff", "form": "banner", "best": 4,
 			"tags": "Buff, Banner, Area", "about": "A red banner. Everybody close to it hits harder and attacks faster, friends too.",
 			"supports": ["lasting", "ready", "blast", "refraction"]},
-	"defybanner": {"name": "Defiance Banner", "color": Color(0.35, 0.65, 0.35), "weapon": "crossbow", "element": "", "role": "buff", "form": "banner", "best": 4,
+	"defiancebanner": {"name": "Defiance Banner", "color": Color(0.35, 0.65, 0.35), "weapon": "crossbow", "element": "", "role": "buff", "form": "banner", "best": 4,
 			"tags": "Buff, Banner, Area", "about": "A green banner. Everybody close to it has more armour and evasion and runs faster, friends too.",
 			"supports": ["lasting", "ready", "blast", "refraction"]},
 	"dreadbanner": {"name": "Dread Banner", "color": Color(0.40, 0.40, 0.85), "weapon": "crossbow", "element": "", "role": "buff", "form": "banner", "best": 4,
@@ -420,7 +421,7 @@ const SKILLS := {
 			"tags": "Attack, Projectile", "about": "Throws ten knives in all directions.", "supports": ["multi", "pierce", "haste", "close", "impale", "brutality", "chain"]},
 	"flask": {"name": "Poison Flask", "color": Color(0.50, 0.85, 0.25), "weapon": "dagger", "element": "chaos", "role": "area", "form": "area",
 			"tags": "Attack, Area, Chaos, Poison, Damage over time", "about": "Throws a flask to where you point. A cloud of poison stays there for a few seconds.", "supports": ["blast", "lasting", "comorbid", "corrosion", "plague", "swift", "multi"]},
-	"shade": {"name": "Shadow Form", "color": Color(0.55, 0.45, 0.80), "weapon": "dagger", "element": "", "role": "buff", "form": "buff",
+	"shadowform": {"name": "Shadow Form", "color": Color(0.55, 0.45, 0.80), "weapon": "dagger", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff", "about": "You become half a shadow: many hits go right through you, and your own hits are critical more often.", "supports": BUFF},
 	"step": {"also": ["quarterstaff"], "name": "Shadow Step", "color": Color(0.65, 0.50, 0.95), "weapon": "dagger", "element": "", "role": "move", "form": "move",
 			"tags": "Attack, Movement", "about": "Dash through monsters to where you point, and cut everything on the way.",
@@ -446,7 +447,7 @@ const SKILLS := {
 	"firetrap": {"name": "Fire Trap", "color": Color(1.0, 0.50, 0.15), "weapon": "dagger", "element": "fire", "role": "area", "form": "corpse", "best": 5,
 			"tags": "Attack, Trap, Area, Fire, Stays", "about": "A trap that explodes in fire and sets everybody alight.",
 			"supports": ["multitrap", "rearm", "skitter", "chainreaction", "blast", "haste", "payload", "infuse_fire", "igniter", "searing", "firemastery", "fierydeath"]},
-	"freezetrap": {"name": "Freezing Trap", "color": Color(0.60, 0.88, 1.0), "weapon": "dagger", "element": "cold", "role": "area", "form": "corpse", "best": 5,
+	"freezingtrap": {"name": "Freezing Trap", "color": Color(0.60, 0.88, 1.0), "weapon": "dagger", "element": "cold", "role": "area", "form": "corpse", "best": 5,
 			"tags": "Attack, Trap, Area, Cold, Freeze", "about": "A trap full of ice that freezes whole groups.",
 			"supports": ["multitrap", "rearm", "skitter", "chainreaction", "blast", "haste", "payload", "infuse_cold", "glaciation", "coldmastery", "bitefrost", "frozenspite"]},
 	"nulltrap": {"name": "Null Trap", "color": Color(0.55, 0.30, 0.80), "weapon": "dagger", "element": "chaos", "role": "area", "form": "corpse", "best": 5,
@@ -559,7 +560,7 @@ const SKILLS := {
 	"ritual": {"name": "Profane Ritual", "color": Color(0.70, 0.35, 0.90), "weapon": "sceptre", "element": "chaos", "role": "area", "form": "corpse", "best": 5,
 			"tags": "Spell, Area, Chaos, Damage over time", "about": "A rune that eats everything on it with chaos. When you put it on a corpse, you get a charge at the end.",
 			"supports": ["blast", "lasting", "arcane", "acrimony", "chaosmastery", "keeps", "swift", "hinder", "withertouch"]},
-	"souls": {"name": "Soul Extraction", "color": Color(0.80, 0.55, 1.0), "weapon": "sceptre", "element": "chaos", "role": "single", "form": "area", "best": 5,
+	"soulextraction": {"name": "Soul Extraction", "color": Color(0.80, 0.55, 1.0), "weapon": "sceptre", "element": "chaos", "role": "single", "form": "area", "best": 5,
 			"tags": "Spell, Area, Chaos, Damage over time, Hold", "about": "Hold the button to tear the souls out of everything in front of you. Three times the damage to monsters that chaos or poison already eats.",
 			"supports": ["blast", "arcane", "acrimony", "chaosmastery", "extraction", "withertouch", "hinder", "controlled"]},
 	"hexblast": {"name": "Hexblast", "color": Color(0.85, 0.30, 0.75), "weapon": "sceptre", "element": "chaos", "role": "area", "form": "area", "best": 5,
