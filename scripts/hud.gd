@@ -10,6 +10,7 @@ const Menu := preload("res://scripts/menu.gd")
 const Windows := preload("res://scripts/windows.gd")
 const AbilityBar := preload("res://scripts/ability_bar.gd")
 const BuffBar := preload("res://scripts/buff_bar.gd")
+const BossStates := preload("res://scripts/boss_states.gd")
 
 var hero: Node3D
 var map: Node3D
@@ -22,6 +23,7 @@ var _event_text: Label     # what a running event asks for
 var _hero_health: ProgressBar   # the small bars above the hero
 var _hero_mana: ProgressBar
 var _boss_bar: ProgressBar
+var _boss_states: Control
 var _health_potion: ProgressBar
 var _mana_potion: ProgressBar
 var _death_screen: ColorRect
@@ -93,6 +95,10 @@ func _ready() -> void:
 	var buff_bar := BuffBar.new()
 	buff_bar.tooltip = tooltip
 	add_child(buff_bar)
+	_boss_states = BossStates.new()
+	_boss_states.tooltip = tooltip
+	_boss_states.bar = _boss_bar
+	add_child(_boss_states)
 
 	var windows := Windows.new()
 	windows.hero = hero
@@ -201,6 +207,9 @@ func _process(_delta: float) -> void:
 		return a.global_position.distance_squared_to(hero.global_position) < b.global_position.distance_squared_to(hero.global_position))
 	var boss: Node3D = null if awake.is_empty() else awake[0]
 	_boss_bar.visible = boss != null
+	_boss_states.boss = boss
+	_event_text.offset_top = 176 if _boss_states.has_bad else 134    # room for the icons
+	_event_text.offset_bottom = _event_text.offset_top + 36
 	if _boss_bar.visible:
 		_boss_bar.max_value = 1.0
 		_boss_bar.value = boss.health_part()

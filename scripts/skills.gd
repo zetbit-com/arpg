@@ -169,6 +169,18 @@ func take_charges(keep := 0.0) -> int:
 	return have
 
 
+## Uses one of them, if there is one.
+func use_charge() -> bool:
+	var have := charges()
+	if have == 0:
+		return false
+	if have == 1:
+		buffs.erase("charges")
+	else:
+		buffs["charges"].count = have - 1
+	return true
+
+
 ## How many seconds ago this skill was used.
 func since_used(skill: String) -> float:
 	return (Time.get_ticks_msec() - int(_used_at.get(skill, -100000))) / 1000.0

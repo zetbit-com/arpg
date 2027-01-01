@@ -21,6 +21,7 @@ var _turn := 0.0             # Spark: where it drifts to
 var _again_in := 0.45
 var _hot := false             # it flew through a wall of fire
 var _split := false
+var _copied := false
 var _look: Node3D
 var _burned: Array[Node3D] = []   # each ball hurts a monster only once
 
@@ -154,6 +155,8 @@ func _physics_process(delta: float) -> void:
 		_look.rotation.y += delta * 14.0
 	if not _hot and (mine or not _flame_walls().is_empty()):
 		_through_fire()
+	if mine and not _copied and stats.depth == 0:
+		_through_tornado()
 	if mine:
 		for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
 			if _flat_distance(crystal) < stats.catch + 0.3:
@@ -177,6 +180,17 @@ func _physics_process(delta: float) -> void:
 		if stats.blast > 1.0:
 			_explode()
 		_end()
+
+
+## Tornado Shot: three more come out of it.
+func _through_tornado() -> void:
+	for storm: Node3D in get_tree().get_nodes_in_group("tornadoes"):
+		if storm.mine and storm.touches(global_position):
+			_copied = true
+			var small := stats.duplicate()
+			small.merge({"damage": stats.damage * 0.4, "depth": 1, "projectiles": 3, "around": true, "chased": [], "homing": 0.0, "charge": false}, true)
+			owner_hero.spawn.call_deferred(small, storm.global_position + Vector3.UP * global_position.y, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU))
+			return
 
 
 func _flame_walls() -> Array:
@@ -347,6 +361,7 @@ func _explode() -> void:
 				cloud.light_up()
 		if is_instance_valid(owner_hero) and owner_hero.gunner:
 			owner_hero.gunner.wake_bolts(global_position, stats)
+			owner_hero.wild.wake_pustules(global_position, stats.sets_off)
 	if not stats.pool.is_empty() and mine and is_instance_valid(owner_hero):    # Oil Barrage leaves a puddle
 		owner_hero.make_pool.call_deferred(stats, global_position)
 	var hit_something := false
@@ -411,6 +426,8 @@ func _show_sparks() -> void:
 
 ## Gone, but the last flames of its trail stay for a moment.
 func _finish() -> void:
+	if mine and not stats.leaves.is_empty() and is_instance_valid(owner_hero) and owner_hero.wild:
+		owner_hero.wild.arrow_ended(global_position, stats)
 	Effects.let_go(_trail, get_parent())
 	queue_free()
 

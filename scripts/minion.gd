@@ -9,8 +9,8 @@ const Walk := preload("res://scripts/walk.gd")
 
 ## How fast each kind runs, and those that stop far away from the monster.
 const SPEED := {"skull": 1.7, "swarm": 1.25, "zombie": 0.75, "brute": 0.8, "construct": 1.15, "cleric": 0.95}
-const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar"]
-const TOTEMS := ["effigy", "siege", "artillery", "mortar"]     # they stand where you put them
+const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar", "mirage"]
+const TOTEMS := ["effigy", "siege", "artillery", "mortar", "mirage"]     # they stand where you put them
 
 var _stood := 0.0
 
@@ -222,6 +222,13 @@ func _shoot(gap: Vector3) -> void:
 			for i: int in stats.projectiles:
 				_send({"form": "area", "look": "siege", "projectiles": 1, "delay": 0.45 + i * 0.12}, _target.global_position + Vector3(randf_range(-1.3, 1.3), 0, randf_range(-1.3, 1.3)) * (0.0 if i == 0 else 1.0), gap.normalized())
 		"artillery": _send({"form": "area", "look": "rain", "projectiles": 1, "ticks": 4, "every": 0.18, "delay": 0.3}, _target.global_position, gap.normalized())
+		"mirage":
+			var shot: Dictionary = stats.load.duplicate()
+			if shot.form == "shot":
+				_send(shot, hand, gap.normalized())
+			else:
+				shot.thrown_from = hand
+				_send(shot, _target.global_position, gap.normalized())
 		"mortar":
 			var bomb: Dictionary = stats.load.duplicate()
 			bomb.thrown_from = hand
@@ -443,6 +450,15 @@ func _build_other() -> void:
 				for side: float in [-1.0, 1.0]:
 					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
 				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
+		"mirage":    # a ghost of an archer
+			var air := Effects._see_through(Color(0.45, 1.0, 0.88, 0.5))
+			Shapes.part(body, "cone", Vector3(0, 0.62, 0), Vector3(0.3, 0.62, 0.3), air)
+			Shapes.part(body, "ball", Vector3(0, 1.38, 0), Vector3(0.21, 0.23, 0.21), air)
+			_arm = Node3D.new()
+			_arm.position = Vector3(0.2, 1.05, -0.3)
+			body.add_child(_arm)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(_arm, "stick", Vector3(0, side * 0.26, 0), Vector3(0.03, 0.29, 0.03), Shapes.paint(Color(0.8, 1.7, 1.5), true), Vector3(20.0 * side, 0, 0))
 		"effigy":
 			var wood := Shapes.paint(Color(0.24, 0.17, 0.26))
 			Shapes.part(body, "stick", Vector3(0, 0.8, 0), Vector3(0.16, 0.8, 0.16), wood)

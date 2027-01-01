@@ -273,6 +273,22 @@ func _show() -> void:
 			_falling_arrow(world, here)
 			Effects.burst(world, here + Vector3.UP * 0.3, Color(1.0, 0.9, 0.6), Color(0.8, 0.5, 0.2, 0.0), 8, 6.0, 0.17, 0.4)
 			Effects.wave(world, here, wide, Color(1.4, 1.1, 0.6, 0.9), 0.22)
+		"gust":
+			if randf() < 0.5:
+				Sound.play("wind")
+			Effects.wave(world, here + Vector3.UP * 0.5, wide, Color(color * 1.5, 0.9), 0.3)
+			Effects.burst(world, here + Vector3.UP * 0.7, Color(0.9, 1.0, 0.95, 0.9), Color(0.5, 0.85, 0.7, 0.0), 12, 7.0, 0.24, 0.45, 1.0)
+			Effects.dust(world, here, 5, 4.0)
+		"sunspear":
+			Sound.play("explosion")
+			Sound.play("slam")
+			for i in 3:
+				_falling_arrow(world, here + Vector3(0.25 * (i - 1), 0, 0.15 * i))
+			Effects.burst(world, here + Vector3.UP * 0.5, Color(1.0, 0.95, 0.5), Color(1.0, 0.35, 0.05, 0.2), 36, 12.0, 0.32, 0.6)
+			Effects.wave(world, here, wide, Color(2.2, 1.6, 0.5, 0.95), 0.35)
+			Effects.wave(world, here, wide * 0.6, Color(2.4, 2.0, 1.0, 0.95), 0.25)
+			Effects.scorch(world, here, wide)
+			Effects.flash(world, here + Vector3.UP * 2.0, Color(1.0, 0.8, 0.35), wide * 4.0, 9.0)
 		"flash":
 			Sound.play("explosion")
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(1.6, 1.6, 1.3), Color(1.0, 1.0, 0.8, 0.0), 24, 10.0, 0.22, 0.4)

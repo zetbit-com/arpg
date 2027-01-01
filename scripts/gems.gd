@@ -139,6 +139,23 @@ const SUPPORTS := {
 	"herbalism": {"name": "Herbalism", "color": Color(0.45, 0.80, 0.45)},
 	"refraction": {"name": "Refraction", "color": Color(0.60, 0.85, 0.95)},
 	"mobility": {"name": "Mobility", "color": Color(0.50, 0.85, 0.60)},
+	"pursuit": {"name": "Pursuit", "color": Color(0.85, 0.60, 0.40)},
+	"retreat": {"name": "Retreat", "color": Color(0.55, 0.75, 0.90)},
+	"rageforged": {"name": "Rageforged", "color": Color(1.0, 0.30, 0.15)},
+	"chargedshots": {"name": "Charged Shots", "color": Color(0.80, 0.80, 1.0)},
+	"ancestral": {"name": "Ancestral Call", "color": Color(1.0, 0.80, 0.35)},
+	"spectral": {"name": "Spectral Volley", "color": Color(0.65, 0.95, 1.0)},
+	"eternalmark": {"name": "Eternal Mark", "color": Color(0.95, 0.75, 0.50)},
+	"siphoning": {"name": "Mark of Siphoning", "color": Color(0.35, 0.55, 1.0)},
+	"chargedmark": {"name": "Charged Mark", "color": Color(0.65, 0.60, 1.0)},
+	"bounty": {"name": "Bounty", "color": Color(0.95, 0.80, 0.45)},
+	"profusion": {"name": "Charge Profusion", "color": Color(0.60, 0.80, 1.0)},
+	"deadlypoison": {"name": "Deadly Poison", "color": Color(0.45, 0.80, 0.20)},
+	"burstnova": {"name": "Burst Nova", "color": Color(0.95, 0.70, 0.90)},
+	"secondwind": {"name": "Second Wind", "color": Color(0.80, 0.90, 1.0)},
+	"frozenspite": {"name": "Frozen Spite", "color": Color(0.70, 0.92, 1.0)},
+	"cannibalism": {"name": "Cannibalism", "color": Color(0.75, 0.25, 0.25)},
+	"coldmastery": {"name": "Cold Mastery", "color": Color(0.50, 0.80, 1.0)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -332,6 +349,23 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"pursuit": text = "Deals %d%% more damage when you have hit with a projectile in the last 8 seconds." % value
+		"retreat": text = "Deals %d%% more damage when you have hit in melee in the last 8 seconds." % value
+		"rageforged": text = "Uses 8 rage if you have it, to deal %d%% more damage." % value
+		"chargedshots": text = "Every third shot deals %d%% of its damage again as lightning, and gives its mana back." % value
+		"ancestral": text = "Every 4 seconds one hit deals %d%% more damage and reaches all around you." % value
+		"spectral": text = "A ghost of each shot stays in the air, and flies a moment later for %d%% of the damage." % value
+		"eternalmark": text = "The mark stays %d%% longer, and is only used up the second time." % value
+		"siphoning": text = "Each hit on the marked monster gives you %s%% of your mana." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"chargedmark": text = "When the mark is used, lightning strikes there for %d%% of your weapon damage." % value
+		"bounty": text = "Each monster it kills fills your flasks %d%% more." % value
+		"profusion": text = "Each hit has a %d%% chance to give you a charge." % value
+		"deadlypoison": text = "Poison is %d%% stronger, but the hits deal 15%% less damage." % value
+		"burstnova": text = "Shoots 6 more, in all directions. Each deals %d%% less damage." % value
+		"secondwind": text = "You can use it twice in a row%s." % (", but then wait %d%% longer" % value if value > 0 else "")
+		"frozenspite": text = "Frozen monsters it kills leave 3 sharp pieces of ice, for %d%% of the damage." % value
+		"cannibalism": text = "While it is active each kill gives you %s%% of your life." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"coldmastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
 		"culling": text = "Rare monsters and bosses with less than %d%% life die at once. Others with less than twice that." % value
 		"execute": text = "Deals %d%% more damage to monsters with less than a third of their life." % value
 		"confluence": text = "Deals %d%% more damage for each of these on the monster: burning, cold, shocked." % value
@@ -911,6 +945,8 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"volt": 0.0, "salvo": 0, "expose_kind": "", "along": 0.0,
 	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
 	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
+	"pursuit": 0.0, "retreat": 0.0, "rage_cost": 0.0, "charged": 0.0, "ancestral": 0.0, "spectral": 0.0, "eternal": false, "siphons": 0.0, "mark_boom": 0.0, "frostwave": 0.0, "bounty": 0.0, "profusion": 0.0, "second": false, "spite": 0.0,
+	"mark": "", "leaves": {}, "piece": "", "ends": false, "burst_look": "", "stage": 1, "enter": false,
 	"size": 1.0, "crazed": 0.0, "loyal": 0.0, "splashes": 0.0, "burns": 0.0, "curse": "", "strength": 0.0, "bloom": 0.0, "doom": 0.0, "ground": 0.0, "keeps": 0.0, "profanity": 0.0, "withers": 0.0, "hex": 0.0, "reap": 0.0, "part": 0.0, "hurt": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
@@ -1121,6 +1157,32 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"pursuit": stats.pursuit = part
+			"retreat": stats.retreat = part
+			"rageforged": stats.rage_cost = part
+			"chargedshots": stats.charged = part
+			"ancestral": stats.ancestral = part
+			"spectral": stats.spectral = part
+			"eternalmark":
+				stats.eternal = true
+				stats.life *= 1.0 + part
+			"siphoning": stats.siphons = part
+			"chargedmark": stats.mark_boom = part
+			"bounty": stats.bounty = part
+			"profusion": stats.profusion = part
+			"deadlypoison":
+				stats.dot_more += (1.0 + part) / 0.85 - 1.0
+				more *= 0.85
+			"burstnova":
+				stats.projectiles += 6
+				stats.around = true
+				more *= 1.0 - part
+			"secondwind":
+				stats.second = true
+				stats.wait *= 1.0 + part
+			"frozenspite": stats.spite = part
+			"cannibalism": stats.gives["health_kill"] = part * (Net.local_hero.max_health() if is_instance_valid(Net.local_hero) else 100.0)
+			"coldmastery": more *= 1.0 + Tuning.damage_per_gem_level * value
 			"culling": stats.cull = part
 			"execute": stats.finish = part
 			"confluence": stats.each_ailment = part

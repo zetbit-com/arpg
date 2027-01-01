@@ -17,6 +17,7 @@ var _grown := 0.0
 var _lit := false
 var _cloud: Node3D
 var stage := 1
+var _entered := true        # Whirlwind Lance only bursts after the hero was in it
 
 
 func _ready() -> void:
@@ -29,7 +30,16 @@ func _ready() -> void:
 		Sound.play("fire_cast")
 	elif stats.look == "vines":
 		Sound.play("slam")
+	elif stats.look == "tornado":
+		add_to_group("tornadoes")
+		stage = 2
+		_swirl()
+		_swirl()
+	elif stats.look == "stormlance":
+		_build_lance()
 	elif stats.look == "whirl":
+		stage = stats.stage
+		_entered = not stats.enter
 		add_to_group("whirls")
 		_swirl()
 	elif stats.look == "storm":
@@ -61,6 +71,18 @@ func _show_point(i: int) -> void:
 			_flames.append(smoke)
 		"jagged":
 			Effects.spikes.call_deferred(world, position + points[i], thick * 0.7, 3, 0.5, Color(0.50, 0.43, 0.36))
+		"bloom":
+			Effects.mark.call_deferred(world, position, thick, Color(0.28, 0.50, 0.10, 0.5), stats.life)
+			for k in 14:
+				var spot := Vector3.FORWARD.rotated(Vector3.UP, k * 2.4) * thick * sqrt((k + 0.5) / 14.0)
+				Shapes.part(self, "stick", spot + Vector3(0, 0.16, 0), Vector3(0.03, 0.17, 0.03), Shapes.paint(Color(0.25, 0.45, 0.15)))
+				for side in 4:
+					Shapes.part(self, "ball", spot + Vector3(0, 0.34, 0) + Vector3.FORWARD.rotated(Vector3.UP, side * PI / 2.0) * 0.1, Vector3(0.08, 0.04, 0.08), Shapes.paint(Color(0.78, 0.35, 0.85)))
+				Shapes.part(self, "ball", spot + Vector3(0, 0.37, 0), Vector3.ONE * 0.06, Shapes.paint(Color(1.2, 1.8, 0.4), true))
+			var haze := Effects.trail(self, Color(0.65, 0.95, 0.3, 0.35), Color(0.3, 0.55, 0.1, 0.0), int(6 * thick), 0.35, 1.3, 0.8)
+			haze.emission_sphere_radius = thick * 0.85
+			haze.scale.y = 0.2
+			_flames.append(haze)
 		"oil":
 			Effects.mark.call_deferred(world, position + points[i], thick, Color(0.07, 0.05, 0.09, 0.85), stats.life)
 
@@ -75,7 +97,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if _cloud:
 		_cloud.rotation.y += delta * 0.4
-	if stats.look == "whirl" and is_instance_valid(owner_hero) and owner_hero.global_position.distance_to(global_position) > thick + 0.5:
+	if not _entered and is_instance_valid(owner_hero) and touches(owner_hero.global_position):
+		_entered = true
+	if stats.look == "whirl" and _entered and is_instance_valid(owner_hero) and owner_hero.global_position.distance_to(global_position) > thick + 0.5:
 		_collapse()
 		return
 	if _wait > 0.0:
@@ -88,6 +112,13 @@ func _physics_process(delta: float) -> void:
 	if stats.look == "storm":
 		_storm()
 		return
+	if stats.look == "stormlance":
+		var near := _inside()
+		if near.is_empty():
+			return
+		Sound.play("lightning")
+		for enemy: Node3D in near.slice(0, 8):
+			Effects.spark(get_parent(), global_position + Vector3.UP * 1.9, enemy.global_position + Vector3.UP * 0.9)
 	if stats.look == "jagged":
 		for point in points:
 			if randf() < 0.5:
@@ -125,6 +156,17 @@ func _collapse() -> void:
 	_left = 0.0
 	if mine:
 		Triggers._later(stats, "wave", "", stats.damage / stats.base * (0.8 + 0.9 * (stage - 1)), thick * 1.1, global_position)
+
+
+func _build_lance() -> void:
+	var pole := Node3D.new()
+	add_child(pole)
+	Shapes.part(pole, "stick", Vector3(0, 0.95, 0), Vector3(0.05, 0.95, 0.05), Shapes.paint(Color(0.52, 0.36, 0.22)))
+	Shapes.part(pole, "cone", Vector3(0, 1.95, 0), Vector3(0.11, 0.26, 0.11), Shapes.paint(Color(1.3, 1.3, 2.4), true))
+	pole.rotation = Vector3(0.16, 0, 0.1)
+	pole.position.y = 7.0
+	create_tween().tween_property(pole, "position:y", 0.0, 0.1)
+	Effects.mark.call_deferred(get_parent(), position, thick, Color(0.35, 0.35, 0.75, 0.3), stats.life)
 
 
 func _build_cloud() -> void:

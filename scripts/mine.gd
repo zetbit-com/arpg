@@ -19,6 +19,19 @@ func _ready() -> void:
 	if stats.trigger == "spark":    # a charged bolt
 		Shapes.part(_look, "stick", Vector3(0, 0.35, 0), Vector3(0.045, 0.36, 0.045), Shapes.paint(Color(0.45, 0.34, 0.24)), Vector3(12, 0, 8))
 		_glow = Shapes.part(_look, "ball", Vector3(0.05, 0.74, 0.06), Vector3.ONE * 0.1, Shapes.paint(Color(1.3, 1.2, 2.3), true))
+	elif stats.piece == "pustule":
+		_glow = Shapes.part(_look, "ball", Vector3(0, 0.22, 0), Vector3(0.3, 0.3, 0.3), Shapes.paint(Color(0.55, 0.78, 0.22)))
+		Shapes.part(_look, "ball", Vector3(0.1, 0.44, -0.08), Vector3.ONE * 0.1, Shapes.paint(Color(1.3, 1.7, 0.4), true))
+		Shapes.part(_look, "ball", Vector3(-0.2, 0.12, 0.14), Vector3.ONE * 0.15, Shapes.paint(Color(0.48, 0.66, 0.20)))
+	elif stats.piece == "spear":
+		var lean := Vector3(randf_range(-16, 16), 0, randf_range(-16, 16))
+		_glow = Shapes.part(_look, "stick", Vector3(0, 0.42, 0), Vector3(0.035, 0.42, 0.035), Shapes.paint(Color(0.50, 0.36, 0.24)), lean)
+		Shapes.part(_look, "cone", Vector3(0, 0.42, 0) + Basis.from_euler(lean * PI / 180.0) * Vector3(0, 0.55, 0), Vector3(0.08, 0.18, 0.05), Shapes.paint(Color(0.82, 0.86, 0.92)), lean)
+	elif stats.piece == "caltrop":
+		var steel := Shapes.paint(Color(0.66, 0.68, 0.74))
+		_glow = Shapes.part(_look, "cone", Vector3(0, 0.2, 0), Vector3(0.06, 0.2, 0.06), steel)
+		for k in 3:
+			Shapes.part(_look, "stick", Vector3(0, 0.1, 0) + Vector3.FORWARD.rotated(Vector3.UP, TAU * k / 3.0) * 0.12, Vector3(0.03, 0.16, 0.03), steel, Vector3(-65, rad_to_deg(TAU * k / 3.0), 0))
 	else:
 		_glow = Shapes.part(_look, "cone", Vector3(0, 0.3, 0), Vector3(0.14, 0.34, 0.14), Shapes.paint(Color(0.62, 0.90, 1.0)), Vector3(6, randf() * 90, -6))
 		Shapes.part(_look, "cone", Vector3(0.12, 0.18, 0.06), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(0.80, 0.96, 1.0)), Vector3(0, 0, -25))
@@ -29,6 +42,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	_age += delta
 	if _age > stats.life:
+		if stats.ends:
+			go_off()
 		queue_free()
 		return
 	if stats.trigger != "step" or _age < 0.5:
@@ -51,6 +66,6 @@ func go_off(part := 1.0) -> void:
 		var made := stats.duplicate()
 		if stats.trigger == "step":
 			part *= 1.0 + 2.0 * clampf((_age - 0.5) / 2.0, 0.0, 1.0)
-		made.merge({"form": "area", "look": "cold" if stats.trigger == "step" else "shock", "damage": stats.damage * part, "delay": 0.0, "depth": 1}, true)
+		made.merge({"form": "area", "look": stats.burst_look if stats.burst_look != "" else ("cold" if stats.trigger == "step" else "shock"), "ends": false, "damage": stats.damage * part, "delay": 0.0, "depth": 1}, true)
 		owner_hero.spawn(made, global_position, Vector3.FORWARD)
 	queue_free()

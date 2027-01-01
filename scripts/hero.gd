@@ -14,6 +14,7 @@ const AreaHit := preload("res://scripts/area_hit.gd")
 const Minion := preload("res://scripts/minion.gd")
 const Occult := preload("res://scripts/occult.gd")
 const Gunner := preload("res://scripts/gunner.gd")
+const Wild := preload("res://scripts/wild.gd")
 const Mine := preload("res://scripts/mine.gd")
 const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -66,6 +67,7 @@ var _way_walked := 0.0
 var _spin_left := 0.0
 var _flick := {}
 var gunner: Node
+var wild: Node
 var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
 var _all_walked := 0.0
@@ -112,6 +114,9 @@ func _ready() -> void:
 		gunner = Gunner.new()
 		gunner.hero = self
 		add_child(gunner)
+		wild = Wild.new()
+		wild.hero = self
+		add_child(wild)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -434,6 +439,7 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		stats.waited = Skills.since_used(spell)
 		occult.prepare(spell, stats)
 		gunner.prepare(spell, stats)
+		wild.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -918,7 +924,7 @@ func _cast(spell: String, changes := {}) -> void:
 	_walk_free = stats.walk
 	stats.spot = _reachable(_aim_spot, stats.range)
 	_attack_left = stats.time
-	Skills.start_wait(spell, stats.wait)
+	Skills.start_wait(spell, 0.3 if stats.second and stats.wait > 0.3 and Skills.since_used(spell) > stats.wait * 1.5 else stats.wait)    # Second Wind: twice in a row
 	_release(spell, stats)
 	if stats.form == "buff":
 		Skills.start_buff(spell, stats)
@@ -931,6 +937,7 @@ func _cast(spell: String, changes := {}) -> void:
 	if occult:
 		occult.cast(spell, stats)
 		gunner.cast(spell, stats)
+		wild.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -1435,6 +1442,7 @@ func take_hit(damage: float, element := "") -> void:
 	_recoup[1] += damage * Gear.total("recoup_mana") / 100.0
 	_shield_wait = Tuning.shield_wait
 	Triggers.fire("hurt", global_position, null, {})
+	wild.hurt()
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
 	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield
@@ -1505,6 +1513,8 @@ func _start_roll() -> void:
 	collision_mask = 1
 	collision_layer = 0
 	Net.hero_does("roll", {}, _roll_way)
+	if wild:
+		wild.rolled()
 
 
 func _roll(delta: float) -> void:
