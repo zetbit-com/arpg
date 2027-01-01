@@ -119,6 +119,26 @@ const SUPPORTS := {
 	"withertouch": {"name": "Withering Touch", "color": Color(0.60, 0.40, 0.75)},
 	"extraction": {"name": "Extraction", "color": Color(0.90, 0.35, 0.60)},
 	"clarity": {"name": "Clarity", "color": Color(0.35, 0.60, 1.0)},
+	"culling": {"name": "Culling Strike", "color": Color(0.85, 0.25, 0.25)},
+	"execute": {"name": "Execute", "color": Color(0.95, 0.35, 0.25)},
+	"confluence": {"name": "Elemental Confluence", "color": Color(0.75, 0.75, 0.55)},
+	"stoicism": {"name": "Stoicism", "color": Color(0.60, 0.62, 0.70)},
+	"livinglight": {"name": "Living Lightning", "color": Color(0.80, 0.78, 1.0)},
+	"shockcond": {"name": "Shock Conduction", "color": Color(0.55, 0.55, 0.95)},
+	"demolisher": {"name": "Armour Demolisher", "color": Color(0.72, 0.74, 0.82)},
+	"armourboom": {"name": "Armour Explosion", "color": Color(1.0, 0.55, 0.30)},
+	"longfuse": {"name": "Long Fuse", "color": Color(0.90, 0.50, 0.25)},
+	"splintertotem": {"name": "Splinter Totem", "color": Color(0.70, 0.60, 0.45)},
+	"escalating": {"name": "Escalating Totems", "color": Color(0.85, 0.70, 0.35)},
+	"hardytotem": {"name": "Hardy Totems", "color": Color(0.55, 0.50, 0.45)},
+	"innervate": {"name": "Innervate", "color": Color(0.65, 0.70, 1.0)},
+	"ballistics": {"name": "Ballistics", "color": Color(0.75, 0.80, 0.90)},
+	"heavyproj": {"name": "Heavy Projectiles", "color": Color(0.60, 0.58, 0.55)},
+	"direstrike": {"name": "Direstrike", "color": Color(0.90, 0.20, 0.30)},
+	"precision": {"name": "Precision", "color": Color(0.95, 0.90, 0.60)},
+	"herbalism": {"name": "Herbalism", "color": Color(0.45, 0.80, 0.45)},
+	"refraction": {"name": "Refraction", "color": Color(0.60, 0.85, 0.95)},
+	"mobility": {"name": "Mobility", "color": Color(0.50, 0.85, 0.60)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -312,6 +332,26 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"culling": text = "Rare monsters and bosses with less than %d%% life die at once. Others with less than twice that." % value
+		"execute": text = "Deals %d%% more damage to monsters with less than a third of their life." % value
+		"confluence": text = "Deals %d%% more damage for each of these on the monster: burning, cold, shocked." % value
+		"stoicism": text = "Up to %d%% more damage when you have not rolled or jumped for 5 seconds." % value
+		"livinglight": text = "Every few hits a living bolt of lightning hunts another monster, with %d%% of the damage." % value
+		"shockcond": text = "Hits on shocked monsters also hit all others close by with %d%% of the damage as lightning." % value
+		"demolisher": text = "Breaks armour %d%% faster." % value
+		"armourboom": text = "When it breaks the armour of a monster, there is an explosion of %d%% of the damage." % value
+		"longfuse": text = "Explodes later, but deals %d%% more damage." % value
+		"splintertotem": text = "You can have one more of them. Each deals %d%% less damage." % value
+		"escalating": text = "Stays 30%% longer, and gets up to %d%% faster the longer it stands." % value
+		"hardytotem": text = "Takes %d%% less damage." % value
+		"innervate": text = "After hitting a shocked monster you deal %d%% of all damage as extra lightning for 5 seconds." % value
+		"ballistics": text = "Flies 40%% faster, and deals %d%% more damage." % value
+		"heavyproj": text = "Deals %d%% more damage, but flies 25%% slower." % value
+		"direstrike": text = "While it is active and you have little life, you deal %d%% more damage." % value
+		"precision": text = "While it is active you have %d more accuracy: more critical hits." % value
+		"herbalism": text = "While it is active your flasks give %d%% more." % value
+		"refraction": text = "Near the banner %d%% of your armour also works against fire, cold and lightning." % value
+		"mobility": text = "You walk %d%% faster while you use it." % value
 		"chaosmastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
 		"acrimony": text = "Deals %d%% more damage over time." % value
 		"muster": text = "Minions deal %d%% more damage for each different kind of minion you have." % value
@@ -869,6 +909,8 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"payoff": 0.0, "wakes": "shock", "slam": false, "combo_need": 0, "sky": 0.0, "marks": 0.0, "uses_charges": "", "keep_charges": 0.0, "rehit": 0.0, "shape": "", "pool": {},
 	"pulse_rage": 0.0, "ruthless": 0.0, "icebite": 0.0, "end_wave": 0.0, "impact_wave": 0.0, "brink": false, "jagged": 0.0, "fist": 0.0, "cry_rage": 0.0, "cry_bleed": 0.0,
 	"volt": 0.0, "salvo": 0, "expose_kind": "", "along": 0.0,
+	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
+	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
 	"size": 1.0, "crazed": 0.0, "loyal": 0.0, "splashes": 0.0, "burns": 0.0, "curse": "", "strength": 0.0, "bloom": 0.0, "doom": 0.0, "ground": 0.0, "keeps": 0.0, "profanity": 0.0, "withers": 0.0, "hex": 0.0, "reap": 0.0, "part": 0.0, "hurt": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
@@ -1079,6 +1121,38 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"culling": stats.cull = part
+			"execute": stats.finish = part
+			"confluence": stats.each_ailment = part
+			"stoicism": stats.stoic = part
+			"livinglight": stats.living = part
+			"shockcond": stats.conducts = part
+			"demolisher": stats.armour_break = maxf(stats.armour_break, 0.08) * (1.0 + part)
+			"armourboom":
+				stats.armour_boom = part
+				stats.armour_break = maxf(stats.armour_break, 0.12)
+			"longfuse":
+				more *= 1.0 + part
+				stats.fuse = stats.fuse * 1.5 + 0.2
+			"splintertotem":
+				stats.most += 1
+				more *= 1.0 - part
+			"escalating":
+				stats.life *= 1.3
+				stats.speeds_up = part
+			"hardytotem": stats.taken *= 1.0 - part
+			"innervate": stats.innervates = value
+			"ballistics":
+				more *= 1.0 + part
+				stats.speed *= 1.4
+			"heavyproj":
+				more *= 1.0 + part
+				stats.speed *= 0.75
+			"direstrike": stats.dire = part
+			"precision": stats.gives["accuracy"] = stats.gives.get("accuracy", 0) + value
+			"herbalism": stats.gives["potion"] = value
+			"refraction": stats.gives["armour_elemental"] = value
+			"mobility": stats.walk = minf(maxf(stats.walk, Tuning.attack_move_factor) * (1.0 + part), 1.15)
 			"chaosmastery": more *= 1.0 + Tuning.damage_per_gem_level * value
 			"acrimony": more *= 1.0 + part
 			"muster":
@@ -1138,8 +1212,11 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.blast *= 1.25
 	match info.form:
 		"minion", "tame", "spectre":
-			stats.most += int(Gear.total("minions"))
-			stats.life *= 1.0 + Gear.total("minion_life") / 100.0
+			if "Totem" in tags:
+				stats.every /= faster
+			else:
+				stats.most += int(Gear.total("minions"))
+				stats.life *= 1.0 + Gear.total("minion_life") / 100.0
 			if is_instance_valid(Net.local_hero):
 				stats.health = Net.local_hero.max_health() * Tuning.minion_health * (1.0 + Gear.total("minion_health") / 100.0)
 		"buff": stats.life *= 1.0 + Gear.total("buff_time") / 100.0

@@ -5,6 +5,7 @@ extends Node3D
 const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 
+const THROWN := ["grenade", "cloud", "gas", "flash", "splat", "voltaic"]
 var stats := {}
 var mine := true
 var from := Vector3.ZERO     # where a grenade or a flask is thrown from
@@ -24,7 +25,7 @@ func _ready() -> void:
 	position.y = 0.0
 	_wait = stats.delay + stats.fuse
 	_all = maxf(stats.delay, 0.01)      # the flight, after it the fuse burns
-	if stats.look == "grenade" and mine:
+	if stats.look in ["grenade", "voltaic", "flash"] and mine:
 		add_to_group("grenades")
 	if randf() < stats.chance_again:    # Payload
 		stats = stats.duplicate()
@@ -33,10 +34,13 @@ func _ready() -> void:
 	_left = stats.ticks
 	if stats.delay + stats.fuse >= 0.3 or stats.curse != "":
 		_show_ring()
-	if stats.look in ["grenade", "cloud", "gas"] and from != Vector3.ZERO:
+	if stats.look in THROWN and from != Vector3.ZERO:
 		_thrown = Node3D.new()
 		add_child(_thrown)
-		if stats.look == "grenade":
+		if stats.look in ["flash", "splat", "voltaic"]:
+			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.19, Shapes.paint(Color(stats.color).darkened(0.35)))
+			Shapes.part(_thrown, "ball", Vector3(0, 0.19, 0), Vector3.ONE * 0.08, Shapes.paint(Color(Color(stats.color) * 2.0, 1.0), true))
+		elif stats.look == "grenade":
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.25, 0.25, 0.28)))
 			Shapes.part(_thrown, "ball", Vector3(0, 0.2, 0), Vector3.ONE * 0.08, Shapes.paint(Color(2.0, 0.9, 0.2), true))
 		elif stats.look == "gas" and stats.id != "canister":   # an arrow with a green head
@@ -108,7 +112,7 @@ func _fly() -> void:
 
 ## Fire reached the gas: all of it explodes at once.
 func light_up() -> void:
-	if stats.look == "grenade":
+	if stats.look in ["grenade", "voltaic", "flash"]:
 		_wait = minf(_wait, 0.06)
 		return
 	if not mine or stats.boom <= 0.0 or _cloud == null or _left <= 0:
@@ -127,6 +131,14 @@ func _hit() -> void:
 	for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
 		if stats.id != "glacial" and crystal.global_position.distance_to(global_position) < stats.blast + 0.5:
 			crystal.crack()
+	if stats.cluster > 0:
+		for i: int in stats.cluster:
+			var small := stats.duplicate()
+			var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / stats.cluster + 0.3)
+			small.merge({"cluster": 0, "depth": 1, "damage": stats.damage * 0.4, "blast": stats.blast * 0.7, "delay": 0.35, "fuse": 0.15 + 0.03 * i, "thrown_from": global_position + Vector3.UP * 0.3}, true)
+			Net.local_hero.spawn.call_deferred(small, Net.local_hero._before_wall(global_position, way * randf_range(2.2, 3.4)), way)
+	if not stats.pool.is_empty() and stats.look == "splat":
+		Net.local_hero.make_pool.call_deferred(stats, global_position)
 	var shake := false
 	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 		var gap := enemy.global_position - global_position
@@ -248,6 +260,35 @@ func _show() -> void:
 				_cloud.scale.y = 0.15
 				_cloud.position.y = 0.2
 				Effects.scorch(world, here, wide)
+		"cold", "hail":
+			Sound.play("frost")
+			Effects.burst(world, here + Vector3.UP * 0.3, Color(0.85, 0.97, 1.0), Color(0.45, 0.75, 1.0, 0.0), 8, 6.0, 0.16, 0.4, 10.0)
+			Effects.spikes(world, here, wide * 0.5, 3, 0.5)
+			if stats.look == "hail":
+				Effects.spark(world, here + Vector3(0.6, 5.0, -0.6), here)
+			else:
+				Effects.wave(world, here, wide, Color(0.8, 1.4, 1.8, 0.9), 0.25)
+		"siege":
+			Sound.play("slam")
+			_falling_arrow(world, here)
+			Effects.burst(world, here + Vector3.UP * 0.3, Color(1.0, 0.9, 0.6), Color(0.8, 0.5, 0.2, 0.0), 8, 6.0, 0.17, 0.4)
+			Effects.wave(world, here, wide, Color(1.4, 1.1, 0.6, 0.9), 0.22)
+		"flash":
+			Sound.play("explosion")
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(1.6, 1.6, 1.3), Color(1.0, 1.0, 0.8, 0.0), 24, 10.0, 0.22, 0.4)
+			Effects.wave(world, here, wide, Color(2.0, 2.0, 1.6, 0.95), 0.3)
+			Effects.flash(world, here + Vector3.UP * 1.5, Color(1.0, 1.0, 0.9), wide * 5.0, 9.0)
+		"splat":
+			Sound.play("poison")
+			Effects.burst(world, here + Vector3.UP * 0.3, Color(0.22, 0.18, 0.28), Color(0.08, 0.06, 0.10, 0.3), 20, 7.0, 0.26, 0.5, 14.0)
+		"voltaic":
+			Sound.play("explosion")
+			Sound.play("lightning")
+			for i in 6:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 6.0 + randf() * 0.5) * wide
+				Effects.spark(world, here + Vector3.UP * 0.6, here + way + Vector3.UP * 0.3)
+			Effects.wave(world, here, wide, Color(1.0, 1.0, 1.9, 0.95), 0.25)
+			Effects.flash(world, here + Vector3.UP, Color(0.6, 0.65, 1.0), wide * 3.5)
 		"curse":
 			Sound.play("spirit")
 			Effects.wave(world, here, wide, Color(color * 1.6, 0.95), 0.4)

@@ -71,6 +71,11 @@ func _build_look() -> Node3D:
 		"spear":
 			Shapes.part(look, "stick", Vector3(0, 0, 0.25), Vector3(0.045, 0.85, 0.045), Shapes.paint(Color(0.52, 0.36, 0.22)), Vector3(90, 0, 0))
 			Shapes.part(look, "cone", Vector3(0, 0, -0.82), Vector3(0.12, 0.32, 0.06), Shapes.paint(Color(Color(stats.color) * 1.7), true), Vector3(-90, 0, 0))
+		"plasma":
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.3, Shapes.paint(Color(0.9, 1.3, 2.4), true))
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.44, Effects._see_through(Color(0.4, 0.6, 1.0, 0.4)))
+			for i in 4:
+				Shapes.part(look, "cone", Vector3.ZERO, Vector3(0.06, 0.6, 0.06), Effects._see_through(Color(0.8, 0.9, 1.0, 0.6)), Vector3(i * 47, i * 80, i * 33))
 		"twister":
 			for i in 5:
 				Shapes.part(look, "stick", Vector3(sin(i * 1.7) * 0.12, i * 0.34 - 0.75, cos(i * 1.7) * 0.12), Vector3(0.22 + i * 0.13, 0.05, 0.22 + i * 0.13), Effects._see_through(Color(0.78, 1.0, 0.92, 0.55)), Vector3(7 * sin(i * 2.0), i * 40, 6))
@@ -333,6 +338,15 @@ func _explode() -> void:
 		Sound.play("poison")
 	elif stats.blast > 1.0:
 		Sound.play("explosion")
+	if stats.sets_off > 0.0 and mine:    # Explosive Shot
+		for grenade: Node3D in get_tree().get_nodes_in_group("grenades"):
+			if grenade.global_position.distance_to(global_position) < stats.sets_off:
+				grenade.light_up()
+		for cloud: Node3D in get_tree().get_nodes_in_group("gas"):
+			if cloud.global_position.distance_to(global_position) < stats.sets_off + 1.0:
+				cloud.light_up()
+		if is_instance_valid(owner_hero) and owner_hero.gunner:
+			owner_hero.gunner.wake_bolts(global_position, stats)
 	if not stats.pool.is_empty() and mine and is_instance_valid(owner_hero):    # Oil Barrage leaves a puddle
 		owner_hero.make_pool.call_deferred(stats, global_position)
 	var hit_something := false

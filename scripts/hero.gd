@@ -13,6 +13,9 @@ const Lightning := preload("res://scripts/leaping_lightning.gd")
 const AreaHit := preload("res://scripts/area_hit.gd")
 const Minion := preload("res://scripts/minion.gd")
 const Occult := preload("res://scripts/occult.gd")
+const Gunner := preload("res://scripts/gunner.gd")
+const Mine := preload("res://scripts/mine.gd")
+const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const Effects := preload("res://scripts/effects.gd")
@@ -62,6 +65,8 @@ var _walk_free := 0.0         # how fast he walks during a skill that lets him
 var _way_walked := 0.0
 var _spin_left := 0.0
 var _flick := {}
+var gunner: Node
+var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
 var _all_walked := 0.0
 var _volt_at := 0.0
@@ -104,6 +109,9 @@ func _ready() -> void:
 		occult = Occult.new()
 		occult.hero = self
 		add_child(occult)
+		gunner = Gunner.new()
+		gunner.hero = self
+		add_child(gunner)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -423,7 +431,9 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 	if stats.step_in > 0.0:
 		_step_in(stats.step_in)
 	if occult:
+		stats.waited = Skills.since_used(spell)
 		occult.prepare(spell, stats)
+		gunner.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -920,6 +930,7 @@ func _cast(spell: String, changes := {}) -> void:
 		_tame(stats)
 	if occult:
 		occult.cast(spell, stats)
+		gunner.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -997,7 +1008,7 @@ func _release(skill: String, stats: Dictionary) -> void:
 			for place in _blast_places(stats, middle):
 				_make(stats, place, _aim)
 		"line": _make(stats, global_position, _aim)
-		"minion": _make(stats, stats.spot, _aim)
+		"minion", "banner": _make(stats, stats.spot if stats.form == "minion" else _before_wall(global_position, _aim * 1.2), _aim)
 		_: _make(stats, _hand_spot(), _aim)
 
 
@@ -1036,7 +1047,9 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 					places.append(_before_wall(spot, way.rotated(Vector3.UP, TAU * i / stats.ring_of) * stats.blast * 1.3))
 			for place in places:
 				var area := AreaHit.new()
-				if stats.depth == 0 and stats.look in ["grenade", "cloud", "gas"]:
+				if stats.has("thrown_from"):
+					area.from = stats.thrown_from
+				elif stats.depth == 0 and stats.look in AreaHit.THROWN:
 					area.from = _hand_spot()
 				area.ignore = ignore if not stats.look in ["cloud", "gas", "burning"] else null
 				_add(area, stats, place)
@@ -1104,6 +1117,17 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 				crystal.owner_hero = self
 				_add(crystal, stats, Vector3(place.x, 0, place.z))
 		"minion": _call_minions(stats, spot)
+		"mine":
+			var mine := Mine.new()
+			mine.owner_hero = self
+			_add(mine, stats, spot)
+		"banner":
+			for old: Node3D in get_tree().get_nodes_in_group("banners"):
+				if old.stats.id == stats.id and old.owner_hero == self:
+					old.queue_free()
+			var banner := Banner.new()
+			banner.owner_hero = self
+			_add(banner, stats, spot)
 		"none": pass
 
 
@@ -1150,6 +1174,7 @@ func _start_dash(stats: Dictionary) -> void:
 		_release_part(stats, "area", _before_wall(global_position, _aim * 1.3))
 	elif stats.style == "spinmove":
 		goal = _before_wall(global_position, _aim * stats.range)
+	moved_at = Time.get_ticks_msec()
 	Passives.rolled_at = Time.get_ticks_msec()
 	_dash = {"stats": stats, "from": global_position, "to": Vector3(goal.x, 0, goal.z), "left": maxf(stats.fly, 0.01), "time": maxf(stats.fly, 0.01)}
 	collision_layer = 0
@@ -1370,6 +1395,8 @@ func _throw(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D, mine
 		var turn: float = (i - (stats.projectiles - 1) / 2.0) * stats.fan
 		if stats.around:
 			turn = 360.0 * i / stats.projectiles
+		elif stats.jitter > 0.0:
+			turn += randf_range(-stats.jitter, stats.jitter)
 		var ball := Fireball.new()
 		ball.stats = stats
 		if stats.look == "ballista":
@@ -1460,6 +1487,7 @@ func _second_life() -> void:
 func _start_roll() -> void:
 	if not _draw.is_empty():
 		_stop_drawing()
+	moved_at = Time.get_ticks_msec()
 	Passives.rolled_at = Time.get_ticks_msec()
 	Sound.play("roll")
 	Effects.dust(get_parent(), global_position, 10)

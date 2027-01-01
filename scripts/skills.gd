@@ -99,6 +99,7 @@ func start_buff(skill: String, stats: Dictionary) -> void:
 	buffs[skill] = {"left": stats.life, "life": stats.life, "gives": gives}
 	if stats.has("does"):
 		buffs[skill].does = stats.does
+	buffs[skill].dire = stats.dire
 
 
 ## A short buff from a rule of the skill tree.
@@ -125,6 +126,19 @@ func add_rage(amount: float) -> void:
 	var now := minf(rage() + amount, Tuning.rage_most)
 	buffs["rage"] = {"left": Tuning.rage_time, "life": Tuning.rage_time, "count": int(now), "title": "Rage", "rage": now,
 			"gives": {"all_damage": now, "attack_speed": now * 0.5, "cast_speed": now * 0.5}}
+
+
+## Heat of the crossbow: Rapid Shot makes it, grenades and Incendiary Shot use it.
+func add_heat(amount: int) -> void:
+	var now := clampi(heat() + amount, 0, Tuning.heat_most)
+	if now == 0:
+		buffs.erase("heat")
+	else:
+		buffs["heat"] = {"left": 8.0, "life": 8.0, "count": now, "title": "Heat", "gives": {}}
+
+
+func heat() -> int:
+	return buffs["heat"].count if buffs.has("heat") else 0
 
 
 func rage() -> float:
@@ -333,6 +347,14 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		lines.append(["Against monsters that rot: %d%% more damage" % roundi(stats.reap * 100), Color(0.9, 0.7, 1.0)])
 	if stats.part > 0.0:
 		lines.append(["For each corpse: %d%% of its full life on top" % roundi(stats.part * 100), Color(1.0, 0.75, 0.5)])
+	if stats.uses_heat > 0.0:
+		lines.append(["Uses 5 heat for %d%% more damage" % roundi(stats.uses_heat * 100), Color(1.0, 0.75, 0.5)])
+	if stats.beam > 0.0:
+		lines.append(["Lightning from each hit: %d%% of the damage" % roundi(stats.beam * 100), Color(0.75, 0.75, 1.0)])
+	if stats.vs_shocked > 0.0:
+		lines.append(["Burst on a shocked monster: %d%% of the damage" % roundi(stats.vs_shocked * 100), Color(0.75, 0.75, 1.0)])
+	if stats.vs_held > 0.0:
+		lines.append(["Against monsters that cannot move: %d%% more damage" % roundi(stats.vs_held * 100), Color(1.0, 0.85, 0.45)])
 	if stats.life_cost > 0.0:
 		lines.append(["Costs %d%% of your life" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
 	if not stats.third.is_empty():

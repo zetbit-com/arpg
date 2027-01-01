@@ -145,6 +145,14 @@ func _before_hit(enemy: Node3D, stats: Dictionary) -> float:
 		Sound.play("slam")
 	if stats.far > 0.0 and is_instance_valid(Net.local_hero):
 		more *= 1.0 + stats.far * clampf(inverse_lerp(3.5, 9.0, enemy.global_position.distance_to(Net.local_hero.global_position)), 0.0, 1.0)
+	if stats.vs_held > 0.0 and (enemy.is_frozen() or enemy.is_stunned()):
+		more *= 1.0 + stats.vs_held
+	if stats.finish > 0.0 and enemy.health_part() < Tuning.low_life:
+		more *= 1.0 + stats.finish
+	if stats.each_ailment > 0.0:
+		more *= 1.0 + stats.each_ailment * (int(enemy.ailments.is_burning()) + int(enemy.is_cold()) + int(enemy.ailments.is_shocked()))
+	if strong and is_instance_valid(Net.local_hero):
+		more *= 1.0 + Net.local_hero.gunner.worn_down(enemy)
 	if stats.reap > 0.0 and Occult.rots(enemy) > 0:
 		more *= 1.0 + stats.reap
 	return more
@@ -184,7 +192,10 @@ func _break_armour(enemy: Node3D, part: float) -> void:
 ## Bleeding, impale and so on. damage: of the main hit.
 func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 	if stats.armour_break > 0.0:
+		var was := is_broken(enemy)
 		_break_armour(enemy, stats.armour_break)
+		if stats.armour_boom > 0.0 and not was and is_broken(enemy):
+			_later(stats, "boom", "fire", stats.damage * stats.armour_boom, 2.4, enemy.global_position)
 	if stats.impale > 0.0:
 		var stuck: Array = enemy.get_meta("impaled", [0.0, 0])
 		enemy.set_meta("impaled", [maxf(damage * stats.impale, stuck[0] * 0.5), mini(stuck[1] + 1 + int(stats.impale_more), 5)])
@@ -221,6 +232,25 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 		drunk = Gear.total("leech_mana")
 		if drunk > 0.0:
 			Net.local_hero.mana = minf(Net.local_hero.mana + minf(damage * drunk / 100.0, Net.local_hero.max_mana() * Tuning.leech_most), Net.local_hero.max_mana())
+	if stats.cull > 0.0 and enemy.is_in_group("enemies") and enemy.health_part() < stats.cull * (1.0 if enemy.rank == "rare" or enemy.is_in_group("boss") else 2.0):
+		enemy.take_hit(enemy.full_health(), Vector3.ZERO)
+		return
+	if stats.reignite > 0.0 and enemy.ailments.is_burning():
+		_later(stats, "boom", "fire", damage * stats.reignite, 2.0, enemy.global_position)
+	if stats.holds > 0.0:
+		enemy.stun(stats.holds)
+		Net.effect(enemy, "stun", stats.holds)
+	if enemy.ailments.is_shocked():
+		if stats.vs_shocked > 0.0:
+			_later(stats, "shock", "shock", stats.damage * stats.vs_shocked, 1.7, enemy.global_position)
+		if stats.conducts > 0.0:
+			_later(stats, "shock", "shock", damage * stats.conducts, 2.6, enemy.global_position, enemy)
+		if stats.innervates > 0.0:
+			Skills.gain("innervate", {"gain_shock": stats.innervates}, 5.0, "Innervate")
+	if stats.beam > 0.0 and stats.depth == 0:
+		_jump(enemy, stats, stats.beam, 1)
+	if stats.living > 0.0 and randf() < 0.34:
+		_jump(enemy, stats, stats.living, 2)
 	if stats.withers > 0.0 and randf() < stats.withers:
 		Occult.wither(enemy)
 	if stats.hex > 0.0:
@@ -233,6 +263,21 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 		Net.effect(enemy, "weaken", stats.blinds)
 	if stats.rage > 0.0:
 		Skills.add_rage(stats.rage)
+
+
+## Lightning from a monster to others.
+func _jump(enemy: Node3D, stats: Dictionary, part: float, jumps: int) -> void:
+	var made: Dictionary = Gems._fresh_stats({"id": stats.get("id", ""), "form": "chain", "element": "shock", "damage": stats.damage * part, "jumps": jumps, "range": 6.5, "depth": 1, "color": Color(0.66, 0.64, 1.0)})
+	var way := Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
+	var best := 6.5
+	for other: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := other.global_position - enemy.global_position
+		gap.y = 0.0
+		if other != enemy and gap.length() < best and gap.length() > 0.1:
+			best = gap.length()
+			way = gap.normalized()
+	if best < 6.5:
+		get_tree().create_timer(0.03, false).timeout.connect(_cast_now.bind(made, enemy.global_position, way, enemy.get_instance_id(), Net.map_seed))
 
 
 ## The shards of Shattering Palm explode with the next hit.
@@ -273,6 +318,8 @@ func _break_ice(enemy: Node3D, stats: Dictionary) -> void:
 
 ## Lightning wakes the rods, fire the gas.
 func _wake_others(enemy: Node3D, stats: Dictionary) -> void:
+	if is_instance_valid(Net.local_hero):
+		Net.local_hero.gunner.wake_bolts(enemy.global_position, stats)
 	if stats.element == "shock" and stats.get("id", "") != "rod":
 		for rod: Node3D in get_tree().get_nodes_in_group("rods"):
 			if rod.stats.wakes == "shock" and rod.global_position.distance_to(enemy.global_position) < rod.stats.blast + enemy.body_radius():
@@ -342,6 +389,7 @@ func died(enemy: Node3D) -> void:
 	_spread_contagion(enemy)
 	if is_instance_valid(Net.local_hero) and Net.local_hero.occult:
 		Net.local_hero.occult.enemy_died(enemy)
+		Net.local_hero.gunner.enemy_died(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():
 		_later({"id": "gas"}, "plague", "", enemy.full_health() * plague[0], Tuning.support_plague_size, enemy.global_position)

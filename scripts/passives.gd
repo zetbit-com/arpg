@@ -292,6 +292,9 @@ func damage_factor(is_spell: bool, element := "") -> float:
 		factor *= 1.0 + 0.6 * (1.0 - clampf(hero.health / hero.max_health(), 0.0, 1.0))
 	if has("hunter_glass") and is_instance_valid(hero) and hero.velocity.length() < 0.5:
 		factor *= 1.45
+	if is_instance_valid(hero) and hero.health < hero.max_health() * Tuning.low_life:
+		for id: String in Skills.buffs:
+			factor *= 1.0 + Skills.buffs[id].get("dire", 0.0)
 	if has("glass") and is_spell:
 		factor *= 1.0 + Tuning.tree_glass_damage
 	if has("potion") and _since(drank_at) < Tuning.tree_potion_time:

@@ -175,6 +175,9 @@ var crit_damage: float
 var crit_base: float
 var minion_health: float
 var minion_see: float
+var heat_most: int
+var cull_part: float
+var low_life: float
 var wither_more: float
 var wither_most: int
 var presence_size: float

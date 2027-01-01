@@ -75,6 +75,8 @@ func _draw_buff(box: Control, id: String) -> void:
 		var color := Color(1.0, 0.8, 0.36)
 		if id == "rage":
 			color = Color(1.0, 0.35, 0.25)
+		elif id == "heat":
+			color = Color(1.0, 0.55, 0.20)
 		elif id == "charges":
 			color = Color(0.45, 0.75, 1.0)
 		box.draw_circle(middle, 18.0, Color(0.10, 0.09, 0.14), true, -1.0, true)
@@ -129,6 +131,9 @@ func _lines(id: String) -> Array:
 	elif id == "rage":
 		title = "Rage  %d / %d" % [buff.count, int(Tuning.rage_most)]
 		about = "From hits of some skills and supports. Gone when you get no new rage for %d seconds." % roundi(Tuning.rage_time)
+	elif id == "heat":
+		title = "Heat  %d / %d" % [buff.count, Tuning.heat_most]
+		about = "From Rapid Shot. Grenades and Incendiary Shot use it up and burn harder."
 	elif id == "charges":
 		title = "Charges  %d / %d" % [buff.count, Tuning.charge_most]
 		about = "You get one for every %d kills and for each elite. Some skills use them all and get stronger." % Tuning.charge_kills

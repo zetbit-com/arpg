@@ -9,7 +9,10 @@ const Walk := preload("res://scripts/walk.gd")
 
 ## How fast each kind runs, and those that stop far away from the monster.
 const SPEED := {"skull": 1.7, "swarm": 1.25, "zombie": 0.75, "brute": 0.8, "construct": 1.15, "cleric": 0.95}
-const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy"]
+const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar"]
+const TOTEMS := ["effigy", "siege", "artillery", "mortar"]     # they stand where you put them
+
+var _stood := 0.0
 
 var fell := false             # killed by monsters, not replaced or out of time
 var _hits := 0
@@ -39,7 +42,7 @@ func _ready() -> void:
 	add_child(_model)
 	if kind in ["beast", "ghost"]:
 		_build_beast()
-	elif kind in ["zombie", "skull", "swarm", "effigy"]:
+	elif kind in ["zombie", "skull", "swarm"] + TOTEMS:
 		_build_other()
 	else:
 		_build_skeleton()
@@ -100,7 +103,9 @@ func _physics_process(delta: float) -> void:
 		go()
 		return
 	_do_special(delta)
-	var pace: float = 1.0 + (Gear.total("minion_speed") / 100.0 if mine else 0.0)
+	_stood += delta
+	var pace: float = 1.0 + (Gear.total("minion_speed") / 100.0 if mine and not kind in TOTEMS else 0.0)
+	pace *= 1.0 + stats.speeds_up * minf(_stood / 5.0, 1.0)
 	pace *= stats.pace
 	_wait -= delta * pace
 	_look_left -= delta
@@ -135,7 +140,7 @@ func _run(delta: float, pace: float) -> void:
 	if _target:
 		goal = _target.global_position
 		stop = stats.range if _shoots() else 0.9 + _target.body_radius()
-	if kind == "effigy":
+	if kind in TOTEMS:
 		stop = 999.0
 	elif global_position.distance_to(owner_hero.global_position) > 18.0:
 		global_position = owner_hero.global_position
@@ -213,6 +218,14 @@ func _shoot(gap: Vector3) -> void:
 		tween.tween_property(_arm, "rotation:x", 1.9, 0.1)
 		tween.tween_property(_arm, "rotation:x", 0.2, 0.2)
 	match kind:
+		"siege":
+			for i: int in stats.projectiles:
+				_send({"form": "area", "look": "siege", "projectiles": 1, "delay": 0.45 + i * 0.12}, _target.global_position + Vector3(randf_range(-1.3, 1.3), 0, randf_range(-1.3, 1.3)) * (0.0 if i == 0 else 1.0), gap.normalized())
+		"artillery": _send({"form": "area", "look": "rain", "projectiles": 1, "ticks": 4, "every": 0.18, "delay": 0.3}, _target.global_position, gap.normalized())
+		"mortar":
+			var bomb: Dictionary = stats.load.duplicate()
+			bomb.thrown_from = hand
+			_send(bomb, _target.global_position, gap.normalized())
 		"stormmage": _send({"form": "chain", "range": stats.range + 2.0}, hand, gap.normalized())
 		"frostmage": _send({"look": "lance", "speed": 21.0, "fan": 12.0, "big": 0.7}, hand, gap.normalized())
 		"ghost": _send({"look": "wisp", "speed": 17.0, "homing": 120.0}, hand, gap.normalized())
@@ -275,7 +288,7 @@ func _do_special(delta: float) -> void:
 
 ## Ice armour: takes 70% less damage for a while.
 func freeze_over(time: float) -> void:
-	if kind in ["skull", "swarm", "effigy"]:
+	if kind in ["skull", "swarm"] + TOTEMS:
 		return
 	_ice = time
 	if not is_instance_valid(_ice_look):
@@ -417,6 +430,19 @@ func _build_other() -> void:
 			bugs.emission_sphere_radius = 0.5
 			bugs.tangential_accel_min = 20.0
 			bugs.tangential_accel_max = 30.0
+		"siege", "artillery", "mortar":
+			var wood := Shapes.paint(Color(0.48, 0.34, 0.20))
+			var iron := Shapes.paint(Color(0.42, 0.43, 0.50))
+			for i in 3:
+				Shapes.part(body, "stick", Vector3(0, 0.38, 0) + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 3.0) * 0.24, Vector3(0.05, 0.42, 0.05), wood, Vector3(-28, 0, 0).rotated(Vector3.UP, TAU * i / 3.0))
+			if kind == "mortar":
+				Shapes.part(body, "stick", Vector3(0, 0.95, -0.08), Vector3(0.24, 0.42, 0.24), iron, Vector3(-38, 0, 0))
+				Shapes.part(body, "stick", Vector3(0, 1.2, -0.28), Vector3(0.28, 0.07, 0.28), Shapes.paint(Color(0.80, 0.62, 0.30)), Vector3(-38, 0, 0))
+			else:
+				Shapes.part(body, "box", Vector3(0, 0.88, -0.1), Vector3(0.09, 0.07, 0.55), wood, Vector3(-18, 0, 0))
+				for side: float in [-1.0, 1.0]:
+					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
+				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
 		"effigy":
 			var wood := Shapes.paint(Color(0.24, 0.17, 0.26))
 			Shapes.part(body, "stick", Vector3(0, 0.8, 0), Vector3(0.16, 0.8, 0.16), wood)
