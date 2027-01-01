@@ -24,7 +24,7 @@ func equip(cls: String, level: int) -> void:
 	for role in ["area", "single", "move", "buff", "area", "area"]:
 		for id in ids: if picked.size() < many and List.SKILLS[id].role == role and not picked.has(id): picked.append(id); break
 	for i in picked.size():
-		var sup: Array = List.SKILLS[picked[i]].supports.filter(func(s): return s in ["damage", "cheap"]) if level > 8 else []
+		var sup: Array = List.SKILLS[picked[i]].supports.filter(func(s): return s in ["damage", "cheap", "armament", "haste", "comorbid"]) if level > 8 else []
 		Gems.skill_slots[i] = {"id": picked[i], "level": clampi(1 + int(level / 3.2), 1, 20), "supports": (sup + ["", ""]).slice(0, 2), "tiers": [Gear.best_tier(level), Gear.best_tier(level)]}
 	Passives.taken.clear()
 	for goal in ["embers", "might", "well", "chill", "quick", "storm", "searing", "cruel", "deep", "wide", "far", "dance"]:

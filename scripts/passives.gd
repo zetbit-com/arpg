@@ -13,11 +13,11 @@ const LAYOUT := preload("res://scripts/tree_zones.gd").LAYOUT
 const SAVE_FILE := "passives.cfg"
 ## Class zones clockwise, the first one points up. Only classes with nodes in ZONES work.
 const CLASSES := [
-	{"id": "mage", "name": "Mage", "weapon": "staff", "color": Color(0.45, 0.62, 1.0)},
-	{"id": "summoner", "name": "Summoner", "weapon": "sceptre", "color": Color(0.70, 0.45, 0.95)},
-	{"id": "assassin", "name": "Assassin", "weapon": "dagger", "color": Color(0.45, 0.80, 0.50)},
-	{"id": "warrior", "name": "Warrior", "weapon": "sword", "color": Color(0.95, 0.42, 0.35)},
-	{"id": "hunter", "name": "Hunter", "weapon": "crossbow", "color": Color(0.90, 0.62, 0.30)},
+	{"id": "mage", "name": "Sorceress", "weapon": "staff", "color": Color(0.45, 0.62, 1.0)},
+	{"id": "summoner", "name": "Witch", "weapon": "sceptre", "color": Color(0.70, 0.45, 0.95)},
+	{"id": "assassin", "name": "Shadow", "weapon": "dagger", "color": Color(0.45, 0.80, 0.50)},
+	{"id": "warrior", "name": "Duelist", "weapon": "sword", "color": Color(0.95, 0.42, 0.35)},
+	{"id": "hunter", "name": "Mercenary", "weapon": "crossbow", "color": Color(0.90, 0.62, 0.30)},
 	{"id": "ranger", "name": "Ranger", "weapon": "bow", "color": Color(0.70, 0.85, 0.35)},
 ]
 const TEXT := {

@@ -49,6 +49,7 @@ func load_character() -> void:
 	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
+			slots[i] = SkillList.OLD_SKILLS.get(slots[i], slots[i])
 	_match_gems()
 
 
@@ -229,6 +230,15 @@ func describe(skill: String) -> Array:
 
 
 func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
+	if stats.charge:
+		lines.append(["Drawing the bow takes %.1f seconds. The golden moment stays for %.2f seconds%s" % [stats.time, stats.window,
+				" and gives %d%% more damage" % roundi(stats.in_time * 100) if stats.in_time > 0.0 else ""], Color(1.0, 0.85, 0.45)])
+	if stats.form == "rod":
+		lines.append(["Each burst: %d%% of the damage. At most %d rods" % [roundi(stats.pulse * 100), stats.most], white])
+	if stats.boom > 0.0:
+		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.percent * stats.boom * (stats.percent / Tuning.skills.gas.damage)), Color(1.0, 0.65, 0.35)])
+	if stats.cone > 0.0:
+		lines.append(["Cone of ice: %d%% of the damage, %.1f metres long" % [roundi(stats.cone_part * 100), stats.cone], white])
 	if stats.damage > 0.0:
 		var damage := "Damage: %s" % Tuning.short(stats.damage)
 		if stats.projectiles > 1:
@@ -242,7 +252,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
 		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
 	lines.append(["Mana: %d" % ceili(stats.mana) + ("       Uses per second: %.1f" % (1.0 / stats.time) if stats.wait <= 0.0 else ""), white])
-	if stats.form in ["area", "ring", "comet"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
+	if stats.form in ["area", "ring", "comet", "rod"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
 		lines.append(["Radius: %.1f metres" % stats.blast, white])
 	if stats.form == "chain":
 		lines.append(["Hits up to %d monsters" % (stats.jumps + 1), white])

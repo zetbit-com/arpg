@@ -43,7 +43,7 @@ const ITEMS := {
 	"bell": {"name": "The Hollow Bell", "slot": "gloves", "for": "", "text": "Every 6th kill rings a bell: a huge wave hits everything around the dead monster.",
 			"does": {"on": "kill", "nth": 6, "pause": 0.0, "do": "cast", "form": "area", "look": "spirit", "damage": 3.0, "blast": 5.0, "knockback": 10.0}},
 
-	# --- Mage ---
+	# --- Sorceress ---
 	"cinderfall": {"name": "Cinderfall", "slot": "weapon", "for": "mage", "text": "Fireball throws 2 more balls of fire, and they explode 20% bigger.",
 			"skills": {"fireball": {"projectiles": 2, "size": 20}}},
 	"starcaller": {"name": "Starcaller's Hood", "slot": "helmet", "for": "mage", "text": "Comet drops 3 comets next to each other.",
@@ -56,7 +56,7 @@ const ITEMS := {
 			"skills": {"blink": {"wait": 60}},
 			"does": {"on": "move", "do": "cast", "skill": "lightning", "form": "chain", "element": "shock", "damage": 1.5, "jumps": 3}},
 
-	# --- Warrior ---
+	# --- Duelist ---
 	"worldsplitter": {"name": "Worldsplitter", "slot": "weapon", "for": "warrior", "text": "When Earthquake hits, 4 more quakes break out around the monster.",
 			"does": {"on": "hit", "of": ["quake"], "pause": 0.9, "do": "cast", "skill": "quake", "form": "area", "look": "quake", "ring_of": 4, "blast": 2.4, "damage": 1.0, "later": 0.2}},
 	"warlord": {"name": "Warlord's Shell", "slot": "chest", "for": "warrior", "text": "War Cry is ready 40% sooner and throws 12 burning rocks in all directions.",
@@ -71,19 +71,19 @@ const ITEMS := {
 			"does": {"on": "kill", "nth": 8, "pause": 0.0, "do": "gain", "life": 4.0, "gives": {"crit": 100}}},
 
 	# --- Ranger ---
-	"skyripper": {"name": "Skyripper", "slot": "weapon", "for": "ranger", "text": "Piercing Shot shoots 2 more arrows, and lightning jumps from the monsters it hits.",
+	"skyripper": {"name": "Skyripper", "slot": "weapon", "for": "ranger", "text": "Snipe shoots 2 more arrows, and lightning jumps from the monsters it hits.",
 			"skills": {"snipe": {"projectiles": 2}},
 			"does": {"on": "hit", "of": ["snipe"], "pause": 0.4, "do": "cast", "form": "chain", "element": "shock", "damage": 1.6, "jumps": 3}},
-	"rainmaker": {"name": "Rainmaker", "slot": "gloves", "for": "ranger", "text": "Rain of Arrows covers a 40% bigger area and lasts 60% longer.",
-			"skills": {"rain": {"size": 40, "ticks": 5}}},
-	"falcon": {"name": "Eye of the Falcon", "slot": "helmet", "for": "ranger", "text": "Every 5th Quick Shot becomes a free Piercing Shot.",
-			"does": {"on": "basic", "of": ["arrow"], "nth": 5, "do": "cast", "skill": "snipe", "form": "shot", "look": "arrow", "big": 1.7, "pierce": 20, "damage": 3.4, "speed": 38.0, "range": 20.0}},
+	"rainmaker": {"name": "Rainmaker", "slot": "gloves", "for": "ranger", "text": "Lightning Rod drops 2 more rods, and their bursts are 20% bigger.",
+			"skills": {"rod": {"projectiles": 2, "size": 20}}},
+	"falcon": {"name": "Eye of the Falcon", "slot": "helmet", "for": "ranger", "text": "Every 5th Quick Shot becomes a free Snipe.",
+			"does": {"on": "basic", "of": ["arrow"], "nth": 5, "do": "cast", "skill": "snipe", "form": "shot", "look": "arrow", "big": 1.7, "damage": 4.0, "speed": 42.0, "range": 22.0}},
 	"windrunner": {"name": "Windrunners", "slot": "boots", "for": "ranger", "text": "While you run, arrows fly out by themselves and look for a monster.",
 			"does": {"on": "walk", "do": "cast", "form": "shot", "look": "arrow", "projectiles": 2, "around": true, "homing": 420.0, "damage": 1.1, "speed": 20.0, "range": 15.0}},
 	"stormquiver": {"name": "Storm in a Bottle", "slot": "amulet", "for": "ranger", "text": "The lightning of Lightning Arrow jumps to 4 more monsters. Lightning Arrow deals 30% more damage.",
 			"skills": {"static": {"strikes": 4, "more": 30}}},
 
-	# --- Hunter ---
+	# --- Mercenary ---
 	"dragonmouth": {"name": "Dragonmouth", "slot": "weapon", "for": "hunter", "text": "The bolts of Scatter Shot have a 35% chance to explode in fire.",
 			"does": {"on": "hit", "of": ["scatter"], "chance": 0.35, "pause": 0.05, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 1.3, "blast": 2.2}},
 	"siegemaster": {"name": "Siegemaster's Helm", "slot": "helmet", "for": "hunter", "text": "Ballista builds 2 at once, and you can have 2 more.",
@@ -95,7 +95,7 @@ const ITEMS := {
 	"earthbreaker": {"name": "Earthbreaker Belt", "slot": "belt", "for": "hunter", "text": "Siege Bolt makes a huge explosion when it hits.",
 			"does": {"on": "hit", "of": ["siege"], "pause": 0.2, "do": "cast", "form": "area", "look": "boom", "element": "fire", "damage": 3.0, "blast": 3.8, "knockback": 12.0}},
 
-	# --- Assassin ---
+	# --- Shadow ---
 	"widow": {"name": "Widow's Kiss", "slot": "weapon", "for": "assassin", "text": "Viper Strike hits 2 more monsters, and its poison is twice as strong.",
 			"skills": {"viper": {"targets": 2, "poison": 0.9}}},
 	"thousand": {"name": "Thousand Cuts", "slot": "gloves", "for": "assassin", "text": "Fan of Knives throws 6 more knives, and all of them fly back to you and hit again.",
@@ -109,7 +109,7 @@ const ITEMS := {
 			"skills": {"flask": {"size": 40}},
 			"does": {"on": "kill", "if": "poisoned", "do": "spread", "blast": 4.5, "damage": 2.5}},
 
-	# --- Summoner ---
+	# --- Witch ---
 	"gravecaller": {"name": "Gravecaller", "slot": "weapon", "for": "summoner", "text": "You can have 3 more skeletons, and Raise Skeletons calls 3 at once.",
 			"skills": {"raise": {"most": 3, "count": 1}}},
 	"deadking": {"name": "Mask of the Dead King", "slot": "helmet", "for": "summoner", "text": "Every 6th hit of your minions explodes.",

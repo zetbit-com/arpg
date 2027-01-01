@@ -11,7 +11,7 @@ const BUFF := ["lasting", "ready", "cheap"]
 const MINION := ["damage", "haste", "horde", "lasting", "storm", "zenith", "cheap"]
 
 ## What is heard when a skill starts. Skills that are not here have the sound of what they make (see _throw in hero.gd and area_hit.gd).
-const SOUNDS := {"quake": "heavy", "fissure": "heavy", "breaker": "heavy", "viper": "stab", "stab": "stab", "rain": "arrow", "grenade": "throw", "flask": "throw",
+const SOUNDS := {"quake": "heavy", "fissure": "heavy", "breaker": "heavy", "viper": "stab", "stab": "stab", "rod": "arrow", "gas": "arrow", "grenade": "throw", "flask": "throw",
 	"snipe": "snipe", "siege": "siege", "surge": "buff", "cry": "roar", "wind": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
 	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "raise": "bones", "ballista": "build"}
 
@@ -26,8 +26,12 @@ const BASIC_INFO := {
 	"wisp": ["Soul Wisp", "Attack, Projectile, Magic", "A little ghost that finds its way to a monster. Free to use.", Color(0.75, 0.55, 1.0)],
 }
 
+## Skills that are gone, and what takes their place in old saves.
+const OLD_SKILLS := {"rain": "gas"}
+
+## best: so many of the first supports are the most popular ones in Path of Exile 2 (they get a star).
 const SKILLS := {
-	# --- Mage ---
+	# --- Sorceress ---
 	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire", "role": "area", "form": "shot",
 			"tags": "Spell, Projectile, Area, Fire", "about": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
 			"supports": ["multi", "damage", "heavy", "haste", "blast", "focus", "burn", "pierce", "homing", "echo", "storm", "zenith", "cheap"]},
@@ -44,7 +48,7 @@ const SKILLS := {
 			"tags": "Buff", "about": "Magic overflows: you cast much faster, and every 3rd spell also throws three magic bolts that find their target.", "supports": BUFF},
 	"blink": {"name": "Blink", "color": Color(0.65, 0.62, 1.0), "weapon": "staff", "element": "shock", "role": "move", "form": "move",
 			"tags": "Spell, Movement, Area, Lightning", "about": "Jump through the air to where you point. Lightning strikes where you were and where you land.", "supports": MOVE},
-	# --- Warrior ---
+	# --- Duelist ---
 	"breaker": {"name": "Bone Breaker", "color": Color(0.95, 0.85, 0.70), "weapon": "sword", "element": "", "role": "single", "form": "strike",
 			"tags": "Attack, Melee, Single target", "about": "A slow and terrible blow on one monster. The shock of it hurts the others next to it.", "supports": HIT},
 	"quake": {"name": "Earthquake", "color": Color(0.85, 0.55, 0.30), "weapon": "sword", "element": "", "role": "area", "form": "area",
@@ -57,18 +61,27 @@ const SKILLS := {
 	"leap": {"name": "Leap Slam", "color": Color(0.95, 0.70, 0.40), "weapon": "sword", "element": "", "role": "move", "form": "move",
 			"tags": "Attack, Movement, Area", "about": "Jump high through the air and crash down where you point.", "supports": MOVE},
 	# --- Ranger ---
-	"snipe": {"name": "Piercing Shot", "color": Color(0.95, 1.0, 0.65), "weapon": "bow", "element": "", "role": "single", "form": "shot",
-			"tags": "Attack, Projectile, Single target", "about": "A slow shot with all your strength. It flies through everything on its way.", "supports": SHOT},
-	"rain": {"name": "Rain of Arrows", "color": Color(0.75, 0.85, 0.45), "weapon": "bow", "element": "", "role": "area", "form": "area",
-			"tags": "Attack, Area", "about": "Arrows fall from the sky where you point, for two seconds.", "supports": AREA},
-	"static": {"name": "Lightning Arrow", "color": Color(0.70, 0.66, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "shot",
-			"tags": "Attack, Projectile, Lightning", "about": "When it hits, lightning jumps from there to three more monsters.", "supports": SHOT},
+	"static": {"name": "Lightning Arrow", "color": Color(0.70, 0.66, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "shot", "best": 5,
+			"tags": "Attack, Projectile, Lightning, Chaining", "about": "A fast arrow of lightning. When it hits, beams jump from there to three more monsters close by. Beams that find no other strike the same one.",
+			"supports": ["multi", "armament", "haste", "chain", "infuse_shock", "pierce", "close", "ambush", "supercrit", "heavy", "expose_shock"]},
+	"rod": {"name": "Lightning Rod", "color": Color(0.62, 0.72, 1.0), "weapon": "bow", "element": "shock", "role": "area", "form": "rod", "best": 5,
+			"tags": "Attack, Area, Lightning, Stays", "about": "An arrow falls from the sky and stays in the ground as a rod. Each time other lightning hits a monster close to it, the rod bursts too.",
+			"supports": ["multi", "focus", "blast", "expose_shock", "armament", "infuse_shock", "lasting", "haste", "supercrit"]},
+	"gas": {"name": "Gas Arrow", "color": Color(0.62, 0.90, 0.30), "weapon": "bow", "element": "", "role": "area", "form": "area", "best": 5,
+			"tags": "Attack, Area, Poison, Stays, Fire", "about": "Leaves a cloud of poison gas. Fire damage, or a burning monster inside, makes the whole cloud explode.",
+			"supports": ["multi", "comorbid", "plague", "blast", "corrosion", "lasting", "haste"]},
+	"ice": {"name": "Ice Shot", "color": Color(0.58, 0.90, 1.0), "weapon": "bow", "element": "cold", "role": "area", "form": "shot", "best": 5,
+			"tags": "Attack, Projectile, Area, Cold, Freeze", "about": "An arrow of ice. Behind the monster it hits, a cone of ice shards breaks out and freezes the others.",
+			"supports": ["infuse_cold", "pierce", "glaciation", "haste", "bitefrost", "multi", "armament", "chain", "supercrit", "ambush", "close"]},
+	"snipe": {"name": "Snipe", "color": Color(0.95, 1.0, 0.65), "weapon": "bow", "element": "", "role": "single", "form": "shot", "best": 5,
+			"tags": "Attack, Projectile, Single target, Hold", "about": "Hold the button to draw the bow, and let go when the ring flashes gold: a certain critical hit. It breaks the ice of a frozen monster in an explosion.",
+			"supports": ["window", "supercrit", "heavy", "close", "ambush", "haste"]},
 	"wind": {"name": "Wind Dance", "color": Color(0.55, 0.95, 0.75), "weapon": "bow", "element": "", "role": "buff", "form": "buff",
-			"tags": "Buff", "about": "The wind carries you: you run and shoot faster, and every shot has one more arrow.", "supports": BUFF},
+			"tags": "Buff", "about": "The wind carries you: you run and shoot faster, and every shot has one more arrow.", "supports": ["lasting", "ready"]},
 	"vault": {"name": "Frost Vault", "color": Color(0.55, 0.88, 1.0), "weapon": "bow", "element": "cold", "role": "move", "form": "move",
 			"tags": "Attack, Movement, Projectile, Cold", "about": "Jump away from where you point, and shoot a fan of ice arrows while you fly.",
-			"supports": ["multi", "damage", "pierce", "ready", "storm", "zenith", "cheap"]},
-	# --- Hunter ---
+			"supports": ["multi", "armament", "infuse_cold", "pierce", "glaciation", "ready"]},
+	# --- Mercenary ---
 	"siege": {"name": "Siege Bolt", "color": Color(1.0, 0.80, 0.45), "weapon": "crossbow", "element": "", "role": "single", "form": "shot",
 			"tags": "Attack, Projectile, Single target", "about": "One huge bolt that throws a monster off its feet.", "supports": SHOT},
 	"scatter": {"name": "Scatter Shot", "color": Color(0.95, 0.65, 0.35), "weapon": "crossbow", "element": "", "role": "area", "form": "shot",
@@ -82,7 +95,7 @@ const SKILLS := {
 			"tags": "Buff, Fire", "about": "For a while your bolts explode when they hit.", "supports": BUFF},
 	"rocket": {"name": "Rocket Jump", "color": Color(1.0, 0.55, 0.25), "weapon": "crossbow", "element": "fire", "role": "move", "form": "move",
 			"tags": "Attack, Movement, Area, Fire", "about": "An explosion at your feet throws you to where you point, and there is another one where you land.", "supports": MOVE},
-	# --- Assassin ---
+	# --- Shadow ---
 	"viper": {"name": "Viper Strike", "color": Color(0.55, 0.95, 0.35), "weapon": "dagger", "element": "", "role": "single", "form": "strike",
 			"tags": "Attack, Melee, Poison, Single target", "about": "A quick stab with a poisoned blade. Many stabs, many poisons.", "supports": HIT},
 	"knives": {"name": "Fan of Knives", "color": Color(0.85, 0.9, 0.95), "weapon": "dagger", "element": "", "role": "area", "form": "shot",
@@ -94,7 +107,7 @@ const SKILLS := {
 	"step": {"name": "Shadow Step", "color": Color(0.65, 0.50, 0.95), "weapon": "dagger", "element": "", "role": "move", "form": "move",
 			"tags": "Attack, Movement", "about": "Dash through monsters to where you point, and cut everything on the way.",
 			"supports": ["damage", "ready", "storm", "zenith", "cheap"]},
-	# --- Summoner ---
+	# --- Witch ---
 	"spear": {"name": "Bone Spear", "color": Color(0.95, 0.92, 0.80), "weapon": "sceptre", "element": "", "role": "single", "form": "shot",
 			"tags": "Spell, Projectile, Single target", "about": "A sharp spear of bone that flies through two groups of monsters.", "supports": SHOT},
 	"raise": {"name": "Raise Skeletons", "color": Color(0.75, 0.85, 0.70), "weapon": "sceptre", "element": "", "role": "area", "form": "minion",

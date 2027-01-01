@@ -125,8 +125,10 @@ func _physics_process(delta: float) -> void:
 		_end()
 
 
-## Lightning Arrow, and splitting in two.
+## Lightning Arrow, Ice Shot, and splitting in two.
 func _after_hit(enemy: Node3D) -> void:
+	if stats.cone > 0.0:
+		_ice_cone(enemy)
 	if stats.strikes > 0:
 		var near := get_tree().get_nodes_in_group("enemies").filter(func(other: Node3D) -> bool:
 			return other != enemy and other.global_position.distance_to(enemy.global_position) < Tuning.arrow_strike_range)
@@ -140,6 +142,13 @@ func _after_hit(enemy: Node3D) -> void:
 				var small := stats.duplicate()
 				small.depth = 1
 				Triggers.strike(other, small, Vector3.ZERO, Tuning.arrow_strike_damage)
+		# Beams that find nobody else strike the same monster, weaker. So it is good against a boss alone too.
+		var left: int = stats.strikes - mini(near.size(), stats.strikes)
+		if left > 0 and mine and enemy.is_in_group("enemies"):
+			var rest := stats.duplicate()
+			rest.depth = 1
+			Effects.spark(get_parent(), enemy.global_position + Vector3.UP * 3.5, enemy.global_position + Vector3.UP * 0.9)
+			Triggers.strike(enemy, rest, Vector3.ZERO, Tuning.arrow_strike_damage * 0.5 * left)
 	if stats.fork and not _split:
 		_split = true
 		var half := stats.duplicate()
@@ -158,6 +167,32 @@ func _after_hit(enemy: Node3D) -> void:
 			get_parent().add_child(ball)
 
 
+## A cone of ice shards behind the monster that was hit.
+func _ice_cone(enemy: Node3D) -> void:
+	var world := get_parent()
+	var from := enemy.global_position
+	from.y = 0.0
+	Sound.play("frost")
+	for i in 3:
+		for side: int in range(-i, i + 1):
+			var spot: Vector3 = from + way.rotated(Vector3.UP, side * 0.28) * stats.cone * (0.25 + i * 0.3)
+			if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, spot + Vector3.UP, 1)).is_empty():
+				Effects.spikes(world, spot, 0.55 + i * 0.12, 3, 0.45 + i * 0.1)
+	Effects.frost(world, from + way * stats.cone * 0.55, stats.cone * 0.45)
+	Effects.burst(world, from + way * 0.8 + Vector3.UP * 0.7, Color(0.85, 0.97, 1.0), Color(0.5, 0.8, 1.0, 0.2), 10, 9.0, 0.14, 0.4, 8.0, "cone")
+	if not mine:
+		return
+	var small := stats.duplicate()
+	small.depth = 1
+	for other: Node3D in get_tree().get_nodes_in_group("enemies"):
+		var gap := other.global_position - from
+		gap.y = 0.0
+		if other == enemy or gap.length() > stats.cone + other.body_radius() or way.angle_to(gap) > 0.72:
+			continue
+		if get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from + Vector3.UP, from + Vector3.UP + gap, 1)).is_empty():
+			Triggers.strike(other, small, gap.normalized() * 2.0, stats.cone_part)
+
+
 ## Flies on to another monster close by.
 func _jump_on() -> bool:
 	if _jumps_left <= 0:
@@ -174,6 +209,9 @@ func _jump_on() -> bool:
 		return false
 	_jumps_left -= 1
 	_flown = 0.0
+	if stats.depth == 0 and Gems.SKILLS.has(stats.id):
+		stats = stats.duplicate()
+		stats.damage *= 1.0 - Tuning.support_chain_less
 	way = best.global_position - global_position
 	way.y = 0.0
 	way = way.normalized()

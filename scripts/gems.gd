@@ -25,23 +25,36 @@ const SkillList := preload("res://scripts/skill_list.gd")
 const SKILLS := SkillList.SKILLS
 const SUPPORTS := {
 	"damage": {"name": "More Damage", "color": Color(0.95, 0.3, 0.3)},
-	"heavy": {"name": "Heavy Casting", "color": Color(0.8, 0.35, 0.2)},
+	"heavy": {"name": "Heavy Swing", "color": Color(0.8, 0.35, 0.2)},
 	"zenith": {"name": "Full Mind", "color": Color(0.4, 0.45, 1.0)},
 	"storm": {"name": "Rising Storm", "color": Color(0.55, 0.85, 0.95)},
-	"haste": {"name": "Faster Casting", "color": Color(0.35, 0.6, 1.0)},
+	"haste": {"name": "Martial Tempo", "color": Color(0.35, 0.6, 1.0)},
 	"cheap": {"name": "Saving Mana", "color": Color(0.3, 0.75, 0.9)},
-	"blast": {"name": "Bigger Blast", "color": Color(1.0, 0.75, 0.2)},
-	"focus": {"name": "Focused Blast", "color": Color(1.0, 0.55, 0.25)},
-	"echo": {"name": "Echo", "color": Color(0.95, 0.55, 0.8)},
-	"cascade": {"name": "Side Blasts", "color": Color(0.85, 0.7, 0.45)},
-	"multi": {"name": "More Projectiles", "color": Color(0.35, 0.8, 0.35)},
+	"blast": {"name": "Magnified Effect", "color": Color(1.0, 0.75, 0.2)},
+	"focus": {"name": "Concentrated Effect", "color": Color(1.0, 0.55, 0.25)},
+	"echo": {"name": "Spell Echo", "color": Color(0.95, 0.55, 0.8)},
+	"cascade": {"name": "Spell Cascade", "color": Color(0.85, 0.7, 0.45)},
+	"multi": {"name": "Scattershot", "color": Color(0.35, 0.8, 0.35)},
 	"pierce": {"name": "Pierce", "color": Color(0.3, 0.85, 0.75)},
 	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
 	"burn": {"name": "Lasting Flames", "color": Color(1.0, 0.4, 0.1)},
-	"chain": {"name": "More Chains", "color": Color(0.7, 0.8, 0.25)},
-	"lasting": {"name": "Long Lasting", "color": Color(0.55, 0.75, 0.95)},
-	"ready": {"name": "Always Ready", "color": Color(0.95, 0.85, 0.4)},
+	"chain": {"name": "Chain", "color": Color(0.7, 0.8, 0.25)},
+	"lasting": {"name": "Persistence", "color": Color(0.55, 0.75, 0.95)},
+	"ready": {"name": "Ingenuity", "color": Color(0.95, 0.85, 0.4)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
+	"armament": {"name": "Primal Armament", "color": Color(0.95, 0.55, 0.45)},
+	"infuse_shock": {"name": "Lightning Infusion", "color": Color(0.70, 0.65, 1.0)},
+	"infuse_cold": {"name": "Cold Infusion", "color": Color(0.45, 0.80, 1.0)},
+	"expose_shock": {"name": "Lightning Exposure", "color": Color(0.60, 0.50, 0.95)},
+	"comorbid": {"name": "Comorbidity", "color": Color(0.55, 0.85, 0.25)},
+	"plague": {"name": "Bursting Plague", "color": Color(0.70, 0.80, 0.20)},
+	"corrosion": {"name": "Corrosion", "color": Color(0.80, 0.70, 0.25)},
+	"glaciation": {"name": "Glaciation", "color": Color(0.55, 0.90, 0.95)},
+	"bitefrost": {"name": "Biting Frost", "color": Color(0.35, 0.65, 0.95)},
+	"window": {"name": "Window of Opportunity", "color": Color(1.0, 0.82, 0.35)},
+	"supercrit": {"name": "Supercritical", "color": Color(1.0, 0.45, 0.35)},
+	"close": {"name": "Close Combat", "color": Color(0.90, 0.60, 0.35)},
+	"ambush": {"name": "Ambush", "color": Color(0.75, 0.35, 0.55)},
 }
 const OLD_NAMES := {"leap": "chain"}
 
@@ -93,6 +106,7 @@ func load_character() -> void:
 			bag[spot] = item
 		for i in mini(old_slots.size(), SKILL_SLOTS):
 			skill_slots[i] = old_slots[i]
+		_replace_old()
 		if not file.get_value("gems", "has_tiers", false):
 			_add_tiers()
 		if not file.get_value("gems", "has_sockets", false):   # gems from before there were orbs keep their 3 sockets
@@ -103,6 +117,22 @@ func load_character() -> void:
 		Gear.learn(item)
 	_choose_any()
 	changed.emit()
+
+
+## Skills and supports that are gone become one of the new ones, with the same level and tier.
+func _replace_old() -> void:
+	for item: Dictionary in bag:
+		if item.get("kind", "") == "skill":
+			item.id = SkillList.OLD_SKILLS.get(item.id, item.id)
+	for skill: Dictionary in skill_slots:
+		if skill.is_empty():
+			continue
+		skill.id = SkillList.OLD_SKILLS.get(skill.id, skill.id)
+		var fits: Array = SKILLS[skill.id].supports
+		for i: int in skill.supports.size():
+			if skill.supports[i] != "" and not fits.has(skill.supports[i]):
+				var free := fits.filter(func(id: String) -> bool: return not skill.supports.has(id))
+				skill.supports[i] = "" if free.is_empty() else free[0]
 
 
 ## Supports from before there were tiers get the tier that fits the level of the hero.
@@ -205,7 +235,20 @@ func support_text(id: String, tier: int) -> String:
 		"lasting": text = "Lasts %d%% longer." % value
 		"ready": text = "You wait %d%% less before you can use it again." % value
 		"horde": text = "One more minion at the same time. Each deals %d%% less damage." % value
-		"chain": text = "Chains to %d more monster%s." % [value, "" if value == 1 else "s"]
+		"chain": text = "Jumps on to %d more monster%s. An arrow deals %d%% less damage after each jump." % [value, "" if value == 1 else "s", roundi(Tuning.support_chain_less * 100)]
+		"armament": text = "Deals %d%% more fire, cold and lightning damage." % value
+		"infuse_shock": text = "Deals %d%% more lightning damage, and shocks are 25%% stronger. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
+		"infuse_cold": text = "Deals %d%% more cold damage, and freezes last 25%% longer. Other elements deal %d%% less." % [value, roundi(Tuning.support_infuse_less * 100)]
+		"expose_shock": text = "Monsters it hits take %d%% more lightning damage from you for %d seconds." % [value, roundi(Tuning.support_expose_time)]
+		"comorbid": text = "Every hit adds a second poison with %d%% of the strength." % value
+		"plague": text = "Monsters it poisons burst when they die, and deal %d%% of their full health to all others around them." % value
+		"corrosion": text = "Each hit makes the monster take %s%% more physical and poison damage from you, up to %d times." % [String.num(support_value(id, tier), 1).trim_suffix(".0"), Tuning.support_corrosion_most]
+		"glaciation": text = "Freezes monsters %d%% faster." % value
+		"bitefrost": text = "Deals %d%% more damage to a frozen monster, but that ends the freeze." % value
+		"window": text = "The golden moment is %d%% longer, and letting go in it deals %d%% more damage." % [roundi((Tuning.support_window_longer - 1.0) * 100), value]
+		"supercrit": text = "Critical hits deal %d%% more damage, but your critical chance is halved. A certain critical hit stays certain." % value
+		"close": text = "Deals up to %d%% more damage the closer you are. Nothing from %d metres on." % [value, Tuning.support_close_range[1]]
+		"ambush": text = "Deals %d%% more damage to monsters with full health, with %d%% more critical chance." % [value, value]
 	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
 	return text + (" Costs %d%% more mana." % extra_cost if extra_cost > 0 else "")
 
@@ -654,6 +697,8 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"ticks": 1, "every": 0.5, "delay": 0.0, "again": 0.0, "again_wait": 0.6, "steps": 1, "ahead": 0.0, "ring_of": 0,
 	"reach": 2.8, "angle": 100.0, "targets": 99, "splash": 0.0, "windup": 0.07,
 	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0,
+	"strong_crit": 0.0, "crit_part": 1.0, "sure": false, "close": 0.0, "ambush": 0.0, "thaw": 0.0, "expose": 0.0, "twice": 0.0, "plague": 0.0, "corrode": 0.0,
+	"charge": false, "window": 0.0, "in_time": 0.0, "shatter": 0.0, "cone": 0.0, "cone_part": 0.0, "pulse": 0.0, "pulse_wait": 0.35, "boom": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
@@ -683,6 +728,9 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	var faster: float = 1.0 + Gear.total("cast_speed") / 100.0
 	stats.time /= faster
 	var more: float = 1.0 + Tuning.damage_per_gem_level * (level - 1)
+	var elements := 1.0      # Primal Armament
+	var infused := {}         # element -> more damage, from the infusions
+	stats.window = Tuning.snipe_window if stats.charge else 0.0
 	for i: int in gem.supports.size():
 		var id: String = gem.supports[i]
 		if id == "":
@@ -719,14 +767,40 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 			"pierce": stats.pierce += int(value)
 			"homing": stats.homing = value
 			"burn": stats.burn = part
-			"chain": stats.jumps += int(value)
-			"lasting": stats.life *= 1.0 + part
+			"chain":
+				if info.form == "shot":
+					stats.ricochet += int(value)
+				else:
+					stats.jumps += int(value)
+			"armament": elements *= 1.0 + part
+			"infuse_shock", "infuse_cold": infused[id.trim_prefix("infuse_")] = part
+			"expose_shock": stats.expose = part
+			"comorbid": stats.twice = part
+			"plague": stats.plague = part
+			"corrosion": stats.corrode = part
+			"glaciation": stats.power *= 1.0 + part
+			"bitefrost": stats.thaw = part
+			"window":
+				stats.window *= Tuning.support_window_longer
+				stats.in_time = part
+			"supercrit":
+				stats.strong_crit += value
+				stats.crit_part *= 0.5
+			"close": stats.close = part
+			"ambush": stats.ambush = part
+			"lasting":
+				stats.life *= 1.0 + part
+				if stats.look == "gas":
+					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
 			"horde":
 				stats.most += 1
 				more *= 1.0 - part
 	stats.extra = _added(1.0 + (Gear.total("spell") + Gear.total(element if element != "" else "phys")) / 100.0, "spell")
+	_infuse(stats, elements, infused)
 	more *= Passives.damage_factor(true, element)
+	if element != "":
+		more *= elements * (1.0 + infused.get(element, 0.0))
 	stats.mana *= 1.0 - Gear.total("mana_cheap") / 100.0
 	stats.wait /= 1.0 + Gear.total("ready") / 100.0
 	_add_tree(stats)
@@ -749,6 +823,23 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	stats.percent *= more
 	stats.damage *= more
 	return stats
+
+
+## The added elements too. They are saved as a part of the main damage, so what makes that stronger must not count twice.
+func _infuse(stats: Dictionary, elements: float, infused: Dictionary) -> void:
+	if elements == 1.0 and infused.is_empty():
+		return
+	var main: float = elements * (1.0 + infused.get(stats.element, 0.0)) if stats.element != "" else 1.0
+	for other: String in infused:
+		stats.boost *= 1.25 if other == stats.element else 1.0
+		for kind: String in stats.extra:
+			if kind != other:
+				stats.extra[kind][0] *= 1.0 - Tuning.support_infuse_less
+		if other != stats.element:
+			var old: Array = stats.extra.get(other, [0.0, 1.0, 1.0])
+			stats.extra[other] = [old[0] + infused[other], old[1], old[2] * 1.25]
+	for kind: String in stats.extra:
+		stats.extra[kind][0] *= elements / main
 
 
 ## What gear and tree add to the damage of skills. Physical counts for skills without an element.
@@ -786,7 +877,7 @@ func _add_tree(stats: Dictionary) -> void:
 	stats.reach *= 1.0 + Gear.total("reach") / 100.0
 	if stats.element != "":
 		stats.power *= 1.0 + Gear.total("build_" + stats.element) / 100.0
-		stats.boost = Passives.ailment_strength(stats.element)
+		stats.boost *= Passives.ailment_strength(stats.element)
 	if stats.form == "shot":
 		stats.projectiles += int(Gear.total("shots"))
 		stats.ricochet += int(Gear.total("ricochet"))

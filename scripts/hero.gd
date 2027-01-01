@@ -4,6 +4,7 @@ extends CharacterBody3D
 
 const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
+const LightningRod := preload("res://scripts/lightning_rod.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
@@ -47,6 +48,8 @@ var _slash: MeshInstance3D
 var _slash_material: StandardMaterial3D
 var _attack_left := 0.0       # time until the next swing is allowed
 var _windup_left := -1.0      # time until the current swing lands, -1 = none
+var _draw := {}               # Snipe: the bow is being drawn
+var _draw_ring: MeshInstance3D
 # One entry per ability bar slot:
 var _click_left: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]   # remembers a press made slightly too early
 var _held: Array[bool] = [false, false, false, false, false]
@@ -135,6 +138,12 @@ func _physics_process(delta: float) -> void:
 		return
 	_move(delta)
 
+	if not _draw.is_empty():
+		if Net.menu_open != "":
+			_stop_drawing()
+		else:
+			_keep_drawing(delta)
+		return
 	if _attack_left <= 0.0:
 		_update_aim()
 		if Net.menu_open == "":
@@ -265,6 +274,10 @@ func show_action(action: String, stats: Dictionary, way: Vector3) -> void:
 			Effects.dust(get_parent(), global_position, 10)
 		"spawn": _make(stats, stats.at, way)
 		"hop": _start_hop(stats.time, stats.high)
+		"burned":
+			for cloud: Node3D in get_tree().get_nodes_in_group("gas"):
+				if not cloud.mine and cloud.global_position.distance_to(stats.at) < 0.5:
+					cloud._left = 0
 		_: _release(action, stats)
 
 
@@ -321,9 +334,64 @@ func _use_skills() -> void:
 		_pay(skill)
 		if Skills.is_basic(skill):
 			_attack()
+		elif Tuning.skills[skill].get("charge", false):
+			_start_draw(skill, slot)
 		else:
 			_cast(skill)
 		return
+
+
+# --- Snipe: hold, and let go at the right moment ---
+
+func _start_draw(skill: String, slot: int) -> void:
+	var stats := Gems.spell_stats(skill)
+	_draw = {"skill": skill, "slot": slot, "time": 0.0, "need": stats.time, "window": stats.window, "stats": stats, "told": false}
+	_point_weapon(stats.time + 3.0)
+	Sound.play("shade")
+	if _draw_ring == null:
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.9
+		torus.outer_radius = 1.0
+		_draw_ring = MeshInstance3D.new()
+		_draw_ring.mesh = torus
+		_draw_ring.position.y = 0.1
+		_draw_ring.material_override = Effects._see_through(Color.WHITE)
+		_draw_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_draw_ring)
+
+
+func _keep_drawing(delta: float) -> void:
+	_draw.time += delta
+	_update_aim()
+	var done: float = minf(_draw.time / _draw.need, 1.0)
+	var golden: bool = _draw.time >= _draw.need and _draw.time < _draw.need + _draw.window
+	_draw_ring.visible = true
+	_draw_ring.scale = Vector3.ONE * lerpf(2.6, 0.95, done)
+	_draw_ring.material_override.albedo_color = Color(2.4, 1.7, 0.4, 1.0) if golden else (Color(0.95, 1.0, 0.7, 0.25 + 0.5 * done) if done < 1.0 else Color(0.8, 0.85, 0.7, 0.6))
+	if golden and not _draw.told:
+		_draw.told = true
+		Sound.play("socket")
+		Effects.wave(get_parent(), global_position, 1.8, Color(2.2, 1.6, 0.4, 0.95), 0.2)
+	if _held[_draw.slot]:
+		return
+	var changes := {"damage": _draw.stats.damage * lerpf(Tuning.snipe_early, 1.0, done)}
+	if golden:
+		changes = {"damage": _draw.stats.damage * (1.0 + _draw.stats.in_time), "sure": true, "shatter": Tuning.snipe_shatter}
+		Effects.burst(get_parent(), _hand_spot(), Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.1, 0.0), 14, 6.0, 0.14, 0.35)
+	var skill: String = _draw.skill
+	_stop_drawing()
+	_cast(skill, changes)
+	_attack_left = 0.18
+
+
+func _stop_drawing() -> void:
+	_draw = {}
+	_draw_ring.visible = false
+
+
+## A gas cloud of the own hero burned: the copies on the other computers go too.
+func end_cloud(cloud: Node3D) -> void:
+	Net.hero_does("burned", {"at": cloud.global_position}, _aim)
 
 
 ## With the legendary Blood Oath skills cost health.
@@ -515,9 +583,10 @@ func _attack() -> void:
 		Passives.attacked()
 
 
-func _cast(spell: String) -> void:
+func _cast(spell: String, changes := {}) -> void:
 	Gems.note_element(spell)
 	var stats := Gems.spell_stats(spell)
+	stats.merge(changes, true)
 	stats.spot = _reachable(_aim_spot, stats.range)
 	_attack_left = stats.time
 	Skills.start_wait(spell, stats.wait)
@@ -566,7 +635,7 @@ func _release(skill: String, stats: Dictionary) -> void:
 	match stats.form:
 		"buff": _show_shout(skill, stats)
 		"move": pass
-		"ring", "comet", "area":
+		"ring", "comet", "area", "rod":
 			var middle: Vector3 = chest if stats.form == "ring" else stats.spot
 			if stats.ahead > 0.0:
 				middle = _before_wall(global_position, _aim * stats.ahead)
@@ -586,7 +655,7 @@ func spawn(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 	_make(stats, spot, way, ignore)
 
 
-## The same with the support Side Blasts.
+## The same with the support Spell Cascade.
 func spawn_all(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null) -> void:
 	if stats.cascade and stats.ring_of == 0:
 		for place in _blast_places(stats, spot):
@@ -614,9 +683,9 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 					places.append(_before_wall(spot, way.rotated(Vector3.UP, TAU * i / stats.ring_of) * stats.blast * 1.3))
 			for place in places:
 				var area := AreaHit.new()
-				if stats.depth == 0 and stats.look in ["grenade", "cloud"]:
+				if stats.depth == 0 and stats.look in ["grenade", "cloud", "gas"]:
 					area.from = _hand_spot()
-				area.ignore = ignore if stats.look != "cloud" and stats.look != "burning" else null
+				area.ignore = ignore if not stats.look in ["cloud", "gas", "burning"] else null
 				_add(area, stats, place)
 		"line":
 			for k: int in stats.steps:
@@ -627,6 +696,13 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 				var part := stats.duplicate()
 				part.delay = 0.08 + k * 0.05
 				_add(AreaHit.new(), part, place)
+		"rod":
+			var rods := get_tree().get_nodes_in_group("rods").filter(func(one: Node3D) -> bool: return one.owner_hero == self)
+			if rods.size() >= stats.most:
+				rods[0].go()
+			var rod := LightningRod.new()
+			rod.owner_hero = self
+			_add(rod, stats, spot)
 		"minion": _call_minions(stats, spot)
 		"none": pass
 
@@ -833,13 +909,17 @@ func _leave_prints() -> void:
 		_last_print = global_position
 
 
-## Where the blasts of one cast go: one, or three with Side Blasts.
+## Where the blasts of one cast go: one, or more with Spell Cascade and Scattershot.
 func _blast_places(stats: Dictionary, middle: Vector3) -> Array[Vector3]:
 	var places: Array[Vector3] = [middle]
 	if stats.cascade:
 		var side: Vector3 = _aim.cross(Vector3.UP) * stats.blast * 1.4
 		for way: Vector3 in [side, -side]:
 			places.append(_before_wall(middle, way))
+	elif stats.projectiles > 1 and stats.form in ["area", "rod"]:   # Scattershot: close together around the spot
+		places.clear()
+		for i: int in stats.projectiles:
+			places.append(_before_wall(middle, _aim.rotated(Vector3.UP, TAU * i / stats.projectiles) * stats.blast * (0.45 if stats.form == "rod" else 0.75)))
 	return places
 
 
@@ -929,6 +1009,8 @@ func _second_life() -> void:
 ## Rolls where you walk, or where you aim when standing still.
 ## It cancels a swing, and passes through monsters so you never get trapped.
 func _start_roll() -> void:
+	if not _draw.is_empty():
+		_stop_drawing()
 	Passives.rolled_at = Time.get_ticks_msec()
 	Sound.play("roll")
 	Effects.dust(get_parent(), global_position, 10)
@@ -987,7 +1069,7 @@ func _walk_wish() -> Vector3:
 
 func _move(delta: float) -> void:
 	var speed: float = walk_speed()
-	if _attack_left > 0.0:
+	if _attack_left > 0.0 or not _draw.is_empty():
 		speed *= Tuning.attack_move_factor
 	velocity = velocity.move_toward(_walk_wish() * speed, Tuning.hero_acceleration * delta)
 	move_and_slide()

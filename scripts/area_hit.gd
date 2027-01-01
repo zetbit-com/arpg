@@ -26,12 +26,15 @@ func _ready() -> void:
 	_left = stats.ticks
 	if stats.delay >= 0.3:
 		_show_ring()
-	if stats.look in ["grenade", "cloud"] and from != Vector3.ZERO:
+	if stats.look in ["grenade", "cloud", "gas"] and from != Vector3.ZERO:
 		_thrown = Node3D.new()
 		add_child(_thrown)
 		if stats.look == "grenade":
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.25, 0.25, 0.28)))
 			Shapes.part(_thrown, "ball", Vector3(0, 0.2, 0), Vector3.ONE * 0.08, Shapes.paint(Color(2.0, 0.9, 0.2), true))
+		elif stats.look == "gas":   # an arrow with a green head
+			Shapes.part(_thrown, "stick", Vector3.ZERO, Vector3(0.04, 0.5, 0.04), Shapes.paint(Color(0.55, 0.4, 0.25)), Vector3(90, 0, 0))
+			Shapes.part(_thrown, "ball", Vector3(0, 0, -0.5), Vector3.ONE * 0.16, Shapes.paint(Color(0.9, 1.6, 0.3), true))
 		else:
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.45, 0.9, 0.25)))
 			Shapes.part(_thrown, "stick", Vector3(0, 0.2, 0), Vector3(0.07, 0.1, 0.07), Shapes.paint(Color(0.8, 0.85, 0.8)))
@@ -49,6 +52,12 @@ func _physics_process(delta: float) -> void:
 		_thrown = null
 	if _ring and stats.ticks == 1:
 		_ring.visible = false
+	if stats.look == "gas" and _left <= 0:   # burned
+		set_physics_process(false)
+		if _cloud:
+			Effects.let_go(_cloud, get_parent())
+		queue_free()
+		return
 	_hit()
 	_left -= 1
 	if _left > 0:
@@ -74,6 +83,20 @@ func _fly() -> void:
 	var done := clampf(1.0 - _wait / _all, 0.0, 1.0)
 	_thrown.global_position = from.lerp(global_position, done) + Vector3.UP * sin(done * PI) * 3.2
 	_thrown.rotation = Vector3(done * 9.0, done * 5.0, 0)
+	if stats.look == "gas":   # the point of the arrow leads
+		var way := global_position - from
+		_thrown.rotation = Vector3(lerpf(0.8, -0.9, done), atan2(-way.x, -way.z), 0)
+
+
+## Fire reached the gas: all of it explodes at once.
+func light_up() -> void:
+	if not mine or stats.boom <= 0.0 or _cloud == null or _left <= 0:
+		return
+	_left = 0
+	remove_from_group("gas")
+	Triggers._later(stats, "boom", "fire", stats.damage / Tuning.skills.gas.damage * stats.boom, stats.blast * 1.15, global_position)
+	Net.local_hero.end_cloud(self)
+	_wait = 0.1
 
 
 func _hit() -> void:
@@ -94,6 +117,8 @@ func _hit() -> void:
 			if stats.chased.has(enemy.get_instance_id()):
 				continue
 			stats.chased.append(enemy.get_instance_id())
+		if stats.boom > 0.0 and enemy.ailments.is_burning():
+			light_up.call_deferred()
 		Triggers.strike(enemy, stats, gap.normalized() * stats.knockback)
 		shake = true
 	if shake and stats.ticks == 1:
@@ -144,8 +169,15 @@ func _show() -> void:
 			for i in 6:
 				var spot := here + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * sqrt(randf()) * wide
 				_falling_arrow(world, spot)
-		"cloud":
+		"plague":
+			Sound.play("poison")
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.75, 1.0, 0.3), Color(0.35, 0.6, 0.1, 0.0), 22, 8.0, 0.26, 0.6, 6.0)
+			Effects.wave(world, here, wide, Color(0.8, 1.5, 0.35, 0.95), 0.3)
+			Effects.mark(world, here, wide * 0.8, Color(0.3, 0.5, 0.1, 0.5), 2.0)
+		"cloud", "gas":
 			if _cloud == null:
+				if stats.look == "gas":
+					add_to_group("gas")
 				Sound.play("glass")
 				Sound.play("poison")
 				_cloud = Effects.trail(self, Color(0.55, 0.95, 0.25, 0.32), Color(0.25, 0.5, 0.1, 0.0), int(14 * wide), 0.75, 1.3, 0.6)

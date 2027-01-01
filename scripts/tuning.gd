@@ -118,6 +118,18 @@ var support_extra_projectiles: int
 var support_echo_delay: float
 var support_storm_time: float
 var support_zenith_mana: float
+var snipe_window: float
+var support_window_longer: float
+var snipe_early: float
+var snipe_shatter: float
+var snipe_shatter_size: float
+var support_chain_less: float
+var support_infuse_less: float
+var support_expose_time: float
+var support_corrosion_most: int
+var support_corrosion_time: float
+var support_plague_size: float
+var support_close_range: Array
 
 # Skills
 var basics: Dictionary

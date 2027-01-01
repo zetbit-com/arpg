@@ -68,11 +68,21 @@ better graphics and sound.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
 - Planned classes by weapon (owner): sword, staff (Mage), bow, crossbow, dagger, sceptre (summoner).
-- Classes (all six work): Mage (staff), Warrior (sword), Ranger (bow), Hunter (crossbow), Assassin (dagger), Summoner (sceptre). `classes` in `game.cfg`: first weapon, color, small bonus.
+- Classes (all six work): Sorceress (staff), Duelist (sword), Ranger (bow), Mercenary (crossbow), Shadow (dagger), Witch (sceptre). `classes` in `game.cfg`: first weapon, color, small bonus.
   Owner's pattern: every class has at least one skill for a single target, one area, one buff and one movement skill (`role` in `skill_list.gd`). Inspiration is Path of Exile 2, with our own names.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
+
+## Skills and classes like Path of Exile 2 (owner asked for this on 2027-01-01, in progress)
+- `docs/skills_of_poe2.md` is the owner's list: 45 skills and 90 supports that replace the old ones. One weapon at a time, he tries each one before the next. Names exactly as in the list (this is his exception to "original names"); art and story stay our own.
+- The movement skills and buffs we have stay next to the new ones.
+- Classes match Path of Exile 2 one to one (10 of them): Sorceress (staff), Witch (sceptre), Shadow (dagger), Duelist (sword), Mercenary (crossbow), Ranger (bow) exist. Still to come: Warrior (mace), Huntress (spear), Monk (quarterstaff), Druid (talisman).
+  The ids in code and saves stay the old ones: mage = Sorceress, summoner = Witch, assassin = Shadow, warrior = DUELIST, hunter = Mercenary. The new Warrior needs another id (use "smith").
+- Done: bow. Next: crossbow, then the others. When all are done, remove the old supports that no skill uses (damage, zenith, storm, cheap, homing, burn, horde) and let their gems become new ones.
+- How: a skill is an entry in `SKILLS` (`best`: the first so many supports are the five of the list and get a star; after them others that make sense), numbers in `game.cfg`. Old ids go into `OLD_SKILLS`, `Gems._replace_old` also changes supports that no longer fit. Supports: name and color in `SUPPORTS`, numbers in `supports`, effect in `spell_stats`, text in `support_text`, picture in `_draw_support`. Effects on a hit are in `Triggers.strike`.
+- Bow: `lightning_rod.gd` (group "rods", answers other lightning), gas = `area_hit.gd` with look "gas" (group "gas", `light_up` when fire or a burning monster touches it), Ice Shot `_ice_cone` in `fireball.gd`, Snipe is held and let go (`charge`, `_start_draw` in `hero.gd`).
+- Numbers of the real game: the owner found https://repoe-fork.github.io/poe2/ (skill_gems.json, skills.json). The shell cannot download it; ask him to save the files into `.godot/poe2/`.
 
 ## Decisions
 - Godot is `C:\bin\godot\Godot_v4.8-stable_win64.exe`. Use only 4.8 syntax. The owner starts the game with `play.bat`.

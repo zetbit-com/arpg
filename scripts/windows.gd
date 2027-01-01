@@ -738,10 +738,17 @@ func _list_supports(list: VBoxContainer) -> void:
 		row.add_theme_constant_override("separation", 8)
 		panel.add_child(row)
 		row.add_child(_tier_badge(row_tier))
+		var tiles := GridContainer.new()   # five next to each other, more would be behind the bag
+		tiles.columns = 5
+		tiles.add_theme_constant_override("h_separation", 8)
+		tiles.add_theme_constant_override("v_separation", 8)
+		row.add_child(tiles)
 		for id: String in ids:
-			row.add_child(_support_tile(id, tier))
+			tiles.add_child(_support_tile(id, tier))
 	if Gems.SKILLS[_cut_for].supports.any(func(id: String) -> bool: return Tuning.supports[id].from < tier):
 		list.add_child(_text("Better gems unlock more supports.", 16, GREY))
+	if Gems.SKILLS[_cut_for].has("best"):
+		list.add_child(_text("The star marks the most popular ones in Path of Exile 2.", 16, GREY))
 	list.add_child(_back_button("Back", 200, func() -> void:
 		_cut_for = ""
 		_rebuild.call_deferred()))
@@ -768,7 +775,14 @@ func _support_tile(id: String, tier: int) -> Button:
 	var tile := _square(104)
 	tile.custom_minimum_size.x = 140
 	var color: Color = Gems.SUPPORTS[id].color
-	tile.draw.connect(func() -> void: _draw_support(tile, id, Vector2(70, 34), 25.0))
+	var popular: bool = Gems.SKILLS[_cut_for].supports.find(id) < Gems.SKILLS[_cut_for].get("best", 0)
+	tile.draw.connect(func() -> void:
+		_draw_support(tile, id, Vector2(70, 34), 25.0)
+		if popular:
+			var star := PackedVector2Array()
+			for i in 10:
+				star.append(Vector2(122, 18) + Vector2.UP.rotated(TAU * i / 10.0) * (9.0 if i % 2 == 0 else 4.0))
+			tile.draw_colored_polygon(star, Color(1.0, 0.82, 0.35)))
 	var note := ""
 	var last := ["Click to make it. It goes to your bag." if full else "Click to make it.", GREY]
 	match result:
@@ -1974,6 +1988,58 @@ func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
 		"ready":   # an arrow around
 			on.draw_arc(c, 0.5 * r, -PI * 0.3, PI * 1.35, 20, ink, wide, true)
 			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -0.65) * r, c + Vector2(0.6, -0.55) * r, c + Vector2(0.28, -0.1) * r]), ink)
+		"armament":   # three rising points
+			for x: float in [-0.42, 0.0, 0.42]:
+				line.call([Vector2(x, 0.5), Vector2(x, -0.3 - 0.3 * float(x == 0.0))])
+				dot.call(x, -0.35 - 0.3 * float(x == 0.0), 0.16)
+		"infuse_shock":   # a bolt in a ring
+			ring.call(0.0, 0.0, 0.68)
+			line.call([Vector2(0.15, -0.5), Vector2(-0.2, 0.05), Vector2(0.2, 0.0), Vector2(-0.12, 0.5)])
+		"infuse_cold":   # a flake in a ring
+			ring.call(0.0, 0.0, 0.68)
+			for i in 3:
+				var way := Vector2.UP.rotated(i * PI / 3.0) * 0.48
+				line.call([way, -way])
+		"expose_shock":   # an open shield and a bolt
+			line.call([Vector2(-0.1, -0.6), Vector2(-0.55, -0.4), Vector2(-0.45, 0.25), Vector2(-0.1, 0.6)])
+			line.call([Vector2(0.45, -0.55), Vector2(0.15, 0.0), Vector2(0.5, 0.0), Vector2(0.2, 0.55)])
+		"comorbid":   # two drops
+			for x: float in [-0.3, 0.3]:
+				dot.call(x, 0.2, 0.25)
+				on.draw_colored_polygon(PackedVector2Array([c + Vector2(x, -0.5) * r, c + Vector2(x + 0.23, 0.12) * r, c + Vector2(x - 0.23, 0.12) * r]), ink)
+		"plague":   # a burst
+			dot.call(0.0, 0.0, 0.26)
+			for i in 6:
+				var way := Vector2.UP.rotated(i * TAU / 6.0)
+				line.call([way * 0.4, way * 0.58])
+				dot.call(way.x * 0.64, way.y * 0.64, 0.1)
+		"corrosion":   # a shield with a hole
+			line.call([Vector2(0.0, -0.6), Vector2(0.5, -0.4), Vector2(0.4, 0.2), Vector2(0.0, 0.62), Vector2(-0.4, 0.2), Vector2(-0.5, -0.4), Vector2(0.0, -0.6)])
+			dot.call(0.1, -0.05, 0.2)
+		"glaciation":   # a cut ice stone
+			line.call([Vector2(0.0, -0.65), Vector2(0.42, -0.15), Vector2(0.25, 0.6), Vector2(-0.25, 0.6), Vector2(-0.42, -0.15), Vector2(0.0, -0.65)])
+			line.call([Vector2(-0.42, -0.15), Vector2(0.0, 0.05), Vector2(0.42, -0.15)])
+			line.call([Vector2(0.0, 0.05), Vector2(0.0, 0.6)])
+		"bitefrost":   # two rows of teeth
+			for side: float in [-1.0, 1.0]:
+				line.call([Vector2(-0.55, 0.5 * side), Vector2(-0.35, 0.05 * side), Vector2(-0.15, 0.5 * side), Vector2(0.0, 0.05 * side), Vector2(0.15, 0.5 * side), Vector2(0.35, 0.05 * side), Vector2(0.55, 0.5 * side)])
+		"window":   # a clock
+			ring.call(0.0, 0.0, 0.58)
+			line.call([Vector2(0.0, -0.38), Vector2.ZERO, Vector2(0.28, 0.14)])
+		"supercrit":   # a cross hair
+			ring.call(0.0, 0.0, 0.38)
+			for i in 4:
+				var way := Vector2.UP.rotated(i * PI / 2.0)
+				line.call([way * 0.2, way * 0.68])
+		"close":   # two arrows that meet
+			line.call([Vector2(-0.65, 0), Vector2(-0.12, 0)])
+			line.call([Vector2(-0.34, -0.24), Vector2(-0.1, 0), Vector2(-0.34, 0.24)])
+			line.call([Vector2(0.65, 0), Vector2(0.12, 0)])
+			line.call([Vector2(0.34, -0.24), Vector2(0.1, 0), Vector2(0.34, 0.24)])
+		"ambush":   # an eye
+			on.draw_arc(c + Vector2(0, 0.35) * r, 0.68 * r, -PI * 0.83, -PI * 0.17, 20, ink, wide, true)
+			on.draw_arc(c + Vector2(0, -0.35) * r, 0.68 * r, PI * 0.17, PI * 0.83, 20, ink, wide, true)
+			dot.call(0.0, 0.0, 0.19)
 		"horde":   # three heads
 			dot.call(0.0, -0.3, 0.26)
 			dot.call(-0.38, 0.3, 0.22)

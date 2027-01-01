@@ -328,6 +328,13 @@ func freeze(time: float) -> bool:
 	return true
 
 
+## A skill breaks the ice.
+func thaw() -> void:
+	if Net.is_client():
+		Net.send_thaw(self)
+	_frozen_left = 0.0
+
+
 func is_frozen() -> bool:
 	return _frozen_left > 0.0
 

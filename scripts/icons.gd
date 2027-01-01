@@ -219,9 +219,25 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 			_arrow(on, c, r, Vector2(0.98, 0), Vector2.RIGHT, 1.9, 0.12, Color(1.0, 1.0, 0.7))
 			for x: float in [-0.35, 0.15]:
 				on.draw_arc(c + Vector2(x, 0) * r, r * 0.42, -PI * 0.42, PI * 0.42, 14, Color(1, 1, 0.8, 0.85), r * 0.08, true)
-		"rain":
-			for i in 4:
-				_arrow(on, c, r, Vector2(-0.6 + i * 0.42, 0.75 - (i % 2) * 0.45), Vector2(-0.2, 0.98), 1.05, 0.07, steel)
+		"rod":
+			_bar(on, c, r, Vector2(0.05, 0.85), Vector2(-0.05, -0.55), 0.13, Color(0.50, 0.46, 0.60))
+			for y: float in [-0.35, -0.1, 0.15]:
+				_bar(on, c, r, Vector2(-0.2, y), Vector2(0.2, y), 0.08, gold)
+			for side: float in [-1.0, 1.0]:
+				_shape(on, c, r, [[0.1 * side, -0.72], [0.55 * side, -0.55], [0.42 * side, -0.25], [0.92 * side, 0.1], [0.3 * side, -0.12], [0.42 * side, -0.42]], Color(0.85, 0.82, 1.0))
+			_dot(on, c, r, Vector2(-0.05, -0.68), 0.2, Color(0.95, 0.95, 1.0))
+		"gas":
+			for at: Array in [[Vector2(-0.45, 0.35), 0.38], [Vector2(0.4, 0.4), 0.42], [Vector2(0.0, 0.1), 0.45]]:
+				_dot(on, c, r, at[0], at[1], Color(0.50, 0.80, 0.22))
+			for at: Array in [[Vector2(-0.45, 0.35), 0.3], [Vector2(0.4, 0.4), 0.34], [Vector2(0.0, 0.1), 0.38]]:
+				on.draw_circle(c + at[0] * r, at[1] * r, Color(0.66, 0.92, 0.32), true, -1.0, true)
+			_arrow(on, c, r, Vector2(0.05, 0.15), Vector2(0.5, 0.866), 1.2, 0.09, Color(0.85, 1.0, 0.5))
+		"ice":
+			for turn: float in [-0.5, 0.0, 0.5]:
+				var way := up.rotated(turn)
+				var side := way.orthogonal() * 0.14
+				_shape(on, c, r, [_xy(way * 1.15), _xy(way * 0.25 + side), _xy(way * 0.25 - side)], Color(0.72, 0.94, 1.0))
+			_arrow(on, c, r, Vector2(0.12, -0.12), up, 1.25, 0.1, Color(0.95, 1.0, 1.0))
 		"static":
 			_arrow(on, c, r, up * 0.7, up, 1.5, 0.1, Color(0.8, 0.78, 1.0))
 			_shape(on, c, r, [[0.35, -0.95], [0.98, -0.95], [0.7, -0.5], [0.95, -0.42], [0.35, 0.3], [0.52, -0.22], [0.3, -0.3]], Color(0.85, 0.82, 1.0))
