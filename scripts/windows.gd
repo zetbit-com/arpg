@@ -14,6 +14,8 @@ const CELL := 48.0
 const COLUMNS := 10
 const BAG_WIDTH := 590.0
 const GREY := Color(0.62, 0.62, 0.67)
+const TABS := {"gear": "Gear", "gems": "Gems", "special": "Special"}
+const GEM_FILTERS := {"all": "All", "skill": "Skills", "support": "Supports", "uncut": "Uncut"}
 
 var hero: Node3D
 var tooltip: Control
@@ -31,6 +33,9 @@ var _marked := {}             # bag slots chosen for it
 var _tree: Control
 var _left: PanelContainer
 var _right: PanelContainer
+var _tab := "gear"            # of the bag
+var _gem_filter := "all"
+var _bag_scroll := 0
 var _dragged := {}             # what the mouse is carrying
 var _hover: PanelContainer     # details of the item under the mouse
 var _pin: PanelContainer       # the same for the selected item, with buttons or the crafting menu
@@ -78,6 +83,9 @@ func _open(page: String) -> void:
 	_selected = null
 	_craft_item = {}
 	_craft_result = {}
+	if page in ["gems", "gear"] and page != _page:
+		_tab = page
+		_bag_scroll = 0
 	_page = page
 	if page == "stash":
 		Stash.open()
@@ -802,50 +810,242 @@ func _make_choice(text: String, color: Color, off: bool, action: Callable) -> Bu
 
 # --- Right side: the bag ---
 
+## The bag has three tabs. Gear has its fixed places. Gems and special things are sorted by themselves into groups.
 func _fill_bag(list: VBoxContainer) -> void:
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	list.add_child(tabs)
+	for id: String in TABS:
+		var count := Gems.bag.filter(func(item: Dictionary) -> bool: return not item.is_empty() and _tab_of(item) == id).size()
+		var tab := _tab_button("%s  %d" % [TABS[id], count], id == _tab, 128)
+		tab.pressed.connect(_show_tab.bind(id))
+		tab.mouse_entered.connect(func() -> void:   # carrying something over a tab opens it
+			if get_viewport().gui_is_dragging():
+				_show_tab(id))
+		_can_drag(tab, "anywhere", id, {})
+		tabs.add_child(tab)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(space)
+	if _page == "stash":
+		_action(tabs, "Equipment (C)", _open.bind("gear"))
+	else:
+		_action(tabs, "Stash", _open.bind("stash"))
+	match _tab:
+		"gear": _fill_gear_tab(list)
+		"gems": _fill_gem_tab(list)
+		"special": _fill_special_tab(list)
+
+
+func _tab_of(item: Dictionary) -> String:
+	match item.kind:
+		"gear": return "gear"
+		"tool", "jewel", "orb": return "special"
+	return "gems"
+
+
+func _show_tab(id: String) -> void:
+	if _tab == id:
+		return
+	_tab = id
+	_bag_scroll = 0
+	_recycling = false
+	_marked = {}
+	_rebuild.call_deferred()
+
+
+func _fill_gear_tab(list: VBoxContainer) -> void:
 	var grid := _bag_grid(list)
+	for i in Gems.GEAR_SLOTS:
+		grid.add_child(_bag_cell(i))
 	var tools := HBoxContainer.new()
 	tools.add_theme_constant_override("separation", 6)
 	list.add_child(tools)
 	_fill_recycling(tools)
-	list.add_child(_text("Gems", 17, Color(0.62, 0.82, 0.95)))
-	var gems := _bag_grid(list)
-	var hint := _text("Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling \
-			else "Right click, or drag it: put it into the stash.\nDrag it out of the windows to throw it away." if _page == "stash" else "Left click: options and crafting.   Right click: use or wear.\nDrag items to move them. Drag them out to throw them away.", 16, GREY)
+	_bag_hint(list, "Choose a quality, or click single items. Then press Recycle.\nWorn items and gems are safe." if _recycling
+			else ("Right click, or drag it: put it into the stash.\nDrag it out of the windows to throw it away." if _page == "stash"
+			else "Left click: options and crafting.   Right click: wear.\nDrag items to move them. Drag them out to throw them away."))
+
+
+## Like in Path of Exile 2: one group for each level, the best on top, with the uncut gems first.
+func _fill_gem_tab(list: VBoxContainer) -> void:
+	var filters := HBoxContainer.new()
+	filters.add_theme_constant_override("separation", 6)
+	list.add_child(filters)
+	for id: String in GEM_FILTERS:
+		var button := _tab_button(GEM_FILTERS[id], id == _gem_filter, 141)
+		button.pressed.connect(func() -> void:
+			_gem_filter = id
+			_bag_scroll = 0
+			_rebuild.call_deferred())
+		filters.add_child(button)
+	var groups := {}   # order -> [title, color, bag slots]
+	for i in range(Gems.GEAR_SLOTS, Gems.bag.size()):
+		var item: Dictionary = Gems.bag[i]
+		if item.is_empty() or _tab_of(item) != "gems":
+			continue
+		var is_skill: bool = item.kind in ["skill", "raw_skill"]
+		var raw: bool = item.kind.begins_with("raw")
+		if (_gem_filter == "uncut" and not raw) or (_gem_filter == "skill" and (raw or not is_skill)) or (_gem_filter == "support" and (raw or is_skill)):
+			continue
+		# Skills have levels, the highest first. Supports have tiers, and there 1 is the best.
+		var order: int = -item.level if is_skill else 1000 + item.level
+		if not groups.has(order):
+			groups[order] = ["Skill gems  -  level %d" % item.level if is_skill else "Supports  -  tier %d" % item.level,
+					Color(0.62, 0.82, 0.95) if is_skill else Color(0.95, 0.80, 0.50), []]
+		groups[order][2].append(i)
+	var place := _bag_list(list)
+	var orders := groups.keys()
+	orders.sort()
+	for order: int in orders:
+		_bag_group(place, groups[order][0], groups[order][1], groups[order][2])
+	if groups.is_empty():
+		place.add_child(_text("No gems here." if _gem_filter != "all" else "No gems in the bag. Monsters, chests and bosses drop them.", 17, GREY))
+	_bag_hint(list, "Right click: cut it, or socket it.   Left click: options.\nOr drag it on a skill." if _page != "stash" else "Right click, or drag it: put it into the stash.")
+
+
+func _fill_special_tab(list: VBoxContainer) -> void:
+	var tools: Array[int] = []
+	var jewels := {}
+	for i in range(Gems.GEAR_SLOTS, Gems.bag.size()):
+		var item: Dictionary = Gems.bag[i]
+		if item.is_empty() or _tab_of(item) != "special":
+			continue
+		if item.kind == "jewel":
+			if not jewels.has(item.level):
+				jewels[item.level] = []
+			jewels[item.level].append(i)
+		else:
+			tools.append(i)
+	var place := _bag_list(list)
+	if not tools.is_empty():
+		_bag_group(place, "Crafting", Color(1.0, 0.72, 0.42), tools)
+	var tiers := jewels.keys()
+	tiers.sort()
+	for tier: int in tiers:
+		_bag_group(place, "Void Jewels  -  tier %d" % tier, Relics.JEWEL_COLOR.lightened(0.25), jewels[tier])
+	if tools.is_empty() and jewels.is_empty():
+		var nothing := _text("Nothing here yet. The chests of the events in the maps have it:\n\nThe Rift:  Void Chisels and Void Jewels, for sockets in your gear\nBlood Circle:  Blood Drops, for better stats\nSpectral Cat:  Cat's Eyes, for higher skill gems\n\nJeweler's Orbs for your skill gems come here too.", 17, GREY)
+		place.add_child(nothing)
+	_bag_hint(list, "Right click: use it on something you wear.   Left click: options.\nOr drag it on an item. Hold it over the Gear tab to reach your bag." if _page != "stash" else "Right click, or drag it: put it into the stash.")
+
+
+## Room for many groups, with a scroll bar.
+func _bag_list(list: VBoxContainer) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(BAG_WIDTH, 520)
+	list.add_child(scroll)
+	_can_drag(scroll, "anywhere", "", {})
+	var place := VBoxContainer.new()
+	place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	place.add_theme_constant_override("separation", 6)
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scroll.add_child(place)
+	scroll.get_v_scroll_bar().value_changed.connect(func(value: float) -> void: _bag_scroll = int(value))
+	_scroll_back.call_deferred(scroll, _bag_scroll)
+	return place
+
+
+## After something changed the list stays where it was.
+func _scroll_back(scroll: ScrollContainer, to: int) -> void:
+	await get_tree().process_frame
+	if is_instance_valid(scroll):
+		scroll.scroll_vertical = to
+
+
+## A title bar, and below it the things, in rows that are filled up with empty places.
+func _bag_group(place: VBoxContainer, title: String, color: Color, slots: Array) -> void:
+	var bar := PanelContainer.new()
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.14, 0.14, 0.17)
+	box.border_color = Color(0.30, 0.28, 0.24)
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(3)
+	box.content_margin_left = 10
+	bar.add_theme_stylebox_override("panel", box)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_child(_text(title, 16, color))
+	place.add_child(bar)
+	# Uncut first, then by name.
+	slots.sort_custom(func(a: int, b: int) -> bool:
+		var one: Dictionary = Gems.bag[a]
+		var two: Dictionary = Gems.bag[b]
+		if one.kind.begins_with("raw") != two.kind.begins_with("raw"):
+			return one.kind.begins_with("raw")
+		return Gems.item_name(one) + str(a) < Gems.item_name(two) + str(b))
+	var grid := _bag_grid(place)
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for slot: int in slots:
+		grid.add_child(_bag_cell(slot))
+	for i in posmod(-slots.size(), COLUMNS):
+		var empty := _square(CELL)
+		_gem_slot_look(empty)
+		empty.modulate.a = 0.45
+		_can_drag(empty, "anywhere", "", {})
+		grid.add_child(empty)
+
+
+func _bag_cell(i: int) -> Button:
+	var item: Dictionary = Gems.bag[i]
+	var button := _square(CELL) if item.is_empty() else _item_button(item, CELL)
+	_can_drag(button, "bag", i, item)
+	if i >= Gems.GEAR_SLOTS:
+		_gem_slot_look(button)
+	if item.is_empty():
+		return button
+	if item.count > 1:
+		_add_count(button, item.count)
+	button.mouse_entered.connect(_show_hover.bind(button, item, i))
+	button.mouse_exited.connect(_unhover)
+	if _recycling:
+		button.pressed.connect(_mark.bind(i))
+		button.gui_input.connect(_on_right_click.bind(_mark.bind(i)))
+		if _marked.has(i):
+			button.draw.connect(_draw_mark.bind(button))
+		return button
+	button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
+	button.pressed.connect(_select.bind(i, button))
+	if _selected is int and _selected == i:
+		_gold_border(button)
+	return button
+
+
+## The number of a stack, in the corner.
+func _add_count(button: Button, count: int) -> void:
+	var label := _text(str(count), 16)
+	label.add_theme_color_override("font_outline_color", Color(0.02, 0.02, 0.04))
+	label.add_theme_constant_override("outline_size", 7)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.offset_right = -4
+	label.offset_bottom = 1
+	button.add_child(label)
+
+
+func _bag_hint(list: VBoxContainer, text: String) -> void:
+	var hint := _text(text, 16, GREY)
 	hint.custom_minimum_size.x = BAG_WIDTH
 	list.add_child(hint)
-	for i in Gems.bag.size():
-		var item: Dictionary = Gems.bag[i]
-		var place := grid if i < Gems.GEAR_SLOTS else gems
-		if item.is_empty():
-			var empty := _square(CELL)
-			if i >= Gems.GEAR_SLOTS:
-				_gem_slot_look(empty)
-			_can_drag(empty, "bag", i, {})
-			place.add_child(empty)
-			continue
-		var button := _item_button(item, CELL)
-		if i >= Gems.GEAR_SLOTS:
-			_gem_slot_look(button)
-		if item.count > 1:
-			button.text = str(item.count)
-		button.mouse_entered.connect(_show_hover.bind(button, item, i))
-		button.mouse_exited.connect(_unhover)
-		if _recycling:
-			if item.kind == "gear":
-				button.pressed.connect(_mark.bind(i))
-				button.gui_input.connect(_on_right_click.bind(_mark.bind(i)))
-				if _marked.has(i):
-					button.draw.connect(_draw_mark.bind(button))
-			else:
-				button.modulate.a = 0.4
-		else:
-			_can_drag(button, "bag", i, item)
-			button.gui_input.connect(_on_right_click.bind(_use_item.bind(i)))
-			button.pressed.connect(_select.bind(i, button))
-			if _selected is int and _selected == i:
-				_gold_border(button)
-		place.add_child(button)
+
+
+func _tab_button(text: String, on: bool, wide: float) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size = Vector2(wide, 38)
+	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_color_override("font_color", Color(1.0, 0.90, 0.62) if on else Color(0.72, 0.70, 0.68))
+	for state: String in ["normal", "hover", "pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.30, 0.23, 0.12) if on else (Color(0.20, 0.19, 0.21) if state == "hover" else Color(0.13, 0.13, 0.15))
+		box.border_color = Color(0.85, 0.66, 0.32) if on else Color(0.33, 0.30, 0.26)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(4)
+		button.add_theme_stylebox_override(state, box)
+	return button
 
 
 func _fill_stash(list: VBoxContainer) -> void:
@@ -859,7 +1059,7 @@ func _fill_stash(list: VBoxContainer) -> void:
 			continue
 		var button := _item_button(item, CELL)
 		if item.count > 1:
-			button.text = str(item.count)
+			_add_count(button, item.count)
 		button.mouse_entered.connect(_show_hover.bind(button, item, "stash"))
 		button.mouse_exited.connect(_unhover)
 		_can_drag(button, "stash", i, item)
@@ -900,10 +1100,6 @@ func _fill_recycling(row: HBoxContainer) -> void:
 			_craft_item = {}
 			_craft_result = {}
 			_rebuild())
-		if _page == "stash":
-			_action(row, "Equipment (C)", _open.bind("gear"))
-		else:
-			_action(row, "Stash", _open.bind("stash"))
 		return
 	_quality_button(row, "All", [0, 1, 2], Color(1.0, 0.75, 0.45))
 	_quality_button(row, "White", [0], Gear.RARITY_COLORS[0])
@@ -1365,9 +1561,9 @@ func _use_item(slot: int) -> void:
 
 # --- Dragging ---
 # Every slot is a place: "bag", "stash" or "skill" with a number, "worn" with the name of the slot,
-# "socket" with [skill, socket]. What is dropped outside of all windows falls on the ground.
+# "socket" with [skill, socket], "anywhere" = the bag finds a place. What is dropped outside of all windows falls on the ground.
 
-func _can_drag(button: Button, place: String, where: Variant, item: Dictionary) -> void:
+func _can_drag(button: Control, place: String, where: Variant, item: Dictionary) -> void:
 	button.set_drag_forwarding(_start_drag.bind(place, where, item), _can_drop.bind(place, where), _drop.bind(place, where))
 
 
@@ -1392,8 +1588,9 @@ func _can_drop(_at: Vector2, data: Variant, place: String, where: Variant) -> bo
 		return false
 	var item: Dictionary = data.item
 	match place:
+		"anywhere": return data.place != "bag"
 		"bag":
-			return data.place in ["skill", "socket"] or (item.kind == "gear") == (where < Gems.GEAR_SLOTS) or (data.place == "bag" and _for_gear(item) and not Gems.bag[where].is_empty())
+			return data.place in ["skill", "socket"] or ((item.kind == "gear") == (where < Gems.GEAR_SLOTS) and (data.place != "bag" or item.kind == "gear")) or (data.place == "bag" and _for_gear(item) and not Gems.bag[where].is_empty())
 		"stash": return data.place in ["bag", "stash"]
 		"worn": return data.place == "bag" and (item.kind == "gear" or (_for_gear(item) and Gear.worn.has(where)))
 		"skill", "socket": return data.place == "bag" and item.kind != "gear"
@@ -1431,6 +1628,8 @@ func _move(data: Dictionary, place: String, where: Variant) -> void:
 			if not Gems.skill_slots[skill].is_empty():
 				Gems.choose(skill)
 			_use_item(from)
+		["stash", "anywhere"]: Stash.take(from)
+		["worn", "anywhere"]: Gear.take_off(from)
 		["stash", "stash"]: Stash.move(from, where)
 		["stash", "bag"]: Stash.take(from, where)
 		["worn", "bag"]:
@@ -1439,8 +1638,8 @@ func _move(data: Dictionary, place: String, where: Variant) -> void:
 				Gear.wear(where)   # the two change places
 			else:
 				Gear.take_off(from, where)
-		["skill", "bag"]: Gems.unsocket_skill(from)
-		["socket", "bag"]: Gems.unsocket_support(from[0], from[1])
+		["skill", "bag"], ["skill", "anywhere"]: Gems.unsocket_skill(from)
+		["socket", "bag"], ["socket", "anywhere"]: Gems.unsocket_support(from[0], from[1])
 	_rebuild()
 
 

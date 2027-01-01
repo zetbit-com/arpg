@@ -15,7 +15,7 @@ signal open_window(page: String)     # something in the world wants a window, li
 const Relics := preload("res://scripts/relics.gd")
 const SAVE_FILE := "gems.cfg"
 const GEAR_SLOTS := 40      # the first slots of the bag are for gear
-const GEM_SLOTS := 30       # the rest is for gems
+const GEM_SLOTS := 200      # the rest is for gems and special things. So many that it is never full
 const BAG_SIZE := GEAR_SLOTS + GEM_SLOTS
 const SKILL_SLOTS := 5
 const LEGENDARY := Color(1.0, 0.52, 0.08)
