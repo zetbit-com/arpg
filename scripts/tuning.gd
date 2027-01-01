@@ -68,6 +68,9 @@ var legendary_per_map: float
 var boss_legendary_chance: float
 var legendary_own_class: float
 var gear_per_map: float
+var gain_arrow_from: float
+var gain_life_weight: float
+var gain_basic_weight: float
 var gear_rare_chance: float
 var gear_normal_until: int
 var gear_normal_chance: float

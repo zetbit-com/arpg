@@ -7,6 +7,8 @@ var _big: Control
 var _small: Label
 var _clock: Label
 var _started := false
+var _boss_seen := false
+var _time := 0.0       # how long this map took, without the menus
 
 
 func _ready() -> void:
@@ -43,33 +45,51 @@ func _ready() -> void:
 
 
 ## Waits until no menu is open, so it is not missed behind the start menu.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_small.visible = Net.menu_open == ""
 	_clock.visible = _small.visible
 	var now := Time.get_time_dict_from_system()
 	_clock.text = "%02d:%02d" % [now.hour, now.minute]
+	if not get_tree().paused and _started:
+		_time += delta
+	var boss_lives := not get_tree().get_nodes_in_group("boss").is_empty()
+	if _boss_seen and not boss_lives and is_instance_valid(Net.local_hero):
+		_map_done()
+	_boss_seen = boss_lives
 	if _started or Net.menu_open != "":
 		return
 	_started = true
-	_show_big()
-
-
-func _show_big() -> void:
-	_big = Control.new()
-	_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_big.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_big.position.y = size.y * 0.24
-	add_child(_big)
-	var title := _text(map_name, 64, Color(1.0, 0.92, 0.72))
-	title.position = Vector2(-600, -50)
-	title.size = Vector2(1200, 90)
-	title.pivot_offset = title.size / 2.0
-	_big.add_child(title)
 	var about := "Monster level %d" % Net.map_level + ("   (+%d)" % Net.challenge if Net.challenge > 0 else "")
 	if Net.at_home():
 		about = "The map device is waiting"
 	elif Net.trip.depth > 0:
 		about = "Depth %d      Monster level %d" % [Net.trip.depth, Net.map_level]
+	_show_big(map_name, about)
+
+
+func _map_done() -> void:
+	var hero: Node3D = Net.local_hero
+	var about := "%d monsters" % hero.map_kills
+	if not Net.trip.has("again"):   # after a visit at home the time would be wrong
+		about = "%d:%02d      " % [int(_time) / 60, int(_time) % 60] + about
+	if hero.best_streak >= Tuning.streak_steps[0][0]:
+		about += "      %d in a row" % hero.best_streak
+	_show_big("Map Complete", about, 40, 0.135)   # high up, above the portals and the loot of the boss
+
+
+func _show_big(text: String, about: String, font_size := 64, height := 0.24) -> void:
+	if is_instance_valid(_big):
+		_big.queue_free()
+	_big = Control.new()
+	_big.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_big.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_big.position.y = size.y * height
+	add_child(_big)
+	var title := _text(text, font_size, Color(1.0, 0.92, 0.72))
+	title.position = Vector2(-600, -50)
+	title.size = Vector2(1200, 90)
+	title.pivot_offset = title.size / 2.0
+	_big.add_child(title)
 	var level := _text(about, 22,
 			Color(1.0, 0.6, 0.4) if Net.challenge > 0 else Color(0.85, 0.85, 0.9))
 	level.position = Vector2(-600, 62)
@@ -93,11 +113,12 @@ func _show_big() -> void:
 	tween.tween_interval(0.3)
 	tween.tween_property(title, "modulate:a", 1.0, 0.9)
 	tween.parallel().tween_property(title, "scale", Vector2.ONE, 1.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(lines, "scale:x", 1.0, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(lines, "scale:x", 1.0 if font_size > 50 else 0.45, 1.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(level, "modulate:a", 1.0, 0.7).set_delay(0.5)
 	tween.tween_interval(1.3)
 	tween.tween_property(_big, "modulate:a", 0.0, 1.1)
 	tween.tween_callback(_big.queue_free)
+	_big.tree_exited.connect(tween.kill)
 
 
 func _text(text: String, font_size: int, color: Color) -> Label:

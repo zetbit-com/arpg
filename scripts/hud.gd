@@ -102,7 +102,7 @@ func _ready() -> void:
 	_hint.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	_hint.offset_top = 14
 	_hint.offset_bottom = 40
-	_hint.modulate.a = 0.6
+	_hint.modulate.a = 0.85
 	add_child(_hint)
 	# Reminds of points that are not used yet.
 	_points = _label("", 19)

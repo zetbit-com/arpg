@@ -66,6 +66,8 @@ var _second_life_at := 0      # when Second Life works again
 var _safe_left := 0.0         # no damage for a moment after coming back to life
 var wants_to_leave := 0      # pressed F at a portal: 1 = the normal one, 2 = the red one
 var streak := 0               # kills in a row
+var best_streak := 0       # in this map, shown when it is complete
+var map_kills := 0
 var streak_left := 0.0
 var _beat := 0.0
 var _walked := 0.0
@@ -361,6 +363,8 @@ func on_kill(worth := 1.0) -> void:
 ## Many kills in a row, like in Diablo 3: stronger while it goes on, and extra experience at the end.
 func _count_streak() -> void:
 	streak += 1
+	map_kills += 1
+	best_streak = maxi(best_streak, streak)
 	streak_left = Tuning.streak_time
 	var step := 0
 	for one: Array in Tuning.streak_steps:

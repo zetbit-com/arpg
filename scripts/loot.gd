@@ -4,6 +4,7 @@ extends Node3D
 const Effects := preload("res://scripts/effects.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 
+var row := 0            # how high its name stands
 var item := {}
 var shared_id := -1       # thrown away by a player: everybody sees it, the first one to take it gets it
 var mine := false         # I threw it: F takes it back only from very close, so it is not picked up by accident
@@ -85,8 +86,26 @@ func _ready() -> void:
 	label.outline_size = 14
 	label.pixel_size = 0.007
 	label.modulate = color.lightened(0.3)
-	label.position.y = 1.25
+	# Names next to each other would cover each other, so some stand higher.
+	var taken := []
+	for other: Node3D in get_tree().get_nodes_in_group("loot"):
+		if other != self and absf(other.position.x - position.x) < 3.0 and absf(other.position.z - position.z) < 0.9:
+			taken.append(other.row)
+	while taken.has(row) and row < 4:
+		row += 1
+	label.position = Vector3(0, 1.25, 0) + row * Vector3(0, 0.34, -0.40)   # up on the screen
 	add_child(label)
+	if item.kind == "gear" and Gear.is_better(item):   # a green arrow above the name
+		for one: Array in [[0.60, Color(0.02, 0.10, 0.03), 0.0], [0.38, Color(0.25, 1.0, 0.35), 0.06]]:   # dark edge, green inside
+			var arrow := MeshInstance3D.new()
+			var prism := PrismMesh.new()
+			prism.size = Vector3(one[0], one[0] * 0.85, 0.02)
+			prism.material = Shapes.paint(one[1], true)
+			arrow.mesh = prism
+			arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			arrow.rotation.x = -PI * 0.28    # towards the camera
+			arrow.position = label.position + Vector3(0, 0.40 + one[2], -0.30 + one[2])
+			add_child(arrow)
 
 
 ## How close a hero must be to take it.

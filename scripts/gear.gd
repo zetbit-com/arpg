@@ -228,6 +228,66 @@ func change_skill(spell: String, stats: Dictionary) -> float:
 	return more
 
 
+# --- Is it better than what is worn? ---
+
+## How much stronger the hero would be with this item, in percent: {"damage", "life"}. Damage is null for another kind of weapon,
+## because the skills do not work with it. Counts the skills on the bar. What a legendary power DOES is not counted.
+func gain(item: Dictionary) -> Dictionary:
+	var hero: Node3D = Net.local_hero
+	if not is_instance_valid(hero) or not worn.has("weapon") or is_same(worn.get(item.id), item):
+		return {}
+	var other_weapon: bool = item.id == "weapon" and item.type != weapon_type()
+	var old: Dictionary = worn.get(item.id, {})
+	var life := _toughness(hero)
+	var before := _strength(hero)
+	worn[item.id] = item    # only to count, nothing is saved
+	var result := {"damage": null, "life": roundi((_toughness(hero) / life - 1.0) * 100.0)}
+	if not other_weapon:
+		var after := _strength(hero)
+		var sum := 0.0
+		var weights := 0.0
+		for skill: String in before:
+			var weight := Tuning.gain_basic_weight if Skills.is_basic(skill) and before.size() > 1 else 1.0
+			sum += weight * log(after[skill] / before[skill])
+			weights += weight
+		result.damage = roundi((exp(sum / maxf(weights, 0.01)) - 1.0) * 100.0)
+	if old.is_empty():
+		worn.erase(item.id)
+	else:
+		worn[item.id] = old
+	return result
+
+
+## Worth a look: the bag and the item on the ground get a green arrow.
+func is_better(item: Dictionary) -> bool:
+	var more := gain(item)
+	return not more.is_empty() and more.damage != null and more.damage + more.life * Tuning.gain_life_weight >= Tuning.gain_arrow_from
+
+
+## skill on the bar -> damage in a second, only good for comparing it with itself.
+func _strength(hero: Node3D) -> Dictionary:
+	var all := {}
+	for skill: String in Skills.slots + [Skills.basic()]:
+		if skill == "" or all.has(skill):
+			continue
+		var stats: Dictionary = Gems.basic_stats(hero.basic_damage(), hero.basic_time()) if Skills.is_basic(skill) else Gems.spell_stats(skill)
+		if stats.role in ["move", "buff"]:
+			continue
+		var power: float = stats.damage * (1.0 + stats.echo)
+		for element: String in stats.extra:
+			power += stats.damage * stats.extra[element][0]
+		power *= 1.0 + minf(total("crit") + stats.crit, 100.0) / 100.0 * (Tuning.crit_damage + total("crit_damage") / 100.0)
+		power *= 1.0 + total("elite") / 200.0
+		power *= 1.0 + total("poison_hit") / 100.0 * (1.0 + total("poison") / 100.0)
+		power *= pow(stats.projectiles, 0.6) * sqrt(1.0 + stats.jumps) * maxf(stats.most, 1)
+		all[skill] = maxf(power, 0.001) / maxf(maxf(stats.time, stats.wait), 0.05)
+	return all
+
+
+func _toughness(hero: Node3D) -> float:
+	return hero.max_health() / ((1.0 - hero.blocked()) * (1.0 - minf(total("guard"), 60.0) / 100.0) * (1.0 - clampf(total("dodge"), 0.0, 65.0) / 100.0))
+
+
 # --- Wearing ---
 
 func wear(bag_slot: int) -> void:

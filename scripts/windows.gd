@@ -16,6 +16,7 @@ const COLUMNS := 10
 const BAG_WIDTH := 590.0
 const GREY := Color(0.62, 0.62, 0.67)
 const NEW := Color(1.0, 0.86, 0.50)
+const BETTER := Color(0.35, 0.95, 0.40)
 const TABS := {"gear": "Gear", "gems": "Gems", "special": "Special"}
 const BAG_PAGES := ["gear", "gems", "stash"]   # the bag is open next to these
 const GEM_FILTERS := {"all": "All", "skill": "Skills", "support": "Supports", "uncut": "Uncut"}
@@ -1011,6 +1012,8 @@ func _bag_cell(i: int) -> Button:
 		return button
 	if item.has("new"):
 		button.draw.connect(_draw_new.bind(button))
+	if item.kind == "gear" and Gear.is_better(item):
+		button.draw.connect(_draw_better.bind(button))
 	if item.count > 1:
 		_add_count(button, item.count)
 	button.mouse_entered.connect(_show_hover.bind(button, item, i))
@@ -1033,6 +1036,14 @@ func _draw_new(button: Button) -> void:
 	for i in 5:
 		button.draw_rect(Rect2(Vector2.ONE * (i + 0.5), button.size - Vector2.ONE * (2 * i + 1)), Color(NEW, 0.42 - i * 0.085), false, 1.0)
 	button.draw_circle(Vector2(8, 8), 3.0, NEW, true, -1.0, true)
+
+
+## A green arrow: this makes the hero stronger.
+func _draw_better(button: Button) -> void:
+	var at := Vector2(button.size.x - 11, button.size.y - 11)
+	for one: Array in [[9.0, Color(0.02, 0.05, 0.02)], [6.5, BETTER]]:
+		var r: float = one[0]
+		button.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, r * 0.8), at + Vector2(-r, r * 0.8)]), one[1])
 
 
 ## The number of a stack, in the corner.
@@ -1292,6 +1303,25 @@ func _fill_details(list: VBoxContainer, item: Dictionary) -> void:
 		return
 	var worn: Dictionary = Gear.worn.get(item.id, {})
 	_fill_gear_details(list, item, {} if is_same(worn, item) else worn)
+	_add_gain(list, item)
+
+
+## What the hero gets from wearing it: "Damage +12%   Toughness -3%".
+func _add_gain(list: VBoxContainer, item: Dictionary) -> void:
+	var more := Gear.gain(item)
+	if more.is_empty():
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 22)
+	list.add_child(row)
+	row.add_child(_text("If you wear it:", 16, GREY))
+	if more.damage == null:
+		row.add_child(_text("your skills need a %s" % Gear.type_name(Gear.worn.weapon).to_lower(), 17, Color(1.0, 0.62, 0.50)))
+	for one: Array in [["Damage", more.damage], ["Toughness", more.life]]:
+		if one[1] != null:
+			row.add_child(_text("%s %+d%%" % one if one[1] != 0 else one[0] + " the same", 17, GREY if one[1] == 0 else (BETTER if one[1] > 0 else Color(1.0, 0.45, 0.40))))
+	if item.get("rarity", 0) == 3:
+		list.add_child(_text("What its power does is not counted here.", 14, GREY))
 
 
 ## One item, or two side by side. Always the same layout: names, base stats,

@@ -158,6 +158,8 @@ better graphics and sound.
 - Bag: left click selects (then buttons for wear, craft, break), right click uses or wears. Chests open with F and then disappear.
 - The camera looks ahead: towards attacking monsters, otherwise towards where the hero walks, so the hero stands on the opposite side of the screen (owner asked for this).
 - Drops must stay rare (owner asked to cut them a lot). In January 2027 cut again: about 8 pieces of gear in a map instead of 18, but better ones: no white items from level 10, no stats more than 2 tiers under the best (`worst_tier_below`). `..._per_map` numbers are for all normal monsters together, so more monsters do not mean more loot. Options > "Gear on the ground" hides white or blue gear (`Settings.loot_shown`). All chances are in `game.cfg`.
+- Green arrow (bag, and above loot) and "If you wear it: Damage, Toughness" in the item details: `Gear.gain` puts the item on for a moment and compares damage per second of the skills on the bar and how much damage the hero can take. A new stat or support that changes damage should be counted in `Gear._strength`. Numbers: `gain_...` in `game.cfg`.
+- After the boss `map_title.gd` shows "Map Complete" with time, monsters and the best streak.
 - Options are in `scripts/settings.gd`, the menu in `scripts/menu.gd`.
 - Gear rules are in `scripts/gear.gd`, its numbers in `game.cfg`. Cutting a support: first pick the spell, then only fitting supports are shown (owner asked for this).
 - The game starts in full screen; F11 switches.

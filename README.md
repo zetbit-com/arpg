@@ -16,8 +16,13 @@ Your characters are saved separately, so updates never touch them.
 
 ## Keys
 
-WASD walk, mouse aims, Space rolls, 1 and 2 drink potions, F picks up and opens,
-G gems, C equipment, Esc menu.
+WASD walk, mouse aims, Space rolls, 1 and 2 drink potions, F picks up, opens and travels.
+Skills: left, middle and right mouse button, Q, E.
+G gems, C equipment, P skill tree, L Book of Legends, K star levels, T home to the hideout, Esc menu, F11 full screen.
+
+## Changing the game
+
+Started from source (`play.bat`): F2 or `settings.bat` shows all numbers of the game, F1 is a test page.
 
 ## Making a new version
 

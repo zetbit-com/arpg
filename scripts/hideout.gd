@@ -34,7 +34,7 @@ func _ready() -> void:
 	var dummy := Dummy.new()
 	dummy.hero = hero
 	dummy.map = map
-	dummy.position = Vector3(7.5, 0, -7)
+	dummy.position = Vector3(6.0, 0, -5.5)
 	get_parent().add_child(dummy)
 
 
