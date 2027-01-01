@@ -36,7 +36,6 @@ var roll_pause: float
 var hero_speed: float
 var hero_acceleration: float
 var basic_damage_per_level: float
-var attack_windup: float
 var attack_move_factor: float
 var attack_click_memory: float
 var danger_health: float
@@ -113,7 +112,6 @@ var support_heavy_slower: float
 var support_focus_size: float
 var support_multi_slower: float
 var support_extra_projectiles: int
-var support_projectile_spread: float
 var support_echo_delay: float
 var support_storm_time: float
 var support_zenith_mana: float
@@ -290,6 +288,8 @@ var camera_follow_speed: float
 
 # Sound
 var sound_volume: float
+var music_volume: float
+var music_fade: float
 
 
 ## Like at_level, but it keeps growing the same way above the highest level.

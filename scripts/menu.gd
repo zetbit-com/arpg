@@ -62,7 +62,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open() -> void:
 	visible = true
-	Net.menu_open = "menu"
+	Net.menu_open = "start" if _at_start else "menu"
 	get_tree().paused = not Net.online
 	if Save.current == "":
 		_show_create()
@@ -265,22 +265,13 @@ func _show_create() -> void:
 
 func _show_options() -> void:
 	_clear()
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", 22)
-	label.text = "Sound volume: %d%%" % roundi(Settings.volume * 100)
-	_list.add_child(label)
-	var slider := HSlider.new()
-	slider.max_value = 100
-	slider.step = 5
-	slider.value = Settings.volume * 100
-	slider.custom_minimum_size.y = 32
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.value_changed.connect(func(value: float) -> void:
-		Settings.volume = value / 100.0
-		label.text = "Sound volume: %d%%" % roundi(value)
+	_slider("Sound volume", Settings.volume, func(value: float) -> void:
+		Settings.volume = value
 		Settings.save()
 		Sound.play("pickup"))
-	_list.add_child(slider)
+	_slider("Music volume", Settings.music, func(value: float) -> void:
+		Settings.music = value
+		Settings.save())
 	_button("Gear on the ground:  " + ["everything", "blue and better", "only rare and better"][Settings.loot_shown], func() -> void:
 		Settings.loot_shown = (Settings.loot_shown + 1) % 3
 		Settings.save()
@@ -301,6 +292,23 @@ func _show_options() -> void:
 	if not Net.online:
 		_button("Start fresh from level 1", _ask_start_over)
 	_button("Back", _show_main)
+
+
+func _slider(text: String, value: float, changed: Callable) -> void:
+	var label := Label.new()
+	label.add_theme_font_size_override("font_size", 22)
+	label.text = "%s: %d%%" % [text, roundi(value * 100)]
+	_list.add_child(label)
+	var slider := HSlider.new()
+	slider.max_value = 100
+	slider.step = 5
+	slider.value = value * 100
+	slider.custom_minimum_size.y = 32
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.value_changed.connect(func(now: float) -> void:
+		label.text = "%s: %d%%" % [text, roundi(now)]
+		changed.call(now / 100.0))
+	_list.add_child(slider)
 
 
 func _show_together() -> void:

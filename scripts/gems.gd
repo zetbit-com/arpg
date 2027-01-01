@@ -4,7 +4,7 @@ extends Node
 ## then you socket them. Everything here is saved between games.
 ##
 ## An item is a Dictionary: kind, id, level, count. An empty bag slot is {}.
-## Kinds: raw_skill, raw_support, skill (with "sockets"), support, orb (legendary, see `orbs` in tuning.gd), and gear (see gear.gd).
+## Kinds: raw_skill, raw_support, skill (with "sockets"), support, orb (legendary, see `orbs` in game.cfg), and gear (see gear.gd).
 ## For supports and raw supports, level is the tier: 7 is the worst, 1 the best.
 ## A socketed skill is {id, level, supports: ["", ""], tiers: [0, 0]}, one entry for each socket. An empty slot is {}.
 

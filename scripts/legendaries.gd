@@ -7,7 +7,7 @@ extends RefCounted
 ##   skills: changes one skill: {skill: {"more": % damage, "size": % bigger, "wait": % of the cooldown, or any number of its stats}}
 ##   does: a rule that makes one thing start another, see triggers.gd
 ##   key: works like this big node of the skill tree
-## How often they drop is in tuning.gd (legendary_...).
+## How often they drop is in game.cfg (legendary_...).
 
 const COLOR := Color(1.0, 0.52, 0.08)
 

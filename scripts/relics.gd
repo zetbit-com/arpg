@@ -4,7 +4,7 @@ extends RefCounted
 ##   Blood Circle: Blood Drops (the worst stat of an item gets one tier better).
 ##   Spectral Cat: Cat's Eyes (one skill gem gets a level more, also above 20).
 ## A tool is {kind: "tool", id, level: 1, count}. A jewel is {kind: "jewel", id, level: tier, count: 1, stats: [{id, value}]}.
-## A gear item with a socket has "jewel": {} or the jewel in it. How many drop is in tuning.gd (relic_...).
+## A gear item with a socket has "jewel": {} or the jewel in it. How many drop is in game.cfg (relic_...).
 
 const TOOLS := {
 	"chisel": {"name": "Void Chisel", "color": Color(0.72, 0.42, 1.0), "text": "Makes a socket for a Void Jewel in a piece of gear. Each item can have one. Only the Rift has them."},

@@ -17,9 +17,9 @@ var pack: Array[Node3D] = []       # the group it stands with, they wake up toge
 const ABILITIES := ["Swift", "Sturdy", "Savage", "Volatile", "Splitting", "Regenerating"]
 
 var event := -1                    # the number of the event it belongs to, -1 = none
-var rank := "normal"               # normal, magic or rare, see monster_ranks in tuning.gd
+var rank := "normal"               # normal, magic or rare, see monster_ranks in game.cfg
 var abilities: Array = []
-var kind := "brute"                # see monster_kinds in tuning.gd
+var kind := "brute"                # see monster_kinds in game.cfg
 var look := "brute"                # which model, see monster_looks.gd
 var windup_time: float = Tuning.monster_windup
 var rest_time: float = Tuning.monster_rest

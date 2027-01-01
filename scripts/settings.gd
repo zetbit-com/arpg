@@ -4,6 +4,7 @@ extends Node
 const SAVE_FILE := "settings.cfg"
 
 var volume := 0.8
+var music := 0.8
 var full_screen := true
 var shake := true
 var damage_numbers := true
@@ -16,6 +17,7 @@ func _ready() -> void:
 	var file := ConfigFile.new()
 	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		volume = file.get_value("options", "volume", volume)
+		music = file.get_value("options", "music", music)
 		full_screen = file.get_value("options", "full_screen", full_screen)
 		shake = file.get_value("options", "shake", shake)
 		damage_numbers = file.get_value("options", "damage_numbers", damage_numbers)
@@ -29,6 +31,7 @@ func _ready() -> void:
 func save() -> void:
 	var file := ConfigFile.new()
 	file.set_value("options", "volume", volume)
+	file.set_value("options", "music", music)
 	file.set_value("options", "full_screen", full_screen)
 	file.set_value("options", "shake", shake)
 	file.set_value("options", "damage_numbers", damage_numbers)

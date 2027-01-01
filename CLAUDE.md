@@ -163,6 +163,7 @@ better graphics and sound.
 - The game starts in full screen; F11 switches.
 - What a skill sounds like is in `SOUNDS` in `skill_list.gd`.
 - Sounds: `Sound.play("name")`, files in `sounds/` (loaded without editor import; the small `.import` files with `importer="keep"` put them into the built game), made by `tools/make_sounds.py`.
+- Music (owner asked for chill music): `music.gd` (autoload `Music`) picks and fades the piece: home (menu, hideout), meadow, frost, embers (by map theme, `OF_THEME`), boss. Files in `music/`, written as chords and notes in `tools/make_music.py` (`python3 tools/make_music.py boss` makes one). Volume: options, and `music_volume` in `game.cfg`.
 - A new skill: texts in `skill_list.gd`, numbers in `skills` in `game.cfg` (all possible numbers: `EMPTY` in `gems.gd`), a picture in `_picture` in `icons.gd`. Usually no other code: `form` says how it works
   (shot = `fireball.gd`, area/line = `area_hit.gd`, strike, chain, ring, comet, minion = `minion.gd`, move, buff), `_make` in `hero.gd` builds it, also for the copies of other players.
 - Every hit of the own hero goes through `Triggers.strike` (`triggers.gd`): critical hits, poison, and rules (`does`) of the skill tree and of buffs that make one skill call another. What a rule makes starts no other rules, except by killing.

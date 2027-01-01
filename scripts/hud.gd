@@ -167,7 +167,7 @@ func _process(_delta: float) -> void:
 		_danger_paint.set_shader_parameter("strong", (0.35 + 0.55 * worse) * (0.75 + 0.25 * sin(Time.get_ticks_msec() * 0.007)))
 	# With a window open messages go below it, so they do not stand on its title.
 	var low := Net.menu_open == "window"
-	_message.visible = Net.menu_open != "menu"
+	_message.visible = not Net.menu_open in ["menu", "start"]
 	_message.anchor_top = 1.0 if low else 0.0
 	_message.anchor_bottom = _message.anchor_top
 	_message.offset_top = (-38.0 if _windows.is_big() else -240.0) if low else 46.0

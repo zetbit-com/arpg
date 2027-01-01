@@ -801,10 +801,6 @@ func _cut(action: Callable) -> void:
 	_open.call_deferred("gems")
 
 
-func _add_choice(list: VBoxContainer, text: String, color: Color, off: bool, action: Callable) -> void:
-	list.add_child(_make_choice(text, color, off, action))
-
-
 func _make_choice(text: String, color: Color, off: bool, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text

@@ -29,7 +29,6 @@ var _sparks: CPUParticles3D
 var _ice: Node3D
 var _bar: Node3D
 var _fill: MeshInstance3D
-var _top := Vector2.ZERO    # x: which element, y: how full
 
 
 func _physics_process(delta: float) -> void:

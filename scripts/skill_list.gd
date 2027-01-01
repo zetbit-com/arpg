@@ -1,5 +1,5 @@
 extends RefCounted
-## Everything about the skills except their numbers (those are in tuning.gd, `skills` and `basics`).
+## Everything about the skills except their numbers (those are in game.cfg, `skills` and `basics`).
 ## role: single, area, buff or move. Every class has at least one of each.
 ## form: how it works, see _make in hero.gd. element "" is physical damage.
 

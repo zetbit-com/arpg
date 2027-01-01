@@ -86,7 +86,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if Net.menu_open == "menu":
+	if Net.menu_open in ["menu", "start"]:
 		return
 	var slot: int = Skills.slot_of(event)
 	if slot >= 0 and event.is_pressed() and not event.is_echo():
@@ -972,7 +972,7 @@ func _tumble(done: float) -> void:
 
 func _walk_wish() -> Vector3:
 	var wish := Vector3.ZERO
-	if Net.menu_open == "menu" or get_viewport().gui_get_focus_owner() is LineEdit:   # typing
+	if Net.menu_open in ["menu", "start"] or get_viewport().gui_get_focus_owner() is LineEdit:   # typing
 		return wish
 	if Input.is_physical_key_pressed(KEY_W): wish.z -= 1.0
 	if Input.is_physical_key_pressed(KEY_S): wish.z += 1.0

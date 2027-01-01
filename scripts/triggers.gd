@@ -6,7 +6,7 @@ extends Node
 ##   and for legendary items: "walk" (every few steps), "time" (every second)
 ##   of: only for these skills, forms or elements ("minion" for hits of minions). if: "cold", "frozen", "shocked", "burning", "poisoned", "elite", "full" (health)
 ##   nth: only each nth time. chance: 0.2 = 20%. pause: seconds until it can happen again
-##   do: "cast" (a new skill, with the numbers of `skills` in tuning.gd; skill: the gem whose level and supports count), "heal" (% health), "mana", "ready" (movement skills),
+##   do: "cast" (a new skill, with the numbers of `skills` in game.cfg; skill: the gem whose level and supports count), "heal" (% health), "mana", "ready" (movement skills),
 ##       "free" (another attack skill of the hero), "gift" (a random buff of legendaries.gd),
 ##       "spread" (ailments and poison jump to others), "gain" (a short buff)
 ## What a rule makes never starts other rules, except by killing something.

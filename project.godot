@@ -22,6 +22,7 @@ Gems="*res://scripts/gems.gd"
 Skills="*res://scripts/skills.gd"
 Triggers="*res://scripts/triggers.gd"
 Net="*res://scripts/net.gd"
+Music="*res://scripts/music.gd"
 
 [display]
 
