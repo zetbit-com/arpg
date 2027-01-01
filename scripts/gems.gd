@@ -196,6 +196,16 @@ const SUPPORTS := {
 	"chaosattune": {"name": "Chaos Attunement", "color": Color(0.62, 0.35, 0.78)},
 	"blazingcrit": {"name": "Blazing Critical", "color": Color(1.0, 0.55, 0.20)},
 	"leverage": {"name": "Leverage", "color": Color(0.90, 0.80, 0.50)},
+	"electrocute": {"name": "Electrocute", "color": Color(0.80, 0.78, 1.0)},
+	"frostnexus": {"name": "Frost Nexus", "color": Color(0.60, 0.90, 1.0)},
+	"crater": {"name": "Crater", "color": Color(0.95, 0.50, 0.25)},
+	"holydescent": {"name": "Holy Descent", "color": Color(1.0, 0.92, 0.60)},
+	"retaliate": {"name": "Retaliate", "color": Color(0.85, 0.45, 0.30)},
+	"fanflames": {"name": "Fan the Flames", "color": Color(1.0, 0.60, 0.30)},
+	"accelgrowth": {"name": "Accelerated Growth", "color": Color(0.85, 0.50, 0.75)},
+	"crescendo": {"name": "Crescendo", "color": Color(0.90, 0.85, 1.0)},
+	"behead": {"name": "Behead", "color": Color(0.75, 0.20, 0.20)},
+	"ferocity": {"name": "Ferocity", "color": Color(0.95, 0.65, 0.25)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -402,6 +412,16 @@ func support_text(id: String, tier: int) -> String:
 		"chaosattune": text = "Deals %d%% of its damage again as chaos damage." % value
 		"blazingcrit": text = "Critical hits give all your attacks %d%% extra fire damage for 5 seconds." % value
 		"leverage": text = "Hits on stunned or frozen monsters have %d%% more chance to be critical." % value
+		"electrocute": text = "Hits on shocked monsters hold them in place for a moment, %d%% chance." % value
+		"frostnexus": text = "Frozen monsters leave icy ground for 5 seconds. It slows and deals %d%% of the hit twice a second." % value
+		"crater": text = "Where you land, three burning cracks deal %d%% of the damage." % value
+		"holydescent": text = "Where you land is holy ground for 7 seconds. It heals you for %d%% of your life each second." % value
+		"retaliate": text = "Deals %d%% more damage for 4 seconds after you were hit." % value
+		"fanflames": text = "The wind drives the fire of burning monsters on: %d%% of the hit to everybody behind them." % value
+		"accelgrowth": text = "Five flowers grow in it and explode, each for %d%% of your weapon damage." % value
+		"crescendo": text = "The third strike comes twice. The second time it deals %d%% of the damage." % value
+		"behead": text = "When it kills a rare monster, you have one of its powers for %d seconds." % value
+		"ferocity": text = "Uses one charge if you have one: %d%% faster and 20%% more damage." % value
 		"brambleslam": text = "Slams leave 4 brambles in the ground. Each deals %d%% of the damage to who steps on it, and slows." % value
 		"enragedcry": text = "The cry is %d%% stronger. With 12 rage it uses them up and is ready again at once." % value
 		"enduring": text = "%d%% chance for a charge each time it stuns a monster." % value
@@ -1079,6 +1099,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
 	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
 	"pursuit": 0.0, "retreat": 0.0, "rage_cost": 0.0, "charged": 0.0, "ancestral": 0.0, "spectral": 0.0, "eternal": false, "siphons": 0.0, "mark_boom": 0.0, "frostwave": 0.0, "bounty": 0.0, "profusion": 0.0, "second": false, "spite": 0.0,
+	"electro": 0.0, "nexus": 0.0, "craters": 0.0, "holy": 0.0, "retaliates": 0.0, "fans": 0.0, "blooms": 0.0, "finals": 0.0, "beheads": 0.0, "ferocious": 0.0, "mantra": false, "full_slam": false,
 	"wounds": 0.0, "dismembers": 0.0, "vampire": 0.0, "giant": 0.0, "excise": 0.0, "galvanises": 0.0, "rearms": 0.0, "runs": false, "chained": 0.0, "chaotic": 0.0, "blazes": 0.0, "levers": 0.0, "follows": false, "pulls": 0.0, "hunts": 0.0,
 	"brambles": 0.0, "enraged": false, "enduring": 0.0, "lines": 0, "erupts": 0.0, "culminates": 0.0, "cadence": 0.0, "clash": 0.0, "bloodlust": 0.0, "fiery": 0.0, "batters": 0.0, "bang": 0.0,
 	"emits": 0.0, "infused": {}, "infusion": 0.0, "abundant": 0.0, "wild": 0.0, "zenith": 0.0, "swells": 0.0, "inferno": 0.0, "shifting": 0.0, "wildfire": 0.0, "mystic": 0.0,
@@ -1311,6 +1332,19 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 			"chaosattune": stats.chaotic = part
 			"blazingcrit": stats.blazes = value
 			"leverage": stats.levers = part
+			"electrocute": stats.electro = part
+			"frostnexus": stats.nexus = part
+			"crater": stats.craters = part
+			"holydescent": stats.holy = part
+			"retaliate": stats.retaliates = part
+			"fanflames": stats.fans = part
+			"accelgrowth": stats.blooms = part
+			"crescendo":
+				if not stats.third.is_empty():
+					stats.third = stats.third.duplicate()
+					stats.third["finals"] = part
+			"behead": stats.beheads = value
+			"ferocity": stats.ferocious = part
 			"brambleslam": stats.brambles = part
 			"enragedcry":
 				stats.enraged = true

@@ -38,6 +38,27 @@ func _ready() -> void:
 		stage = 2
 		_swirl()
 		_swirl()
+	elif stats.look == "volcano":
+		add_to_group("volcanoes")
+		var rock := Shapes.paint(Color(0.30, 0.20, 0.17))
+		Shapes.part(self, "cone", Vector3(0, 0.55, 0), Vector3(1.35, 0.75, 1.35), rock)
+		Shapes.part(self, "stone", Vector3(0.7, 0.2, 0.4), Vector3(0.5, 0.4, 0.5), rock)
+		Shapes.part(self, "stone", Vector3(-0.6, 0.2, -0.6), Vector3(0.55, 0.45, 0.5), rock)
+		Shapes.part(self, "ball", Vector3(0, 1.2, 0), Vector3(0.3, 0.16, 0.3), Shapes.paint(Color(2.6, 0.9, 0.2), true))
+		for i in 4:
+			Shapes.part(self, "ball", Vector3.FORWARD.rotated(Vector3.UP, i * 1.6) * 0.62 + Vector3.UP * 0.72, Vector3(0.07, 0.34, 0.07), Shapes.paint(Color(2.4, 0.7, 0.15), true), Vector3(0, 0, 0))
+		var smoke := Effects.trail(self, Color(1.0, 0.6, 0.2, 0.9), Color(0.25, 0.1, 0.08, 0.0), 22, 0.34, 0.9, 5.0)
+		smoke.position.y = 1.3
+		smoke.emission_sphere_radius = 0.2
+		_flames.append(smoke)
+		Effects.scorch.call_deferred(get_parent(), position, thick * 1.5)
+	elif stats.look in ["ice", "holy"]:
+		var tone := Color(0.60, 0.88, 1.0) if stats.look == "ice" else Color(1.0, 0.90, 0.50)
+		Effects.mark.call_deferred(get_parent(), position, thick, Color(tone, 0.5), stats.life)
+		var glitter := Effects.trail(self, Color(tone * 1.3, 0.9), Color(tone, 0.0), int(7 * thick), 0.1, 1.1, 1.6)
+		glitter.emission_sphere_radius = thick * 0.85
+		glitter.scale.y = 0.25
+		_flames.append(glitter)
 	elif stats.look == "blades":
 		add_to_group("orbits")
 		_spinner = Node3D.new()
@@ -128,6 +149,27 @@ func _physics_process(delta: float) -> void:
 	_quiet -= delta
 	if stats.follows and is_instance_valid(owner_hero):
 		global_position = Vector3(owner_hero.global_position.x, 0, owner_hero.global_position.z)
+	if stats.hunts > 0.0:    # a tornado runs after monsters
+		var goal: Node3D = null
+		var far := 12.0
+		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+			if enemy.global_position.distance_to(global_position) < far:
+				far = enemy.global_position.distance_to(global_position)
+				goal = enemy
+		if goal and far > 0.4:
+			var way := goal.global_position - global_position
+			way.y = 0.0
+			global_position += way.normalized() * stats.hunts * delta
+		if mine and not stats.extra.has("fire"):
+			for other: Node3D in get_tree().get_nodes_in_group("zones"):
+				if other.stats.look in ["flamewall", "fire", "lava", "volcano"] and other.touches(global_position, thick * 0.5):
+					stats = stats.duplicate()
+					stats.extra = stats.extra.duplicate()
+					stats.extra["fire"] = [0.8, 1.0, 1.0]
+					var flame := Effects.trail(self, Color(1.0, 0.7, 0.25, 0.9), Color(0.95, 0.15, 0.02, 0.0), 26, 0.34, 0.7, 5.0)
+					flame.emission_sphere_radius = thick * 0.5
+					_flames.append(flame)
+					break
 	if _spinner:
 		_spinner.rotation.y += delta * 9.0
 	if _left <= 0.0:
@@ -176,7 +218,11 @@ func _physics_process(delta: float) -> void:
 				light_up.call_deferred()
 	if mine and stats.damage > 0.0 and stats.look != "oil":
 		for enemy in _inside():
-			Triggers.strike(enemy, stats, Vector3.ZERO)
+			var pull := Vector3.ZERO
+			if stats.pulls > 0.0:
+				pull = (global_position - enemy.global_position).limit_length(1.0) * stats.pulls
+				pull.y = 0.0
+			Triggers.strike(enemy, stats, pull)
 
 
 ## Whirling Slash again inside its own whirlwind.

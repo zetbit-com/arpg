@@ -65,7 +65,7 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		damage = maxf(damage, enemy.full_health())
 	damage *= _before_hit(enemy, stats)
 	if is_instance_valid(hero) and hero.wild:
-		damage *= hero.wild.before_hit(enemy, stats, lucky) * hero.smith.before_hit(enemy, stats) * hero.duel.before_hit(enemy, stats, lucky)
+		damage *= hero.wild.before_hit(enemy, stats, lucky) * hero.smith.before_hit(enemy, stats) * hero.druid.before_hit(enemy, stats, lucky) * hero.monk.before_hit(enemy, stats, lucky) * hero.duel.before_hit(enemy, stats, lucky)
 	damage += _pull_impale(enemy)
 	var extra := {}
 	var all := 0.0
@@ -91,6 +91,8 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 		hero.wild.hit(enemy, stats, damage)
 		hero.magic.hit(enemy, stats, damage)
 		hero.smith.hit(enemy, stats, damage)
+		hero.druid.hit(enemy, stats, damage)
+		hero.monk.hit(enemy, stats, damage)
 		hero.duel.hit(enemy, stats, damage)
 	if broke:
 		_break_ice(enemy, stats)
@@ -408,6 +410,8 @@ func died(enemy: Node3D) -> void:
 		Net.local_hero.wild.enemy_died(enemy)
 		Net.local_hero.magic.enemy_died(enemy)
 		Net.local_hero.smith.enemy_died(enemy)
+		Net.local_hero.druid.enemy_died(enemy)
+		Net.local_hero.monk.enemy_died(enemy)
 		Net.local_hero.duel.enemy_died(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():

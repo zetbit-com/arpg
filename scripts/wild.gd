@@ -427,6 +427,7 @@ func enemy_died(enemy: Node3D) -> void:
 
 
 func rolled() -> void:
+	hero.monk.rolled()
 	if Skills.buffs.has("caltrops"):
 		var sharp: Dictionary = Gems.spell_stats("caltrops")
 		scatter("caltrops", "caltrop", hero.global_position, 5, 1.3, {"damage": sharp.damage, "slows": 2.0, "life": 9.0, "blast": 1.2, "burst_look": "fissure"})

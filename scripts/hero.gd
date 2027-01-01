@@ -18,6 +18,8 @@ const Wild := preload("res://scripts/wild.gd")
 const Sorcery := preload("res://scripts/sorcery.gd")
 const Smith := preload("res://scripts/smith.gd")
 const Duel := preload("res://scripts/duel.gd")
+const Monk := preload("res://scripts/monk.gd")
+const Druid := preload("res://scripts/druid.gd")
 const Mine := preload("res://scripts/mine.gd")
 const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -73,6 +75,8 @@ var gunner: Node
 var wild: Node
 var magic: Node
 var smith: Node
+var druid: Node
+var monk: Node
 var duel: Node
 var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
@@ -129,6 +133,12 @@ func _ready() -> void:
 		smith = Smith.new()
 		smith.hero = self
 		add_child(smith)
+		druid = Druid.new()
+		druid.hero = self
+		add_child(druid)
+		monk = Monk.new()
+		monk.hero = self
+		add_child(monk)
 		duel = Duel.new()
 		duel.hero = self
 		add_child(duel)
@@ -457,6 +467,8 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		wild.prepare(spell, stats)
 		magic.prepare(spell, stats)
 		smith.prepare(spell, stats)
+		druid.prepare(spell, stats)
+		monk.prepare(spell, stats)
 		duel.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
@@ -958,6 +970,8 @@ func _cast(spell: String, changes := {}) -> void:
 		wild.cast(spell, stats)
 		magic.cast(spell, stats)
 		smith.cast(spell, stats)
+		druid.cast(spell, stats)
+		monk.cast(spell, stats)
 		duel.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
@@ -1195,6 +1209,8 @@ func _start_dash(stats: Dictionary) -> void:
 	if stats.style == "vault":
 		goal = _before_wall(global_position, -_aim * stats.range)
 		_release_part(stats, "shot", _hand_spot())
+	elif stats.style == "hopback":
+		goal = _before_wall(global_position, -_aim * stats.range)
 	elif stats.style in ["blink", "rocket"]:
 		_release_part(stats, "area", global_position)
 	elif stats.style == "twoslams":
@@ -1482,6 +1498,8 @@ func take_hit(damage: float, element := "") -> void:
 	wild.hurt()
 	magic.hurt()
 	smith.hurt(damage)
+	monk.hurt(damage)
+	druid.hurt(damage)
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
 	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield

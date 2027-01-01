@@ -295,6 +295,21 @@ func _show() -> void:
 			Effects.wave(world, here + Vector3.UP * 0.5, wide, Color(color * 1.5, 0.9), 0.3)
 			Effects.burst(world, here + Vector3.UP * 0.7, Color(0.9, 1.0, 0.95, 0.9), Color(0.5, 0.85, 0.7, 0.0), 12, 7.0, 0.24, 0.45, 1.0)
 			Effects.dust(world, here, 5, 4.0)
+		"claw":
+			Sound.play("hit")
+			Effects.spikes(world, here, wide * 0.35, 1, 0.6, Color(0.86, 0.90, 1.0))
+			Effects.mark(world, here, wide * 0.6, Color(0.16, 0.11, 0.08, 0.8), 2.5)
+			Effects.dust(world, here, 3, 3.0)
+		"vine":
+			Sound.play("slam")
+			Effects.spikes(world, here, wide * 0.5, 3, 1.5, Color(0.30, 0.56, 0.22))
+			Effects.burst(world, here + Vector3.UP * 0.4, Color(0.55, 0.85, 0.35), Color(0.2, 0.4, 0.1, 0.0), 8, 4.5, 0.18, 0.5)
+			Effects.dust(world, here, 4, 3.5)
+		"flower":
+			Sound.play("poison")
+			Effects.burst(world, here + Vector3.UP * 0.5, Color(1.0, 0.55, 0.85), Color(0.7, 0.2, 0.6, 0.0), 22, 6.0, 0.24, 0.7)
+			Effects.burst(world, here + Vector3.UP * 0.4, Color(1.3, 1.6, 0.4), Color(0.4, 0.6, 0.1, 0.0), 8, 4.0, 0.14, 0.5)
+			Effects.wave(world, here, wide, Color(1.5, 0.7, 1.2, 0.9), 0.3)
 		"blades":
 			Sound.play("hit")
 			for i in 3:

@@ -42,7 +42,7 @@ func _ready() -> void:
 	add_child(_model)
 	if kind in ["beast", "ghost"]:
 		_build_beast()
-	elif kind in ["zombie", "skull", "swarm", "solerai", "demon"] + TOTEMS:
+	elif kind in ["zombie", "skull", "swarm", "solerai", "demon", "wolf"] + TOTEMS:
 		_build_other()
 	else:
 		_build_skeleton()
@@ -175,7 +175,7 @@ func _run(delta: float, pace: float) -> void:
 			if kind == "reaver":    # every hit makes it angrier
 				_wait /= 1.0 + 0.06 * minf(_hits, 12)
 			var tween := create_tween()
-			if kind in ["beast", "ghost", "skull", "swarm"]:
+			if kind in ["beast", "ghost", "skull", "swarm", "wolf"]:
 				tween.tween_property(_model, "rotation:x", -0.4, 0.08)
 				tween.tween_property(_model, "rotation:x", 0.0, 0.12)
 			else:
@@ -459,6 +459,10 @@ func _build_other() -> void:
 				for side: float in [-1.0, 1.0]:
 					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
 				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
+		"wolf":
+			_arm = Node3D.new()
+			body.add_child(_arm)
+			body.add_child(load("res://scripts/hero_looks.gd").beast("wolf"))
 		"demon":
 			var dark := Shapes.paint(Color(0.20, 0.10, 0.28))
 			_arm = Node3D.new()
