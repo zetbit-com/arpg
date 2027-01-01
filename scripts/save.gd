@@ -108,6 +108,28 @@ func title_of(id: String) -> String:
 	return "%s   level %d %s" % [one.name, one.level, Tuning.classes[one["class"]].name]
 
 
+## What a character holds in his hands, also when he is not played right now.
+func weapon_of(id: String) -> String:
+	var usual: String = Tuning.classes[characters[id]["class"]].weapon
+	var file := ConfigFile.new()
+	if _peek(file, id, "gear.cfg"):
+		var worn: Dictionary = file.get_value("gear", "worn", {})
+		return worn.get("weapon", {}).get("type", usual)
+	return usual
+
+
+## The deepest map and the difficulty of a character.
+func news_of(id: String) -> Dictionary:
+	var file := ConfigFile.new()
+	_peek(file, id, "progress.cfg")
+	return {"depth": int(file.get_value("hero", "depth", 0)), "tier": int(file.get_value("hero", "tier", 0))}
+
+
+func _peek(file: ConfigFile, id: String, which: String) -> bool:
+	var where := "%scharacters/%s/%s" % [_start(), id, which]
+	return FileAccess.file_exists(where) and file.load(where) == OK
+
+
 func create(hero_name: String, hero_class: String) -> void:
 	var id := 1
 	while characters.has(str(id)) or DirAccess.dir_exists_absolute("%scharacters/%d" % [_start(), id]):

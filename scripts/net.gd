@@ -186,6 +186,15 @@ func next_map(extra := 0) -> void:
 		_travel({"place": "map", "depth": 0, "mods": []}, randi(), extra)
 
 
+## Another character was chosen: he starts at home. A new one goes right into his first map.
+func play() -> void:
+	left_map = {}
+	if Progress.level <= 1:
+		next_map()
+	else:
+		_travel({"place": "hideout", "depth": 0, "mods": []}, randi(), 0)
+
+
 func at_home() -> bool:
 	return trip.place == "hideout"
 
