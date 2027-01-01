@@ -14,7 +14,7 @@ const Hideout := preload("res://scripts/hideout.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 
 const EVENTS := {"rift": preload("res://scripts/event_rift.gd"), "circle": preload("res://scripts/event_circle.gd"),
-		"journey": preload("res://scripts/event_journey.gd")}
+		"cat": preload("res://scripts/event_cat.gd")}
 
 var _hero: Node3D
 var _map: Node3D

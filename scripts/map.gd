@@ -291,15 +291,15 @@ func _even_steps(points: PackedVector3Array, turned: Basis, start: Vector3) -> P
 
 ## How many metres of the path an event needs.
 func _event_length(kind: String) -> float:
-	return {"rift": Tuning.rift_length, "circle": Tuning.circle_radius * 2.0, "journey": Tuning.journey_time * Tuning.journey_speed}[kind]
+	return {"rift": Tuning.rift_length, "circle": Tuning.circle_radius * 2.0, "cat": Tuning.cat_time * Tuning.cat_speed}[kind]
 
 
-## A random number of events. The same kind can come again, but not twice in a row, and only one Last Journey.
+## A random number of events. The same kind can come again, but not twice in a row, and only one Spectral Cat.
 func _pick_events() -> void:
 	var count := randi_range(Tuning.events[0], Tuning.events[1])
 	for i in maxi(count, int(Net.more("events"))):
-		var kinds := ["rift", "circle", "journey"].filter(func(kind: String) -> bool:
-			return _event_kinds.is_empty() or (_event_kinds.back() != kind and not (kind == "journey" and _event_kinds.has(kind))))
+		var kinds := ["rift", "circle", "cat"].filter(func(kind: String) -> bool:
+			return _event_kinds.is_empty() or (_event_kinds.back() != kind and not (kind == "cat" and _event_kinds.has(kind))))
 		_event_kinds.append(kinds.pick_random())
 
 

@@ -28,6 +28,7 @@ var body_color := Color(0.75, 0.25, 0.22)
 var speed: float = Tuning.monster_speed
 var attack_range: float = Tuning.monster_attack_range
 var attack_reach: float = Tuning.monster_attack_reach
+var lifted := 0                    # levels from the Spectral Cat
 var _level := 1                    # set when it wakes up: always the level of the hero
 var _max_health := 1.0
 var _health := 1.0
@@ -215,6 +216,34 @@ func wake() -> void:
 			friend.wake()
 
 
+## The light of the Spectral Cat: some levels more until it dies. It keeps the same part of its health.
+func lift(levels: int) -> void:
+	if _dead or not _awake:
+		return
+	var before := Tuning.monster_at_level(Tuning.monster_health, _level)
+	lifted += levels
+	_level += levels
+	var more := Tuning.monster_at_level(Tuning.monster_health, _level) / before
+	_max_health *= more
+	_health *= more
+	Net.monster_event(self, "lifted", net_news())
+	_show_lift()
+
+
+## An arrow above its head, as long as it lives.
+func _show_lift() -> void:
+	Effects.burst(get_parent(), global_position + Vector3.UP * size, Color(0.75, 1.0, 0.9), Color(0.3, 1.0, 0.75, 0.0), 10, 3.5, 0.13, 0.6, -2.0)
+	if has_node("Lifted"):
+		return
+	var arrow := Node3D.new()
+	arrow.name = "Lifted"
+	arrow.position.y = 2.25 * size + 0.35
+	add_child(arrow)
+	var glow := Shapes.paint(Color(0.55, 1.6, 1.25), true)
+	Shapes.part(arrow, "cone", Vector3(0, 0.16, 0), Vector3(0.20, 0.17, 0.20), glow)
+	Shapes.part(arrow, "stick", Vector3(0, -0.10, 0), Vector3(0.075, 0.12, 0.075), glow)
+
+
 ## Bosses have more.
 func _health_factor() -> float:
 	return 1.0
@@ -224,7 +253,7 @@ func _health_factor() -> float:
 
 ## Everything about its state: [awake, level, most health, health].
 func net_news() -> Array:
-	return [_awake, _level, _max_health, _health]
+	return [_awake, _level, _max_health, _health, lifted]
 
 
 func apply_news(spot: Vector3, news: Array) -> void:
@@ -240,6 +269,9 @@ func _wake_as_copy(news: Array) -> void:
 	_level = news[1]
 	_max_health = news[2]
 	_health = news[3]
+	lifted = news[4]
+	if lifted > 0:
+		_show_lift()
 
 
 ## Where it is and how it feels, sent about 20 times a second.
@@ -273,7 +305,7 @@ func _follow_host(delta: float) -> void:
 
 func on_event(event: String, details: Array) -> void:
 	match event:
-		"woke": _wake_as_copy(details)
+		"woke", "lifted": _wake_as_copy(details)
 		"windup": _show_windup(details[0], details[1])
 		"died": _die_here(details[0])
 
@@ -494,7 +526,7 @@ func _strike() -> void:
 ## What one hit of a monster of this level does.
 func _hit_damage() -> float:
 	var damage := Tuning.monster_at_level(Tuning.monster_damage, _level) * Net.mod("damage")
-	return damage * Tuning.easy_damage if _level - Net.challenge < Tuning.max_level else damage
+	return damage * Tuning.easy_damage if _level - lifted - Net.challenge < Tuning.max_level else damage
 
 
 func _strike_damage() -> float:
@@ -509,7 +541,7 @@ func _worth() -> float:
 
 ## A player never gets items above his own level from the monsters of a stronger friend.
 func _drop_level() -> int:
-	return mini(_level, Progress.level + Net.challenge)
+	return mini(_level - lifted, Progress.level + Net.challenge) + lifted
 
 
 func _drops() -> Array:
@@ -539,11 +571,13 @@ func _die_here(push: Vector3) -> void:
 	remove_from_group("enemies")
 	collision_layer = 0
 	_bar.visible = false
+	if has_node("Lifted"):
+		$Lifted.queue_free()
 	_last_effects()
 	ailments.show_flags(0, 0.0)
 	Sound.play("kill")
 	Effects.burst(get_parent(), global_position + Vector3.UP * 0.7 * size, body_color.lightened(0.25), body_color.darkened(0.4), 14, 6.0 * sqrt(size), 0.2 * size, 0.5)
-	Net.local_hero.on_kill(_worth() * Net.mod("xp") * (1.0 + Tuning.challenge_xp * Net.challenge))
+	Net.local_hero.on_kill(_worth() * Net.mod("xp") * (1.0 + Tuning.challenge_xp * (Net.challenge + lifted)))
 	var drops := _drops()
 	var orb := Gems.roll_orb(_drop_level(), _worth())
 	if not orb.is_empty():

@@ -1,5 +1,5 @@
 extends Node3D
-## Something special in a map: the Rift, the Blood Circle or the Last Journey (see event_*.gd).
+## Something special in a map: the Rift, the Blood Circle or the Spectral Cat (see event_*.gd).
 ## It wakes up, sends many monsters, and leaves a chest. The host runs it, the others follow his news.
 
 const Effects := preload("res://scripts/effects.gd")

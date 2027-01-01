@@ -28,7 +28,7 @@ First playable version only:
 - [x] Basic gear: 8 slots, normal/magic/rare, prefixes and suffixes, worn from the C menu. Next in that system: crafting with a currency
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
-- [x] Events: the Rift, the Blood Circle, the Last Journey
+- [x] Events: the Rift, the Blood Circle, the Spectral Cat
 - [x] Six classes with 33 skills, minions, buffs, movement skills; skill tree zones for all of them
 - [x] A red portal to harder maps, +1 to +5
 - [x] Skill tree with the Mage zone and the shared middle
@@ -142,10 +142,10 @@ better graphics and sound.
   Search box: a pink circle around every node whose name, numbers or rule has all the words (owner asked for this).
   The owner finds plain damage nodes boring: big nodes should do something (skills that trigger other skills, chain, split, spread, explode).
   Stats of nodes are added in `Gear.total`; rules are asked for with `Passives.has(id)`. Small tree with strong nodes, not huge like Path of Exile 2 (owner wants fun, interesting nodes).
-- Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_journey.gd`; numbers `event_*`, `rift_*`, `circle_*`, `journey_*` in `tuning.gd`), a random number (1 to 4) in each map, planned in `map.gd`; the path gets longer when they need the room, with about the same number of normal groups (owner asked for this):
+- Events in the maps (`map_event.gd` and `event_rift.gd`, `event_circle.gd`, `event_cat.gd`; numbers `event_*`, `rift_*`, `circle_*`, `cat_*` in `tuning.gd`), a random number (1 to 4) in each map, planned in `map.gd`; the path gets longer when they need the room, with about the same number of normal groups (owner asked for this):
   The Rift (owner: like Abyss): a crack opens when a hero comes close, monsters climb out; it can be walked over.
   Blood Circle (like Ritual): F at the altar, a ring closes, three waves; nobody inside can leave.
-  Last Journey (like Afterlife in Torchlight Infinite): F at the bearer of a coffin, he walks towards the boss for 30 seconds, only while a hero is in his light.
+  Spectral Cat (the owner wanted it instead of the Last Journey, which is gone): F at a big ghost cat, she walks towards the boss for 30 seconds, only while a hero is in her wide light. Every monster that the light touches gets `cat_levels` (1) more levels until it dies (`monster.lift`).
   Each ends with a chest (golden, one more shard). Normal items for now; the owner plans that every event later gives something special for progression.
   Their monsters have `event` = number of the event, give less experience and loot. The host runs events, the others follow `news()`.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.

@@ -740,7 +740,7 @@ func _gone(his_seed: int, number: int, id: int) -> void:
 		loot.given_to(_hero_of(id), id == multiplayer.get_unique_id())
 
 
-# --- Events: the Rift, the Blood Circle, the Last Journey ---
+# --- Events: the Rift, the Blood Circle, the Spectral Cat ---
 
 func event_news(event: Node3D) -> void:
 	_tell(&"_event_news", [map_seed, event.id, event.news()])

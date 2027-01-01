@@ -496,10 +496,12 @@ var rift_time := 9.0                 # seconds until it is fully open
 var rift_wake := 6.0                 # opens when a hero is this close
 var circle_radius := 8.5
 var circle_wave_time := 9.0          # the next wave comes after this time, or when the last one is dead
-var journey_time := 30.0
-var journey_speed := 2.5
-var journey_light := 7.0             # he walks while a hero is this close
-var journey_wave_time := 3.4
+var cat_time := 30.0
+var cat_speed := 2.5
+var cat_area := 11.0                 # she walks while a hero is this close, and monsters this close get stronger
+var cat_levels := 1                  # so many levels more, until they die
+var cat_size := 1.45
+var cat_wave_time := 3.4
 
 var chests := [2, 3]                 # how many in a map
 var chest_golden_chance := 0.12      # a golden chest has a rare item
