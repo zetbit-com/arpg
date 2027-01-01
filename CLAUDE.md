@@ -29,7 +29,7 @@ First playable version only:
 - [x] Crafting with shards (from bosses, chests, monsters, or by breaking rare gear): choose a prefix or suffix place, the stat AND its tier are random; keep old or new when replacing (owner: must work like Torchlight Infinite, no picking the exact stat)
 - [x] Game menu (start and Esc) with options and exit
 - [x] Events: the Rift, the Blood Circle, the Spectral Cat
-- [x] Six classes with 33 skills, minions, buffs, movement skills; skill tree zones for all of them
+- [x] Ten classes with about 60 skills, minions, buffs, movement skills; skill tree zones for all of them
 - [x] A red portal to harder maps, +1 to +5
 - [x] Skill tree with the Mage zone and the shared middle
 - [x] Levels 1-60, one skill point each, monsters always at the level of the hero
@@ -68,18 +68,19 @@ better graphics and sound.
   Rules for new code: `Net.local_hero` is the own hero, `Net.heroes()` all of them; only the host changes monsters; use `Net.next_map()`, never reload the scene.
   To test on one PC: `play.bat` and `play_second_player.bat` (the second one has its own saves).
 - Planned classes by weapon (owner): sword, staff (Mage), bow, crossbow, dagger, sceptre (summoner).
-- Classes (all six work): Sorceress (staff), Duelist (sword), Ranger (bow), Mercenary (crossbow), Shadow (dagger), Witch (sceptre). `classes` in `game.cfg`: first weapon, color, small bonus.
+- Classes : Sorceress (staff), Duelist (sword), Ranger (bow), Mercenary (crossbow), Shadow (dagger), Witch (sceptre). `classes` in `game.cfg`: first weapon, color, small bonus.
   Owner's pattern: every class has at least one skill for a single target, one area, one buff and one movement skill (`role` in `skill_list.gd`). Inspiration is Path of Exile 2, with our own names.
 - Events: the first two are inspired by Path of Exile 2's Abyss and Ritual, with our own names and look.
   They drop normal items at first, nothing special.
 - Inventory: every item takes exactly one slot.
 
-## Skills and classes like Path of Exile 2 (owner asked for this on 2027-01-01, in progress)
+## Skills and classes like Path of Exile 2 (owner asked for this on 2027-01-01)
 - `docs/skills_of_poe2.md` is the owner's list: 45 skills and 90 supports that replace the old ones. One weapon at a time, he tries each one before the next. Names exactly as in the list (this is his exception to "original names"); art and story stay our own.
 - The movement skills and buffs we have stay next to the new ones.
-- Classes match Path of Exile 2 one to one (10 of them): Sorceress (staff), Witch (sceptre), Shadow (dagger), Duelist (sword), Mercenary (crossbow), Ranger (bow) exist. Still to come: Warrior (mace), Huntress (spear), Monk (quarterstaff), Druid (talisman).
-  The ids in code and saves stay the old ones: mage = Sorceress, summoner = Witch, assassin = Shadow, warrior = DUELIST, hunter = Mercenary. The new Warrior needs another id (use "smith").
-- Done: bow, crossbow, sword, staff, sceptre (dagger keeps its skills, with new supports). Next: the four new classes. When all are done, remove the old supports that no skill uses (damage, zenith, storm, cheap, homing, burn, horde) and let their gems become new ones.
+- Classes match Path of Exile 2 one to one (10 of them): Sorceress (staff), Witch (sceptre), Shadow (dagger), Duelist (sword), Mercenary (crossbow), Ranger (bow) Warrior (mace), Huntress (spear), Monk (quarterstaff), Druid (talisman).
+  The ids in code and saves stay the old ones: mage = Sorceress, summoner = Witch, assassin = Shadow, warrior = DUELIST, hunter = Mercenary. The new Warrior is "smith".
+- All ten are done (2027-01-01). The dagger keeps its own skills, with new supports. Old supports that are gone are in `OLD_SUPPORTS`.
+- New keys in the numbers of a skill: `wakes` (shock/slam/strike: rods, pillars and bells in `lightning_rod.gd`), `combo_need`, `payoff`, `marks`, `sky`, `step_in`, `uses_charges`, `pool` (what a skill leaves behind, `hero.make_pool`), `along`, `rehit`, `shape` (bear, wyvern, wolf: `HeroLooks.beast`), forms "flicker" and "tame". The tamed beast is saved in `Skills.beast`.
 - How: a skill is an entry in `SKILLS` (`best`: the first so many supports are the five of the list and get a star; after them others that make sense), numbers in `game.cfg`. Old ids go into `OLD_SKILLS`, `Gems._replace_old` also changes supports that no longer fit. Supports: name and color in `SUPPORTS`, numbers in `supports`, effect in `spell_stats`, text in `support_text`, picture in `_draw_support`. Effects on a hit are in `Triggers.strike`.
 - Shared systems: stun = the yellow bar (`ailments` "stun", `monster.stun`; physical hits with `stun`, also Pin), `Triggers.add_dot` (fire, poison, bleed, drain, contagion; `burning.gd`), impale, armour break, `Skills.add_rage`, `Skills.charges`, `third` (every third hit in a row), `charge` with `full`/`golden` (hold and let go), `stack` (Bonestorm), `crystal.gd`, `zone.gd` (walls of fire, vines, oil, storm: anything that stays). Other effects on a monster go through `Net.effect`.
 - Pictures of new skills and supports are text: `PICTURES` in `icons.gd`, `SUPPORT_PICTURES` in `windows.gd`.
@@ -107,7 +108,7 @@ better graphics and sound.
 - The window for making a support has one row for each tier with round icons (`_draw_support`); each support stands in the row of its first tier (`from`), and rows too good for the gem are hidden.
 - Look: flat and cartoon-like, simple shapes with a dark outline, no downloaded models (owner likes a simple, 2D-like look).
   `themes.gd` has the colors of each map theme (meadow, beach, snow, cave, autumn, desert, swamp, lava, each with a name shown by `map_title.gd`; the map seed picks one; `sea` = water or lava instead of walls), `scenery.gd` trees and flowers,
-  `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the six classes and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
+  `monster_looks.gd` a model for each kind and the boss, `hero_looks.gd` the ten classes and their weapons, `walk.gd` moves legs, `effects.gd` sparks, trails and marks, `shapes.gd` the shared shapes.
   Tall scenery never stands just south of the path, because the camera looks from there.
 - A raw support first shows the G window to pick the spell. If its 3 sockets are full, the new support always goes to the bag and the player decides (owner asked for this).
 - Skill gems in the bag can be recycled into a raw support gem (`recycle_tier`), but never the only skill gem, because a hero without one gets the next for certain.

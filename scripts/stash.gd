@@ -20,6 +20,7 @@ static func open() -> void:
 	for i in SIZE:
 		if items[i] == null:
 			items[i] = {}
+		Gems.replace_old_gem(items[i])
 
 
 static func _save() -> bool:

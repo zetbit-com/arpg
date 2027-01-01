@@ -89,8 +89,6 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	elif stats.burst > 0.0:    # Snipe with perfect timing
 		_later(stats, "wave", "", stats.damage * stats.burst, Tuning.snipe_burst_size * (1.0 + Gear.total("area") / 100.0), enemy.global_position, enemy)
 	_wake_others(enemy, stats)
-	if stats.burn > 0.0 and enemy.is_in_group("enemies"):
-		add_dot(enemy, "fire", damage * stats.burn)
 	if is_instance_valid(hero) and stats.depth == 0:
 		hero.heal(Gear.total("leech"))
 	if stats.depth > 0:
@@ -262,7 +260,7 @@ func _wake_others(enemy: Node3D, stats: Dictionary) -> void:
 		for rod: Node3D in get_tree().get_nodes_in_group("rods"):
 			if rod.stats.wakes == "shock" and rod.global_position.distance_to(enemy.global_position) < rod.stats.blast + enemy.body_radius():
 				rod.pulse()
-	if (stats.element == "fire" or stats.extra.has("fire") or stats.burn > 0.0) and stats.get("id", "") != "gas":
+	if (stats.element == "fire" or stats.extra.has("fire")) and stats.get("id", "") != "gas":
 		for cloud: Node3D in get_tree().get_nodes_in_group("gas"):
 			if cloud.global_position.distance_to(enemy.global_position) < cloud.stats.blast + enemy.body_radius():
 				cloud.light_up()

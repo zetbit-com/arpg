@@ -1999,27 +1999,12 @@ func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
 	var ring := func(x: float, y: float, big: float) -> void:
 		on.draw_arc(c + Vector2(x, y) * r, big * r, 0.0, TAU, 24, ink, wide, true)
 	match id:
-		"damage":   # a star
-			for i in 4:
-				var way := Vector2.UP.rotated(i * PI / 4.0) * (0.65 if i % 2 == 0 else 0.4)
-				line.call([way, -way])
 		"heavy":   # a hammer
 			line.call([Vector2(0, -0.2), Vector2(0, 0.65)])
 			on.draw_rect(Rect2(c + Vector2(-0.5, -0.55) * r, Vector2(1.0, 0.42) * r), ink)
-		"zenith":   # a full flask
-			ring.call(0.0, 0.1, 0.48)
-			dot.call(0.0, 0.1, 0.32)
-			line.call([Vector2(0, -0.38), Vector2(0, -0.65)])
-		"storm":   # three elements
-			dot.call(0.0, -0.4, 0.22)
-			dot.call(-0.38, 0.28, 0.22)
-			dot.call(0.38, 0.28, 0.22)
 		"haste":   # fast forward
 			for x: float in [-0.45, 0.05]:
 				line.call([Vector2(x, -0.4), Vector2(x + 0.4, 0), Vector2(x, 0.4)])
-		"cheap":   # a drop
-			dot.call(0.0, 0.2, 0.36)
-			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.65) * r, c + Vector2(0.33, 0.08) * r, c + Vector2(-0.33, 0.08) * r]), ink)
 		"blast":   # arrows to the outside
 			for i in 4:
 				var way := Vector2.UP.rotated(PI / 4.0 + i * PI / 2.0)
@@ -2044,12 +2029,6 @@ func _draw_support(on: Control, id: String, c: Vector2, r: float) -> void:
 			line.call([Vector2(-0.65, 0), Vector2(0.62, 0)])
 			line.call([Vector2(0.32, -0.28), Vector2(0.65, 0), Vector2(0.32, 0.28)])
 			line.call([Vector2(-0.1, -0.5), Vector2(-0.1, 0.5)])
-		"homing":   # a curve that ends in a dot
-			on.draw_arc(c + Vector2(0.1, 0.3) * r, 0.6 * r, PI, PI * 1.6, 20, ink, wide, true)
-			dot.call(0.35, -0.25, 0.2)
-		"burn":   # a flame
-			on.draw_colored_polygon(PackedVector2Array([c + Vector2(0.05, -0.7) * r, c + Vector2(0.42, 0.0) * r, c + Vector2(0.36, 0.45) * r,
-					c + Vector2(0, 0.65) * r, c + Vector2(-0.38, 0.42) * r, c + Vector2(-0.42, -0.02) * r, c + Vector2(-0.14, -0.15) * r]), ink)
 		"lasting":   # an hourglass
 			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, -0.6) * r, c + Vector2(0.45, -0.6) * r, c]), ink)
 			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.45, 0.6) * r, c + Vector2(0.45, 0.6) * r, c]), ink)

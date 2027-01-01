@@ -147,7 +147,6 @@ func _physics_process(delta: float) -> void:
 	if _spin_left > 0.0:
 		_spin_left -= delta
 		_model.rotation.y += delta * 26.0
-	Gems.mind_full = mana >= max_mana() * Tuning.support_zenith_mana
 	_attack_left -= delta
 	for slot in _held.size():
 		_click_left[slot] -= delta
@@ -518,6 +517,8 @@ func call_beast() -> void:
 # --- Puddles and whirlwinds that a skill leaves ---
 
 func make_pool(stats: Dictionary, spot: Vector3) -> void:
+	if not is_inside_tree():   # the map just ended
+		return
 	for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 		if stats.pool.look == "whirl" and whirl.owner_hero == self and whirl.touches(spot, 0.3):
 			whirl.grow()

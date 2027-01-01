@@ -36,6 +36,7 @@ const BASIC_INFO := {
 ## Skills that are gone, and what takes their place in old saves.
 const OLD_SKILLS := {"rain": "gas", "siege": "velocity", "scatter": "permafrost", "ballista": "canister", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage",
 		"lightning": "spark", "frost": "nova", "lance": "flamewall", "spear": "bonestorm", "spirit": "bonecage", "raise": "arsonist"}
+const OLD_SUPPORTS := {"damage": "heavy", "zenith": "focus", "storm": "elemfocus", "cheap": "arcane", "homing": "pierce", "burn": "infuse_fire"}
 
 ## best: so many of the first supports are the most popular ones in Path of Exile 2 (they get a star).
 const SKILLS := {

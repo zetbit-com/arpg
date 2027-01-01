@@ -117,7 +117,6 @@ var support_multi_slower: float
 var support_extra_projectiles: int
 var support_echo_delay: float
 var support_storm_time: float
-var support_zenith_mana: float
 var snipe_window: float
 var combo_time: float
 var support_window_longer: float

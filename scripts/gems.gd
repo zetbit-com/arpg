@@ -24,20 +24,14 @@ const MAX_LEVEL := 20
 const SkillList := preload("res://scripts/skill_list.gd")
 const SKILLS := SkillList.SKILLS
 const SUPPORTS := {
-	"damage": {"name": "More Damage", "color": Color(0.95, 0.3, 0.3)},
 	"heavy": {"name": "Heavy Swing", "color": Color(0.8, 0.35, 0.2)},
-	"zenith": {"name": "Full Mind", "color": Color(0.4, 0.45, 1.0)},
-	"storm": {"name": "Rising Storm", "color": Color(0.55, 0.85, 0.95)},
 	"haste": {"name": "Rapid Attacks", "color": Color(0.35, 0.6, 1.0)},
-	"cheap": {"name": "Saving Mana", "color": Color(0.3, 0.75, 0.9)},
 	"blast": {"name": "Magnified Area", "color": Color(1.0, 0.75, 0.2)},
 	"focus": {"name": "Concentrated Area", "color": Color(1.0, 0.55, 0.25)},
 	"echo": {"name": "Spell Echo", "color": Color(0.95, 0.55, 0.8)},
 	"cascade": {"name": "Spell Cascade", "color": Color(0.85, 0.7, 0.45)},
 	"multi": {"name": "Multishot", "color": Color(0.35, 0.8, 0.35)},
 	"pierce": {"name": "Pierce", "color": Color(0.3, 0.85, 0.75)},
-	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
-	"burn": {"name": "Lasting Flames", "color": Color(1.0, 0.4, 0.1)},
 	"chain": {"name": "Chain", "color": Color(0.7, 0.8, 0.25)},
 	"lasting": {"name": "Prolonged Duration", "color": Color(0.55, 0.75, 0.95)},
 	"ready": {"name": "Cooldown Recovery", "color": Color(0.95, 0.85, 0.4)},
@@ -129,8 +123,7 @@ var skill_slots: Array = []
 var shards := 0   # the crafting currency
 var title_shown := false
 var gem_dropped := false   # in this map
-var mind_full := false     # the hero has almost full mana, for the support Full Mind
-var _elements := {}        # element -> when it was last used, for Rising Storm
+var _elements := {}        # element -> when it was last used, for the key Elemental Dance
 var chosen := 0   # supports from the bag go into the spell in this slot
 
 
@@ -185,11 +178,18 @@ func load_character() -> void:
 	changed.emit()
 
 
+## The same for the gems in the stash.
+func replace_old_gem(item: Dictionary) -> void:
+	if item.get("kind", "") == "skill":
+		item.id = SkillList.OLD_SKILLS.get(item.id, item.id)
+	elif item.get("kind", "") == "support":
+		item.id = SkillList.OLD_SUPPORTS.get(item.id, item.id)
+
+
 ## Skills and supports that are gone become one of the new ones, with the same level and tier.
 func _replace_old() -> void:
 	for item: Dictionary in bag:
-		if item.get("kind", "") == "skill":
-			item.id = SkillList.OLD_SKILLS.get(item.id, item.id)
+		replace_old_gem(item)
 	for skill: Dictionary in skill_slots:
 		if skill.is_empty():
 			continue
@@ -283,12 +283,8 @@ func support_text(id: String, tier: int) -> String:
 	var value := roundi(support_value(id, tier))
 	var text := ""
 	match id:
-		"damage": text = "Deals %d%% more damage." % value
 		"heavy": text = "Deals %d%% more damage, but casts %d%% slower." % [value, roundi((1.0 - Tuning.support_heavy_slower) * 100)]
-		"zenith": text = "Deals %d%% more damage while you have at least %d%% of your mana." % [value, roundi(Tuning.support_zenith_mana * 100)]
-		"storm": text = "Deals %d%% more damage for each element you used in the last %d seconds." % [value, Tuning.support_storm_time]
 		"haste": text = "Casts %d%% faster." % value
-		"cheap": text = "Costs %d%% less mana." % value
 		"blast": text = "The blast is %d%% wider." % value
 		"focus": text = "Deals %d%% more damage, but the blast is %d%% smaller." % [value, roundi((1.0 - Tuning.support_focus_size) * 100)]
 		"echo": text = "Casts a second time by itself, with %d%% of the damage." % value
@@ -296,8 +292,6 @@ func support_text(id: String, tier: int) -> String:
 		"multi": text = "%d extra projectiles. Each deals %d%% less damage, and it casts %d%% slower." % [
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
-		"homing": text = "Curves towards monsters, up to %d degrees per second." % value
-		"burn": text = "Monsters burn for 3 seconds and take %d%% of the damage again." % value
 		"lasting": text = "Lasts %d%% longer." % value
 		"ready": text = "You wait %d%% less before you can use it again." % value
 		"horde": text = "One more minion at the same time. Each deals %d%% less damage." % value
@@ -805,7 +799,7 @@ func unsocket_skill(skill_slot: int) -> void:
 
 # --- What a spell does with its level and supports ---
 
-## The hero used a spell of this element (for Rising Storm).
+## The hero used a spell of this element (for the key Elemental Dance).
 func note_element(spell: String) -> void:
 	if SKILLS[spell].element != "":
 		_elements[SKILLS[spell].element] = Time.get_ticks_msec()
@@ -821,7 +815,7 @@ func elements_used(own: String) -> int:
 
 ## Every number a skill can have. What it does not need stays as it is here.
 const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Color.WHITE, "damage": 0.0, "mana": 0.0, "time": 0.4,
-	"blast": 0.35, "power": 1.0, "boost": 1.0, "knockback": 3.0, "jumps": 0, "echo": 0.0, "burn": 0.0, "poison": 0.0, "crit": 0.0,
+	"blast": 0.35, "power": 1.0, "boost": 1.0, "knockback": 3.0, "jumps": 0, "echo": 0.0, "poison": 0.0, "crit": 0.0,
 	"cascade": false, "fall": 1.0, "look": "ball", "big": 1.0, "speed": 24.0, "range": 13.0, "catch": 0.85, "projectiles": 1, "fan": 13.0, "around": false,
 	"pierce": 0, "homing": 0.0, "ricochet": 0, "fork": false, "back": false, "strikes": 0, "cold_bonus": 0.0,
 	"ticks": 1, "every": 0.5, "delay": 0.0, "again": 0.0, "again_wait": 0.6, "steps": 1, "ahead": 0.0, "ring_of": 0,
@@ -881,19 +875,13 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 		var value := support_value(id, gem.tiers[i])
 		var part := value / 100.0
 		match id:
-			"damage": more *= 1.0 + part
 			"heavy":
 				more *= 1.0 + part
 				stats.time /= Tuning.support_heavy_slower
-			"zenith":
-				if mind_full:
-					more *= 1.0 + part
-			"storm": more *= 1.0 + part * elements_used(element)
 			"haste":
 				stats.time /= 1.0 + part
 				if info.form == "minion":
 					stats.every /= 1.0 + part
-			"cheap": stats.mana *= 1.0 - part
 			"blast": stats.blast *= 1.0 + part
 			"focus":
 				more *= 1.0 + part
@@ -907,8 +895,6 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				more *= 1.0 - part
 				stats.time /= Tuning.support_multi_slower
 			"pierce": stats.pierce += int(value)
-			"homing": stats.homing = value
-			"burn": stats.burn = part
 			"chain":
 				if info.form == "shot":
 					stats.ricochet += int(value)
