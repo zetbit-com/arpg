@@ -233,6 +233,7 @@ func change_skill(spell: String, stats: Dictionary) -> float:
 func wear(bag_slot: int) -> void:
 	var item: Dictionary = Gems.bag[bag_slot]
 	var old: Dictionary = worn.get(item.id, {})
+	item.erase("new")
 	worn[item.id] = item
 	Gems.bag[bag_slot] = old
 	Sound.play("socket")

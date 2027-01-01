@@ -14,7 +14,9 @@ const CELL := 48.0
 const COLUMNS := 10
 const BAG_WIDTH := 590.0
 const GREY := Color(0.62, 0.62, 0.67)
+const NEW := Color(1.0, 0.86, 0.50)
 const TABS := {"gear": "Gear", "gems": "Gems", "special": "Special"}
+const BAG_PAGES := ["gear", "gems", "stash"]   # the bag is open next to these
 const GEM_FILTERS := {"all": "All", "skill": "Skills", "support": "Supports", "uncut": "Uncut"}
 
 var hero: Node3D
@@ -84,8 +86,12 @@ func _open(page: String) -> void:
 	_craft_item = {}
 	_craft_result = {}
 	if page in ["gems", "gear"] and page != _page:
+		if _page in BAG_PAGES and _tab != page:
+			_leave_tab()
 		_tab = page
 		_bag_scroll = 0
+	elif page not in BAG_PAGES and _page in BAG_PAGES:
+		_leave_tab()
 	_page = page
 	if page == "stash":
 		Stash.open()
@@ -823,6 +829,8 @@ func _fill_bag(list: VBoxContainer) -> void:
 			if get_viewport().gui_is_dragging():
 				_show_tab(id))
 		_can_drag(tab, "anywhere", id, {})
+		if id != _tab and Gems.bag.any(func(item: Dictionary) -> bool: return item.has("new") and _tab_of(item) == id):
+			tab.draw.connect(func() -> void: tab.draw_circle(Vector2(tab.size.x - 10, 10), 4.0, NEW, true, -1.0, true))
 		tabs.add_child(tab)
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -844,9 +852,16 @@ func _tab_of(item: Dictionary) -> String:
 	return "gems"
 
 
+## What was new in this tab is not new any more.
+func _leave_tab() -> void:
+	var left := _tab
+	Gems.seen(func(item: Dictionary) -> bool: return _tab_of(item) == left)
+
+
 func _show_tab(id: String) -> void:
 	if _tab == id:
 		return
+	_leave_tab()
 	_tab = id
 	_bag_scroll = 0
 	_recycling = false
@@ -994,6 +1009,8 @@ func _bag_cell(i: int) -> Button:
 		_gem_slot_look(button)
 	if item.is_empty():
 		return button
+	if item.has("new"):
+		button.draw.connect(_draw_new.bind(button))
 	if item.count > 1:
 		_add_count(button, item.count)
 	button.mouse_entered.connect(_show_hover.bind(button, item, i))
@@ -1009,6 +1026,13 @@ func _bag_cell(i: int) -> Button:
 	if _selected is int and _selected == i:
 		_gold_border(button)
 	return button
+
+
+## New since the last look at this tab: a soft golden glow from the edges, and a small dot.
+func _draw_new(button: Button) -> void:
+	for i in 5:
+		button.draw_rect(Rect2(Vector2.ONE * (i + 0.5), button.size - Vector2.ONE * (2 * i + 1)), Color(NEW, 0.42 - i * 0.085), false, 1.0)
+	button.draw_circle(Vector2(8, 8), 3.0, NEW, true, -1.0, true)
 
 
 ## The number of a stack, in the corner.

@@ -41,7 +41,9 @@ static func put(bag_slot: int, place := -1) -> void:
 	if spot >= 0:
 		items[spot].count += item.count
 	else:
-		items[place if place >= 0 and items[place].is_empty() else items.find({})] = item.duplicate(true)
+		var copy := item.duplicate(true)
+		copy.erase("new")
+		items[place if place >= 0 and items[place].is_empty() else items.find({})] = copy
 	if not _save():
 		Gems.message.emit("The stash could not be saved")
 		open()

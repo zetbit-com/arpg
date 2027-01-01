@@ -243,7 +243,8 @@ func has_room(item: Dictionary) -> bool:
 
 
 ## Same gems share one slot. Returns false when the bag is full.
-func add_item(item: Dictionary) -> bool:
+## is_new: found in the world. It is highlighted until the player has looked at its tab of the bag.
+func add_item(item: Dictionary, is_new := false) -> bool:
 	Gear.learn(item)
 	if item.kind == "shards":
 		shards += item.count
@@ -258,8 +259,22 @@ func add_item(item: Dictionary) -> bool:
 			return false
 		bag[spot] = item.duplicate(true)
 		bag[spot].count = item.get("count", 1)
+		bag[spot].erase("new")
+	if is_new:
+		bag[spot].new = true
 	_save()
 	return true
+
+
+## The player has looked at these things.
+func seen(which: Callable) -> void:
+	var any := false
+	for item: Dictionary in bag:
+		if item.has("new") and which.call(item):
+			item.erase("new")
+			any = true
+	if any:
+		_save()
 
 
 func start_over() -> void:
@@ -297,6 +312,7 @@ func drop(slot: int, all := false) -> void:
 	if bag[slot].is_empty() or not is_instance_valid(hero) or hero.is_dead():
 		return
 	var item: Dictionary = bag[slot].duplicate(true)
+	item.erase("new")
 	if all:
 		bag[slot] = {}
 	else:
