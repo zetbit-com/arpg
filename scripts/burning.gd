@@ -62,6 +62,8 @@ func _physics_process(delta: float) -> void:
 		if enemy.global_position.distance_to(_was) > 0.35:
 			hit *= 2.0
 		_was = enemy.global_position
+	if kind in ["drain", "contagion", "poison"]:    # Despair and Withered count for what already eats the monster
+		hit *= Triggers.weakness(enemy, "chaos")
 	Triggers.number_color = COLORS[kind] if kind != "fire" else Triggers.PLAIN
 	if stats.get("slows", 0.0) > 0.0:
 		enemy.slow(1.0)

@@ -175,6 +175,13 @@ var crit_damage: float
 var crit_base: float
 var minion_health: float
 var minion_see: float
+var wither_more: float
+var wither_most: int
+var presence_size: float
+var corpse_time: float
+var sacrifice_life: float
+var construct_life: float
+var construct_most: int
 var arrow_strike_damage: float
 var arrow_strike_range: float
 var melee_splash: float

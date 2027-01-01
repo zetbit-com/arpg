@@ -100,6 +100,25 @@ const SUPPORTS := {
 	"conduction": {"name": "Shock", "color": Color(0.68, 0.65, 1.0)},
 	"overcharge": {"name": "Overamplification", "color": Color(0.60, 0.45, 1.0)},
 	"expose_fire": {"name": "Fire Exposure", "color": Color(1.0, 0.45, 0.30)},
+	"chaosmastery": {"name": "Chaos Mastery", "color": Color(0.70, 0.40, 0.90)},
+	"acrimony": {"name": "Acrimony", "color": Color(0.55, 0.75, 0.35)},
+	"muster": {"name": "Muster", "color": Color(0.80, 0.80, 0.60)},
+	"hulking": {"name": "Hulking Minions", "color": Color(0.75, 0.55, 0.40)},
+	"crazed": {"name": "Crazed Minions", "color": Color(1.0, 0.40, 0.35)},
+	"loyalty": {"name": "Loyalty", "color": Color(0.50, 0.70, 0.95)},
+	"splash": {"name": "Minion Splash", "color": Color(0.85, 0.85, 0.55)},
+	"infernal": {"name": "Infernal Legion", "color": Color(1.0, 0.50, 0.15)},
+	"ritualcurse": {"name": "Ritualistic Curse", "color": Color(0.75, 0.55, 0.95)},
+	"heightened": {"name": "Heightened Curse", "color": Color(0.95, 0.45, 0.80)},
+	"hexbloom": {"name": "Hex Bloom", "color": Color(0.85, 0.65, 0.95)},
+	"doom": {"name": "Impending Doom", "color": Color(0.60, 0.25, 0.65)},
+	"cursedground": {"name": "Cursed Ground", "color": Color(0.50, 0.35, 0.60)},
+	"keeps": {"name": "Corpse Conservation", "color": Color(0.80, 0.90, 0.70)},
+	"profanity": {"name": "Profanity", "color": Color(0.75, 0.30, 0.55)},
+	"bigoffer": {"name": "Sacrificial Offering", "color": Color(0.90, 0.25, 0.25)},
+	"withertouch": {"name": "Withering Touch", "color": Color(0.60, 0.40, 0.75)},
+	"extraction": {"name": "Extraction", "color": Color(0.90, 0.35, 0.60)},
+	"clarity": {"name": "Clarity", "color": Color(0.35, 0.60, 1.0)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -293,6 +312,25 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"chaosmastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
+		"acrimony": text = "Deals %d%% more damage over time." % value
+		"muster": text = "Minions deal %d%% more damage for each different kind of minion you have." % value
+		"hulking": text = "The minions are giants: %d%% more damage and life, but 15%% slower." % value
+		"crazed": text = "Minions that fell and stood up again deal %d%% more damage." % value
+		"loyalty": text = "Each of these minions takes %d%% of the damage you would take, together up to half." % value
+		"splash": text = "Their hits also hurt everything close to the monster, for %d%% of the damage." % value
+		"infernal": text = "The minions burn: monsters close to them take %d%% of their hit as fire every second. They burn up slowly." % value
+		"ritualcurse": text = "The curse is %d%% wider, but comes 30%% later." % value
+		"heightened": text = "The curse is %d%% stronger." % value
+		"hexbloom": text = "When a cursed monster dies, the curse jumps to all others within %d metres." % value
+		"doom": text = "When a cursed monster dies, it explodes with %d%% of your weapon damage as chaos." % value
+		"cursedground": text = "The ground stays cursed for %d seconds. Who walks on it is cursed too." % value
+		"keeps": text = "%d%% chance that the corpse is not used up." % value
+		"profanity": text = "Uses up a corpse close to you, and deals %d%% more damage when it finds one." % value
+		"bigoffer": text = "The offering is %d%% stronger, but costs 10%% of your life." % value
+		"withertouch": text = "Hits have a %d%% chance to wither: 5%% more chaos damage taken, up to 50%%." % value
+		"extraction": text = "Deals %d%% more damage, but each use costs 5%% of your life." % value
+		"clarity": text = "While it is active your mana comes back %d%% faster." % value
 		"ready": text = "You wait %d%% less before you can use it again." % value
 		"horde": text = "One more minion at the same time. Each deals %d%% less damage." % value
 		"chain": text = "Jumps on to %d more monster%s. An arrow deals %d%% less damage after each jump." % [value, "" if value == 1 else "s", roundi(Tuning.support_chain_less * 100)]
@@ -831,6 +869,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"payoff": 0.0, "wakes": "shock", "slam": false, "combo_need": 0, "sky": 0.0, "marks": 0.0, "uses_charges": "", "keep_charges": 0.0, "rehit": 0.0, "shape": "", "pool": {},
 	"pulse_rage": 0.0, "ruthless": 0.0, "icebite": 0.0, "end_wave": 0.0, "impact_wave": 0.0, "brink": false, "jagged": 0.0, "fist": 0.0, "cry_rage": 0.0, "cry_bleed": 0.0,
 	"volt": 0.0, "salvo": 0, "expose_kind": "", "along": 0.0,
+	"size": 1.0, "crazed": 0.0, "loyal": 0.0, "splashes": 0.0, "burns": 0.0, "curse": "", "strength": 0.0, "bloom": 0.0, "doom": 0.0, "ground": 0.0, "keeps": 0.0, "profanity": 0.0, "withers": 0.0, "hex": 0.0, "reap": 0.0, "part": 0.0, "hurt": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
@@ -882,7 +921,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.time /= Tuning.support_heavy_slower
 			"haste":
 				stats.time /= 1.0 + part
-				if info.form == "minion":
+				if info.form in ["minion", "spectre"] or stats.every < 1.0 and info.form == "buff":
 					stats.every /= 1.0 + part
 			"blast": stats.blast *= 1.0 + part
 			"focus":
@@ -1040,6 +1079,41 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"chaosmastery": more *= 1.0 + Tuning.damage_per_gem_level * value
+			"acrimony": more *= 1.0 + part
+			"muster":
+				var kinds := {}
+				if is_instance_valid(Net.local_hero):
+					for minion: Node3D in Net.local_hero.my_minions():
+						kinds[minion.kind] = true
+				more *= 1.0 + part * maxi(kinds.size(), 1)
+			"hulking":
+				more *= 1.0 + part
+				stats.taken /= 1.0 + part
+				stats.pace *= 0.85
+				stats.size *= 1.35
+			"crazed": stats.crazed = part
+			"loyalty": stats.loyal = part
+			"splash": stats.splashes = part
+			"infernal": stats.burns = part
+			"ritualcurse":
+				stats.blast *= 1.0 + part
+				stats.delay *= 1.3
+			"heightened": stats.strength *= 1.0 + part
+			"hexbloom": stats.bloom = value
+			"doom": stats.doom = part
+			"cursedground": stats.ground = value
+			"keeps": stats.keeps = part
+			"profanity": stats.profanity = part
+			"bigoffer":
+				stats.life_cost += 0.1
+				for stat: String in stats.gives:
+					stats.gives[stat] = roundi(stats.gives[stat] * (1.0 + part))
+			"withertouch": stats.withers = part
+			"extraction":
+				more *= 1.0 + part
+				stats.life_cost += 0.05
+			"clarity": stats.gives["mana_rate"] = value
 			"horde":
 				stats.most += 1
 				more *= 1.0 - part
@@ -1063,14 +1137,17 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.fall = 0.5
 				stats.blast *= 1.25
 	match info.form:
-		"minion", "tame":
+		"minion", "tame", "spectre":
 			stats.most += int(Gear.total("minions"))
 			stats.life *= 1.0 + Gear.total("minion_life") / 100.0
 			if is_instance_valid(Net.local_hero):
 				stats.health = Net.local_hero.max_health() * Tuning.minion_health * (1.0 + Gear.total("minion_health") / 100.0)
 		"buff": stats.life *= 1.0 + Gear.total("buff_time") / 100.0
+	if is_instance_valid(Net.local_hero) and "Minion" in tags:
+		stats.health = Net.local_hero.max_health() * Tuning.minion_health * (1.0 + Gear.total("minion_health") / 100.0)
 	stats.percent *= more
 	stats.damage *= more
+	stats.hurt = Gear.weapon_damage() * main_factor * (1.0 + Tuning.damage_per_gem_level * (level - 1))   # for what a curse does later
 	return stats
 
 

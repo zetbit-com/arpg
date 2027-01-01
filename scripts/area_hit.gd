@@ -31,7 +31,7 @@ func _ready() -> void:
 		stats.again = 1.0
 		stats.again_wait = 0.35
 	_left = stats.ticks
-	if stats.delay + stats.fuse >= 0.3:
+	if stats.delay + stats.fuse >= 0.3 or stats.curse != "":
 		_show_ring()
 	if stats.look in ["grenade", "cloud", "gas"] and from != Vector3.ZERO:
 		_thrown = Node3D.new()
@@ -141,6 +141,9 @@ func _hit() -> void:
 			if stats.chased.has(enemy.get_instance_id()):
 				continue
 			stats.chased.append(enemy.get_instance_id())
+		if stats.curse != "":
+			preload("res://scripts/occult.gd").curse(enemy, stats)
+			continue
 		if stats.boom > 0.0 and enemy.ailments.is_burning():
 			light_up.call_deferred()
 		Triggers.strike(enemy, stats, gap.normalized() * stats.knockback)
@@ -245,6 +248,17 @@ func _show() -> void:
 				_cloud.scale.y = 0.15
 				_cloud.position.y = 0.2
 				Effects.scorch(world, here, wide)
+		"curse":
+			Sound.play("spirit")
+			Effects.wave(world, here, wide, Color(color * 1.6, 0.95), 0.4)
+			Effects.wave(world, here, wide * 0.6, Color(color * 1.4, 0.8), 0.32)
+			Effects.mark(world, here, wide, Color(color.darkened(0.6), 0.5), 1.4)
+		"souls":
+			if randf() < 0.3:
+				Sound.play("wisp")
+			for i in 3:
+				var spot := here + Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * randf() * wide
+				Effects.burst(world, spot + Vector3.UP * 0.8, Color(0.85, 0.65, 1.0, 0.9), Color(0.4, 0.15, 0.6, 0.0), 3, 2.5, 0.2, 0.5, -3.0)
 		"spirit":
 			Sound.play("spirit")
 			Effects.burst(world, here + Vector3.UP * 0.3, Color(0.85, 0.7, 1.0), Color(0.45, 0.2, 0.9, 0.0), int(8 + wide * 4), 6.5, 0.26, 0.8, -3.0)

@@ -19,6 +19,7 @@ signal changed
 var slots: Array[String] = ["bolt", "", "", "", ""]
 var _kills := 0
 var _used_at := {}
+var ghost := {}           # the ghost of Bind Spectre
 var beast := {}           # the tamed companion: kind, size, abilities
 var _seen: Array[String] = []   # spells already given a slot once
 
@@ -46,12 +47,14 @@ func _ready() -> void:
 func load_character() -> void:
 	slots = ["bolt", "", "", "", ""]
 	beast = {}
+	ghost = {}
 	_seen = []
 	buffs = {}
 	waits = {}
 	var file := ConfigFile.new()
 	if Save.fetch(file, Save.path(SAVE_FILE)) == OK:
 		beast = file.get_value("beast", "it", {})
+		ghost = file.get_value("beast", "ghost", {})
 		for i in slots.size():
 			slots[i] = str(file.get_value("slots", str(i), slots[i]))
 			slots[i] = SkillList.OLD_SKILLS.get(slots[i], slots[i])
@@ -237,6 +240,7 @@ func assign(slot: int, skill: String) -> void:
 	for i in slots.size():
 		file.set_value("slots", str(i), slots[i])
 	file.set_value("beast", "it", beast)
+	file.set_value("beast", "ghost", ghost)
 	Save.store(file, Save.path(SAVE_FILE))
 	changed.emit()
 
@@ -319,6 +323,16 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		lines.append(["Shards: %d%% of the damage around each monster" % roundi(stats.marks * 100), Color(0.6, 0.88, 1.0)])
 	if stats.form == "tame":
 		lines.append(["Your companion: none yet" if beast.is_empty() else "Your companion: %s %s" % [" ".join(beast.abilities), beast.kind.capitalize()], Color(0.6, 1.0, 0.65)])
+	if stats.form == "spectre":
+		lines.append(["Your ghosts: none yet" if ghost.is_empty() else "Your ghosts: %s %s" % [" ".join(ghost.abilities), ghost.kind.capitalize()], Color(0.6, 1.0, 0.9)])
+	if stats.curse in ["despair", "vulnerability"]:
+		lines.append(["%d%% more %s damage" % [roundi(stats.strength * 100), "chaos and poison" if stats.curse == "despair" else "physical"], Color(0.9, 0.7, 1.0)])
+	if stats.hex > 0.0:
+		lines.append(["Each curse explodes for %d%% of the damage, an old one for %d%%" % [roundi(stats.hex * 100), roundi(stats.hex * 220)], Color(0.9, 0.7, 1.0)])
+	if stats.reap > 0.0:
+		lines.append(["Against monsters that rot: %d%% more damage" % roundi(stats.reap * 100), Color(0.9, 0.7, 1.0)])
+	if stats.part > 0.0:
+		lines.append(["For each corpse: %d%% of its full life on top" % roundi(stats.part * 100), Color(1.0, 0.75, 0.5)])
 	if stats.life_cost > 0.0:
 		lines.append(["Costs %d%% of your life" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
 	if not stats.third.is_empty():
@@ -340,7 +354,8 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 			lines.append(["Added damage: " + Gems.extra_text(stats), Color(1.0, 0.82, 0.55)])
 	if stats.has("gives"):
 		var parts: Array = stats.gives.keys().map(func(stat: String) -> String: return Passives.stat_text(stat, stats.gives[stat]))
-		lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
+		if not parts.is_empty():
+			lines.append([", ".join(parts), Color(0.75, 0.9, 1.0)])
 	lines.append(["Mana: %d" % ceili(stats.mana) + ("       Uses per second: %.1f" % (1.0 / stats.time) if stats.wait <= 0.0 else ""), white])
 	if stats.form in ["area", "ring", "comet", "rod", "crystals"] or stats.id == "fireball" or (stats.form == "move" and stats.blast > 1.0):
 		lines.append(["Radius: %.1f metres" % stats.blast, white])

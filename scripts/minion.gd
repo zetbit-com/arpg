@@ -1,5 +1,5 @@
 extends Node3D
-## A helper of a hero: a skeleton that throws fire bombs, or (from the skill tree) one that runs and hits.
+## A helper of a hero: skeletons of all kinds, zombies, ghosts, burning skulls, swarms, the tamed beast and the Dark Effigy.
 ## The player who made it counts its hits. For the others it only looks real.
 
 const Effects := preload("res://scripts/effects.gd")
@@ -7,6 +7,16 @@ const Shapes := preload("res://scripts/shapes.gd")
 const MonsterLooks := preload("res://scripts/monster_looks.gd")
 const Walk := preload("res://scripts/walk.gd")
 
+## How fast each kind runs, and those that stop far away from the monster.
+const SPEED := {"skull": 1.7, "swarm": 1.25, "zombie": 0.75, "brute": 0.8, "construct": 1.15, "cleric": 0.95}
+const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy"]
+
+var fell := false             # killed by monsters, not replaced or out of time
+var _hits := 0
+var _ice := 0.0               # covered with ice by a Frost Mage
+var _ice_look: Node3D
+var _special := 3.0           # until a Frost Mage or a Cleric does its own thing
+var _burn_in := 1.0
 var stats := {}
 var mine := true
 var owner_hero: Node3D
@@ -27,10 +37,13 @@ func _ready() -> void:
 	_left = stats.life
 	health = stats.health
 	add_child(_model)
-	if kind == "beast":
+	if kind in ["beast", "ghost"]:
 		_build_beast()
+	elif kind in ["zombie", "skull", "swarm", "effigy"]:
+		_build_other()
 	else:
 		_build_skeleton()
+	_model.scale = Vector3.ONE * stats.size * (1.55 if kind == "brute" else 1.0)
 	_model.position.y = -1.7
 	create_tween().tween_property(_model, "position:y", 0.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Effects.burst.call_deferred(get_parent(), position + Vector3.UP * 0.2, Color(0.8, 0.9, 0.7), Color(0.4, 0.3, 0.6, 0.0), 12, 4.0, 0.16, 0.5)
@@ -43,6 +56,10 @@ func is_dead() -> bool:
 
 ## Monsters can hit it.
 func take_hit(damage: float) -> void:
+	if kind in ["skull", "swarm"]:
+		return
+	if _ice > 0.0:
+		damage *= 0.3
 	health -= damage * stats.taken * (1.0 - Gear.total("minion_guard") / 100.0)
 	Effects.burst(get_parent(), global_position + Vector3.UP, Color(1, 1, 0.9), Color(0.6, 0.6, 0.5, 0.0), 4, 3.0, 0.1, 0.3)
 	if health <= 0.0:
@@ -50,6 +67,7 @@ func take_hit(damage: float) -> void:
 			health = 1.0e9
 			_left = minf(_left, stats.lingers)
 			return
+		fell = true
 		go()
 
 
@@ -66,6 +84,8 @@ func go() -> void:
 	var boom: float = stats.bursts_low * 10.0 + (1.5 if kind == "arsonist" else 0.0)
 	if mine and boom > 0.0:
 		Triggers._later(stats, "boom", "fire", stats.damage * boom, 2.6, global_position)
+	if mine and fell and owner_hero.occult:
+		owner_hero.occult.minion_died(stats)
 	if mine:
 		Triggers.fire("expire", global_position, null, stats)
 	queue_free()
@@ -79,6 +99,7 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		go()
 		return
+	_do_special(delta)
 	var pace: float = 1.0 + (Gear.total("minion_speed") / 100.0 if mine else 0.0)
 	pace *= stats.pace
 	_wait -= delta * pace
@@ -113,8 +134,10 @@ func _run(delta: float, pace: float) -> void:
 	var stop := 0.4
 	if _target:
 		goal = _target.global_position
-		stop = 0.9 + _target.body_radius() if kind != "arsonist" else stats.range
-	elif global_position.distance_to(owner_hero.global_position) > 16.0:
+		stop = stats.range if _shoots() else 0.9 + _target.body_radius()
+	if kind == "effigy":
+		stop = 999.0
+	elif global_position.distance_to(owner_hero.global_position) > 18.0:
 		global_position = owner_hero.global_position
 	var gap := goal - global_position
 	gap.y = 0.0
@@ -128,17 +151,24 @@ func _run(delta: float, pace: float) -> void:
 			var off := global_position - other.global_position
 			if other != self and off.length() < 0.9:
 				way += off.normalized() * 0.6 if off.length() > 0.01 else Vector3(randf() - 0.5, 0, randf() - 0.5)
-		global_position += way.limit_length(1.0) * minf(8.0 * pace * delta, gap.length())
+		global_position += way.limit_length(1.0) * minf(8.0 * SPEED.get(kind, 1.0) * pace * delta, gap.length())
 		global_position.y = 0.0
 		_turn(way, delta)
 	elif _target:
 		_turn(gap, delta)
 		if _wait <= 0.0 and kind == "arsonist":
 			_lob(gap)
+		elif _wait <= 0.0 and kind == "cleric":
+			pass
+		elif _wait <= 0.0 and _shoots():
+			_shoot(gap)
 		elif _wait <= 0.0:
 			_wait = stats.every
+			_hits += 1
+			if kind == "reaver":    # every hit makes it angrier
+				_wait /= 1.0 + 0.06 * minf(_hits, 12)
 			var tween := create_tween()
-			if kind == "beast":
+			if kind in ["beast", "ghost", "skull", "swarm"]:
 				tween.tween_property(_model, "rotation:x", -0.4, 0.08)
 				tween.tween_property(_model, "rotation:x", 0.0, 0.12)
 			else:
@@ -146,6 +176,110 @@ func _run(delta: float, pace: float) -> void:
 				tween.tween_property(_arm, "rotation:x", 0.2, 0.09)
 			if mine:
 				Triggers.strike(_target, stats, gap.normalized() * 2.0)
+				var wide: float = 1.0 if kind == "brute" else stats.splashes
+				if wide > 0.0:
+					_splash(_target, wide, gap)
+
+
+func _shoots() -> bool:
+	return kind in FAR or (kind == "ghost" and stats.beast.kind in ["spitter", "caster"])
+
+
+## A Brute and the support Minion Splash hit everything around the monster too.
+func _splash(middle: Node3D, part: float, gap: Vector3) -> void:
+	var spot := middle.global_position
+	var wide := maxf(stats.blast, 1.7)
+	if kind == "brute":
+		Sound.play("slam")
+		Effects.wave(get_parent(), spot, wide, Color(1.3, 1.1, 0.8, 0.9), 0.25)
+		Effects.dust(get_parent(), spot, 6)
+	for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+		if enemy != middle and enemy.global_position.distance_to(spot) < wide + enemy.body_radius():
+			Triggers.strike(enemy, stats, gap.normalized() * 2.0, part)
+
+
+func _shoot(gap: Vector3) -> void:
+	_wait = stats.every
+	var hand := global_position + Vector3.UP * 1.2
+	if kind == "effigy":
+		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
+			if enemy.global_position.distance_to(global_position) < stats.range:
+				for i in Triggers.Occult.rots(enemy):
+					_send({"look": "wisp", "speed": 15.0, "homing": 420.0, "blast": 0.5, "range": 20.0}, hand + Vector3.UP * 0.8, (enemy.global_position - global_position).normalized().rotated(Vector3.UP, (i - 1) * 0.35))
+		return
+	_hits += 1
+	if _arm:
+		var tween := create_tween()
+		tween.tween_property(_arm, "rotation:x", 1.9, 0.1)
+		tween.tween_property(_arm, "rotation:x", 0.2, 0.2)
+	match kind:
+		"stormmage": _send({"form": "chain", "range": stats.range + 2.0}, hand, gap.normalized())
+		"frostmage": _send({"look": "lance", "speed": 21.0, "fan": 12.0, "big": 0.7}, hand, gap.normalized())
+		"ghost": _send({"look": "wisp", "speed": 17.0, "homing": 120.0}, hand, gap.normalized())
+		"sniper":
+			_send({"look": "arrow", "speed": 26.0, "fan": 7.0}, hand, gap.normalized())
+			if _hits % 5 == 0:
+				_send({"form": "area", "look": "cloud", "element": "chaos", "projectiles": 1, "ticks": 8, "every": 0.4, "delay": 0.3, "blast": 2.0, "damage": stats.damage * 0.22, "poison": 0.5, "knockback": 0.0, "color": Color(0.5, 0.85, 0.25)},
+						_target.global_position, gap.normalized())
+
+
+## One shot with some other numbers. Goes through the hero, so copies for other players only look real.
+func _send(change: Dictionary, spot: Vector3, way: Vector3) -> void:
+	var shot := stats.duplicate()
+	shot.form = "shot"
+	shot.range = stats.range + 5.0
+	shot.summoned = true
+	shot.depth = 0
+	shot.merge(change, true)
+	shot.chased = []
+	owner_hero._make(shot, spot, way)
+
+
+func _do_special(delta: float) -> void:
+	if _ice > 0.0:
+		_ice -= delta
+		if _ice <= 0.0 and is_instance_valid(_ice_look):
+			_ice_look.queue_free()
+	if stats.burns > 0.0:    # Infernal Legion
+		_burn_in -= delta
+		if _burn_in <= 0.0:
+			_burn_in = 1.0
+			health -= stats.health * 0.03
+			Effects.burst(get_parent(), global_position + Vector3.UP * 0.6, Color(1.0, 0.7, 0.2), Color(0.9, 0.2, 0.05, 0.0), 7, 3.0, 0.24, 0.5, -2.0)
+			if mine:
+				Triggers._later({"id": stats.id}, "", "fire", stats.damage * stats.burns, 2.0, global_position)
+			if health <= 0.0:
+				fell = true
+				go.call_deferred()
+	if not kind in ["frostmage", "cleric"]:
+		return
+	_special -= delta
+	if kind == "cleric" and _wait <= 0.0:
+		_wait = stats.every
+		for minion: Node3D in get_tree().get_nodes_in_group("minions"):
+			if minion.owner_hero == owner_hero and minion.health < minion.stats.health and minion.health > 0.0:
+				minion.health = minf(minion.health + minion.stats.health * 0.15, minion.stats.health)
+				Effects.burst(get_parent(), minion.global_position + Vector3.UP, Color(1.0, 0.95, 0.5), Color(0.9, 0.8, 0.3, 0.0), 5, 2.0, 0.13, 0.6, -2.0)
+	if _special > 0.0:
+		return
+	_special = 8.0 if kind == "frostmage" else 5.0
+	if kind == "cleric":
+		if mine and owner_hero.occult and owner_hero.occult.raise_fallen():
+			Sound.play("spirit")
+			Effects.wave(get_parent(), global_position, 2.0, Color(1.6, 1.4, 0.6, 0.9), 0.35)
+	elif _target:
+		for minion: Node3D in get_tree().get_nodes_in_group("minions"):
+			if minion.owner_hero == owner_hero:
+				minion.freeze_over(4.0)
+
+
+## Ice armour: takes 70% less damage for a while.
+func freeze_over(time: float) -> void:
+	if kind in ["skull", "swarm", "effigy"]:
+		return
+	_ice = time
+	if not is_instance_valid(_ice_look):
+		_ice_look = Shapes.part(self, "ball", Vector3(0, 0.8 * stats.size, 0), Vector3(0.5, 0.9, 0.5) * stats.size, Effects._see_through(Color(0.6, 0.9, 1.0, 0.4)))
 
 
 ## Arsonist: throws bombs from a distance.
@@ -157,7 +291,7 @@ func _lob(gap: Vector3) -> void:
 	Sound.play("throw")
 	for i: int in stats.projectiles:
 		var bomb := stats.duplicate()
-		bomb.merge({"form": "area", "look": "grenade", "delay": 0.4, "fuse": 0.0, "projectiles": 1}, true)
+		bomb.merge({"form": "area", "summoned": true, "look": "grenade", "delay": 0.4, "fuse": 0.0, "projectiles": 1}, true)
 		var area := preload("res://scripts/area_hit.gd").new()
 		area.stats = bomb
 		area.mine = mine
@@ -173,7 +307,7 @@ func _turn(way: Vector3, delta: float) -> void:
 ## The looks of the monster that was tamed.
 func _build_beast() -> void:
 	var it: Dictionary = stats.beast
-	var paint := Shapes.new_paint(it.color)
+	var paint := Shapes.new_paint(it.color if kind == "beast" else it.color.lerp(Color(0.45, 0.9, 1.0), 0.65))
 	_model.add_child(MonsterLooks.build(it.look, paint, it.size))
 	_arm = Node3D.new()
 	_model.add_child(_arm)
@@ -183,7 +317,7 @@ func _build_beast() -> void:
 	var ring := MeshInstance3D.new()
 	ring.mesh = torus
 	ring.position.y = 0.06
-	ring.material_override = Effects._see_through(Color(0.4, 1.0, 0.5, 0.8))
+	ring.material_override = Effects._see_through(Color(0.4, 1.0, 0.5, 0.8) if kind == "beast" else Color(0.5, 0.95, 1.0, 0.8))
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_model.add_child(ring)
 
@@ -206,9 +340,88 @@ func _build_skeleton() -> void:
 		Shapes.part(body, "ball", Vector3(0.09 * side, 1.3, -0.19), Vector3(0.055, 0.06, 0.04), Shapes.paint(Color(1.3, 0.5, 2.0), true))
 	MonsterLooks._limb(body, walk, Vector3(-0.26, 1.02, 0), 0.4, 0.055, bone, 0.0, null, 1.4)
 	_arm = MonsterLooks._limb(body, walk, Vector3(0.26, 1.02, 0), 0.4, 0.055, bone, PI, null, 1.4)
-	if kind == "arsonist":   # a burning bomb in the hand and a red scarf
-		Shapes.part(_arm, "ball", Vector3(0, -0.5, -0.1), Vector3.ONE * 0.13, Shapes.paint(Color(0.25, 0.25, 0.28)))
-		Shapes.part(_arm, "ball", Vector3(0, -0.38, -0.1), Vector3.ONE * 0.06, Shapes.paint(Color(2.0, 0.9, 0.2), true))
-		Shapes.part(body, "ball", Vector3(0, 1.07, 0), Vector3(0.2, 0.07, 0.19), Shapes.paint(Color(0.85, 0.25, 0.12)))
-		return
-	Shapes.part(_arm, "box", Vector3(0, -0.45, -0.38), Vector3(0.045, 0.02, 0.34), Shapes.paint(Color(0.62, 0.64, 0.68)))
+	match kind:
+		"arsonist":   # a burning bomb in the hand and a red scarf
+			Shapes.part(_arm, "ball", Vector3(0, -0.5, -0.1), Vector3.ONE * 0.13, Shapes.paint(Color(0.25, 0.25, 0.28)))
+			Shapes.part(_arm, "ball", Vector3(0, -0.38, -0.1), Vector3.ONE * 0.06, Shapes.paint(Color(2.0, 0.9, 0.2), true))
+			Shapes.part(body, "ball", Vector3(0, 1.07, 0), Vector3(0.2, 0.07, 0.19), Shapes.paint(Color(0.85, 0.25, 0.12)))
+		"sniper":   # a hood and a bow
+			Shapes.part(body, "ball", Vector3(0, 1.33, 0.05), Vector3(0.27, 0.25, 0.25), Shapes.paint(Color(0.35, 0.45, 0.22)))
+			Shapes.part(body, "ball", Vector3(0, 1.07, 0), Vector3(0.24, 0.09, 0.2), Shapes.paint(Color(0.35, 0.45, 0.22)))
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(_arm, "stick", Vector3(0, -0.45 + side * 0.24, -0.08), Vector3(0.03, 0.27, 0.03), Shapes.paint(Color(0.55, 0.36, 0.18)), Vector3(18.0 * side, 0, 0))
+		"frostmage", "stormmage", "cleric":   # a pointed hood, a cloak and a staff with a glowing end
+			var cloth: Color = {"frostmage": Color(0.25, 0.45, 0.80), "stormmage": Color(0.40, 0.30, 0.72), "cleric": Color(0.92, 0.88, 0.72)}[kind]
+			var glow: Color = {"frostmage": Color(0.8, 1.6, 2.2), "stormmage": Color(1.5, 1.3, 2.4), "cleric": Color(2.2, 1.9, 0.7)}[kind]
+			Shapes.part(body, "cone", Vector3(0, 0.66, 0.02), Vector3(0.3, 0.42, 0.26), Shapes.paint(cloth))
+			Shapes.part(body, "cone", Vector3(0, 1.55, 0.05), Vector3(0.24, 0.26, 0.24), Shapes.paint(cloth), Vector3(10, 0, 0))
+			Shapes.part(_arm, "stick", Vector3(0, -0.4, -0.06), Vector3(0.03, 0.55, 0.03), Shapes.paint(Color(0.45, 0.32, 0.2)))
+			Shapes.part(_arm, "ball", Vector3(0, 0.2, -0.06), Vector3.ONE * 0.1, Shapes.paint(glow, true))
+		"brute":   # a helmet with horns and a big club
+			var iron := Shapes.paint(Color(0.45, 0.46, 0.52))
+			Shapes.part(body, "ball", Vector3(0, 1.38, 0.02), Vector3(0.25, 0.17, 0.25), iron)
+			Shapes.part(body, "ball", Vector3(0, 0.98, 0), Vector3(0.33, 0.14, 0.2), iron)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "cone", Vector3(0.24 * side, 1.52, 0), Vector3(0.05, 0.13, 0.05), bone, Vector3(0, 0, -35.0 * side))
+			Shapes.part(_arm, "stick", Vector3(0, -0.45, -0.3), Vector3(0.05, 0.32, 0.05), Shapes.paint(Color(0.42, 0.28, 0.18)), Vector3(90, 0, 0))
+			Shapes.part(_arm, "ball", Vector3(0, -0.45, -0.68), Vector3(0.15, 0.15, 0.22), Shapes.paint(Color(0.42, 0.28, 0.18)))
+		"reaver":   # a red headband and an axe in each hand
+			Shapes.part(body, "stick", Vector3(0, 1.36, 0), Vector3(0.235, 0.035, 0.235), Shapes.paint(Color(0.85, 0.15, 0.12)))
+			for hand: Node3D in [_arm, body]:
+				var at := Vector3(0, -0.45, -0.25) if hand == _arm else Vector3(-0.26, 0.58, -0.25)
+				Shapes.part(hand, "stick", at, Vector3(0.025, 0.24, 0.025), Shapes.paint(Color(0.42, 0.28, 0.18)), Vector3(90, 0, 0))
+				Shapes.part(hand, "box", at + Vector3(0, 0.08, -0.2), Vector3(0.02, 0.12, 0.09), Shapes.paint(Color(0.72, 0.74, 0.8)))
+		"construct":   # only bones, with long claws
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "cone", Vector3(0.2 * side, 1.2, 0.12), Vector3(0.05, 0.22, 0.05), bone, Vector3(-40, 0, -20.0 * side))
+			for i in 3:
+				Shapes.part(_arm, "cone", Vector3(-0.06 + i * 0.06, -0.52, -0.12), Vector3(0.022, 0.16, 0.022), bone, Vector3(-90, 0, 0))
+		_:
+			Shapes.part(_arm, "box", Vector3(0, -0.45, -0.38), Vector3(0.045, 0.02, 0.34), Shapes.paint(Color(0.62, 0.64, 0.68)))
+
+
+func _build_other() -> void:
+	var body := Node3D.new()
+	_model.add_child(body)
+	match kind:
+		"zombie":
+			var skin := Shapes.paint(Color(0.50, 0.66, 0.38))
+			var rags := Shapes.paint(Color(0.36, 0.28, 0.24))
+			var walk := Walk.new()
+			walk.body = body
+			_model.add_child(walk)
+			for side: float in [-1.0, 1.0]:
+				MonsterLooks._limb(body, walk, Vector3(0.14 * side, 0.5, 0), 0.42, 0.1, rags, 0.0 if side > 0 else PI, skin, 1.2)
+				Shapes.part(body, "ball", Vector3(0.1 * side, 1.38, -0.2), Vector3(0.05, 0.05, 0.03), Shapes.paint(Color(1.8, 1.6, 0.4), true))
+			Shapes.part(body, "ball", Vector3(0, 0.82, 0), Vector3(0.28, 0.36, 0.22), rags)
+			Shapes.part(body, "ball", Vector3(0, 1.33, -0.03), Vector3(0.24, 0.24, 0.23), skin)
+			Shapes.part(body, "stick", Vector3(-0.28, 1.02, -0.26), Vector3(0.07, 0.24, 0.07), skin, Vector3(84, 0, 0))
+			_arm = Node3D.new()
+			_arm.position = Vector3(0.28, 1.02, 0)
+			body.add_child(_arm)
+			Shapes.part(_arm, "stick", Vector3(0, -0.04, -0.26), Vector3(0.07, 0.24, 0.07), skin, Vector3(84, 0, 0))
+		"skull":
+			var bone := Shapes.paint(Color(0.96, 0.90, 0.72))
+			Shapes.part(body, "ball", Vector3(0, 1.0, 0), Vector3(0.22, 0.21, 0.23), bone)
+			Shapes.part(body, "box", Vector3(0, 0.84, -0.08), Vector3(0.12, 0.06, 0.1), bone)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "ball", Vector3(0.085 * side, 1.01, -0.19), Vector3(0.055, 0.06, 0.04), Shapes.paint(Color(2.4, 1.0, 0.2), true))
+			var flame := Effects.trail(self, Color(1.0, 0.75, 0.25, 0.9), Color(0.95, 0.15, 0.02, 0.0), 16, 0.24, 0.4, 3.0)
+			flame.position.y = 1.05
+			flame.emission_sphere_radius = 0.2
+		"swarm":
+			for i in 7:
+				Shapes.part(body, "ball", Vector3(sin(i * 2.4) * 0.35, 0.55 + 0.1 * (i % 4), cos(i * 2.4) * 0.35), Vector3(0.05, 0.04, 0.07), Shapes.paint(Color(0.22, 0.24, 0.10)))
+			var bugs := Effects.trail(self, Color(0.25, 0.28, 0.08, 1.0), Color(0.45, 0.60, 0.15, 0.3), 18, 0.07, 0.5, 0.5)
+			bugs.position.y = 0.6
+			bugs.emission_sphere_radius = 0.5
+			bugs.tangential_accel_min = 20.0
+			bugs.tangential_accel_max = 30.0
+		"effigy":
+			var wood := Shapes.paint(Color(0.24, 0.17, 0.26))
+			Shapes.part(body, "stick", Vector3(0, 0.8, 0), Vector3(0.16, 0.8, 0.16), wood)
+			Shapes.part(body, "stick", Vector3(0, 1.25, 0), Vector3(0.08, 0.5, 0.08), wood, Vector3(0, 0, 90))
+			Shapes.part(body, "ball", Vector3(0, 1.75, 0), Vector3(0.28, 0.33, 0.26), Shapes.paint(Color(0.80, 0.74, 0.62)))
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "ball", Vector3(0.1 * side, 1.78, -0.22), Vector3(0.07, 0.08, 0.05), Shapes.paint(Color(1.7, 0.6, 2.4), true))
+				Shapes.part(body, "cone", Vector3(0.24 * side, 2.08, 0), Vector3(0.05, 0.2, 0.05), wood, Vector3(0, 0, -25.0 * side))

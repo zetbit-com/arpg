@@ -11,6 +11,7 @@ extends Node
 ##       "spread" (ailments and poison jump to others), "gain" (a short buff)
 ## What a rule makes never starts other rules, except by killing something.
 
+const Occult := preload("res://scripts/occult.gd")
 const Burning := preload("res://scripts/burning.gd")
 const Effects := preload("res://scripts/effects.gd")
 const GOLD := Color(1.0, 0.72, 0.15)
@@ -118,8 +119,11 @@ func weakness(enemy: Node3D, element: String) -> float:
 	var now := Time.get_ticks_msec()
 	if element in ["", "poison"]:
 		var eaten: Array = enemy.get_meta("corroded", [0.0, 0])
-		return 1.0 + (eaten[0] if eaten[1] > now else 0.0) + (Tuning.broken_more if element == "" and is_broken(enemy) else 0.0)
+		return 1.0 + (eaten[0] if eaten[1] > now else 0.0) + (Tuning.broken_more if element == "" and is_broken(enemy) else 0.0) \
+				+ (Occult.cursed(enemy, "vulnerability") if element == "" else 0.0)
 	var more := 1.0
+	if element == "chaos":
+		more += Occult.cursed(enemy, "despair") + Occult.withered(enemy)
 	for mark: String in ["exposed_" + element, "exposed_all"]:
 		var exposed: Array = enemy.get_meta(mark, [0.0, 0])
 		more += exposed[0] if exposed[1] > now else 0.0
@@ -141,6 +145,8 @@ func _before_hit(enemy: Node3D, stats: Dictionary) -> float:
 		Sound.play("slam")
 	if stats.far > 0.0 and is_instance_valid(Net.local_hero):
 		more *= 1.0 + stats.far * clampf(inverse_lerp(3.5, 9.0, enemy.global_position.distance_to(Net.local_hero.global_position)), 0.0, 1.0)
+	if stats.reap > 0.0 and Occult.rots(enemy) > 0:
+		more *= 1.0 + stats.reap
 	return more
 
 
@@ -215,6 +221,10 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 		drunk = Gear.total("leech_mana")
 		if drunk > 0.0:
 			Net.local_hero.mana = minf(Net.local_hero.mana + minf(damage * drunk / 100.0, Net.local_hero.max_mana() * Tuning.leech_most), Net.local_hero.max_mana())
+	if stats.withers > 0.0 and randf() < stats.withers:
+		Occult.wither(enemy)
+	if stats.hex > 0.0:
+		Occult.blow_up(enemy, stats)
 	if stats.slows > 0.0:
 		enemy.slow(stats.slows)
 		Net.effect(enemy, "slow", stats.slows)
@@ -330,6 +340,8 @@ func died(enemy: Node3D) -> void:
 	if int(enemy.get_meta("tame", 0)) > Time.get_ticks_msec() and is_instance_valid(Net.local_hero):
 		Net.local_hero.tamed(enemy)
 	_spread_contagion(enemy)
+	if is_instance_valid(Net.local_hero) and Net.local_hero.occult:
+		Net.local_hero.occult.enemy_died(enemy)
 	var plague: Array = enemy.get_meta("plague", [0.0, 0])
 	if plague[1] > Time.get_ticks_msec():
 		_later({"id": "gas"}, "plague", "", enemy.full_health() * plague[0], Tuning.support_plague_size, enemy.global_position)
@@ -377,7 +389,7 @@ func fire(event: String, spot: Vector3, enemy: Node3D, stats: Dictionary) -> voi
 
 func _fits(does: Dictionary, enemy: Node3D, stats: Dictionary) -> bool:
 	if does.has("of") and not does.of.any(func(tag: String) -> bool:
-			return stats.get("extra", {}).has(tag) or tag != "" and tag in [stats.get("id", ""), stats.get("form", ""), stats.get("element", ""), stats.get("role", ""), "minion" if stats.get("form", "") == "minion" else ""]):
+			return stats.get("extra", {}).has(tag) or tag != "" and tag in [stats.get("id", ""), stats.get("form", ""), stats.get("element", ""), stats.get("role", ""), "minion" if stats.get("form", "") == "minion" or stats.get("summoned", false) else ""]):
 		return false
 	return _state(does.get("if", ""), enemy, stats) or (does.has("or") and _state(does.or, enemy, stats))
 

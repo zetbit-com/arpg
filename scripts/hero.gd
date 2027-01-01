@@ -12,6 +12,7 @@ const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
 const AreaHit := preload("res://scripts/area_hit.gd")
 const Minion := preload("res://scripts/minion.gd")
+const Occult := preload("res://scripts/occult.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const Effects := preload("res://scripts/effects.gd")
@@ -61,6 +62,7 @@ var _walk_free := 0.0         # how fast he walks during a skill that lets him
 var _way_walked := 0.0
 var _spin_left := 0.0
 var _flick := {}
+var occult: Node             # only the own hero has it
 var _all_walked := 0.0
 var _volt_at := 0.0
 var _shape_kind := ""
@@ -98,6 +100,10 @@ var _took_at := -10000        # when F last picked something up
 
 
 func _ready() -> void:
+	if player == 0:
+		occult = Occult.new()
+		occult.hero = self
+		add_child(occult)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -416,6 +422,8 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		stats.projectiles += mini(int(Skills.since_used(spell)), stats.salvo)
 	if stats.step_in > 0.0:
 		_step_in(stats.step_in)
+	if occult:
+		occult.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -910,6 +918,8 @@ func _cast(spell: String, changes := {}) -> void:
 		_flick = {"left": int(stats.count), "wait": 0.0, "stats": stats, "last": null}
 	elif stats.form == "tame":
 		_tame(stats)
+	if occult:
+		occult.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -975,7 +985,7 @@ func _release(skill: String, stats: Dictionary) -> void:
 		_raise_hand(skill, stats.color, stats.time)
 	match stats.form:
 		"buff": _show_shout(skill, stats)
-		"move", "flicker", "tame": pass
+		"move", "flicker", "tame", "corpse", "spectre": pass
 		"ring", "comet", "area", "rod", "crystals", "wall", "zone":
 			var middle: Vector3 = chest if stats.form == "ring" and not stats.remote else (global_position if stats.here else stats.spot)
 			if stats.look == "spin":
@@ -1232,6 +1242,9 @@ func _show_shout(skill: String, stats: Dictionary) -> void:
 	Effects.wave(world, global_position, 5.0 if skill in ["cry", "infernalcry"] else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
 	Effects.burst(world, global_position + Vector3.UP * 0.4, stats.color.lightened(0.5), Color(stats.color, 0.0), 26, 5.0, 0.16, 0.8, -1.0)
 	Effects.flash(world, global_position + Vector3.UP, stats.color, 8.0)
+	if skill.ends_with("offer"):
+		Sound.play("bones")
+		Effects.spikes(world, global_position + _aim * 1.3, 0.35, 5, 1.7, Color(0.95, 0.92, 0.80))
 	if skill in ["cry", "infernalcry"] and player == 0:
 		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 			var gap := enemy.global_position - global_position
@@ -1381,6 +1394,12 @@ func take_hit(damage: float, element := "") -> void:
 		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
 	damage *= Gear.reaches(element, self)
+	var loyal := my_minions().filter(func(one: Node3D) -> bool: return one.stats.loyal > 0.0)
+	if not loyal.is_empty():
+		var away := minf(loyal.reduce(func(sum: float, one: Node3D) -> float: return sum + one.stats.loyal, 0.0), 0.5)
+		for one: Node3D in loyal:
+			one.take_hit(damage * away / loyal.size())
+		damage *= 1.0 - away
 	if Passives.has("summoner_living"):
 		damage *= 1.0 - minf(4.0 * my_minions().size(), 50.0) / 100.0
 	if element == "":

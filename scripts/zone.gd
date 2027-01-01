@@ -52,6 +52,13 @@ func _show_point(i: int) -> void:
 		"vines":
 			Effects.spikes.call_deferred(world, position + points[i], thick * 0.6, 3, 0.7, Color(0.28, 0.52, 0.20))
 			Effects.mark.call_deferred(world, position + points[i], thick, Color(0.16, 0.34, 0.10, 0.6), stats.life)
+		"ritual":
+			Sound.play("spirit")
+			Effects.mark.call_deferred(world, position + points[i], thick, Color(0.35, 0.10, 0.50, 0.75), stats.life)
+			var smoke := Effects.trail(self, Color(0.75, 0.4, 1.0, 0.8), Color(0.25, 0.05, 0.4, 0.0), int(12 * thick), 0.22, 0.9, 2.5)
+			smoke.position.y = 0.2
+			smoke.emission_sphere_radius = thick * 0.85
+			_flames.append(smoke)
 		"jagged":
 			Effects.spikes.call_deferred(world, position + points[i], thick * 0.7, 3, 0.5, Color(0.50, 0.43, 0.36))
 		"oil":
