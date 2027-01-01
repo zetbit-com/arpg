@@ -62,7 +62,20 @@ func _build_pillar() -> void:
 	Effects.dust.call_deferred(get_parent(), position, 7, 3.0)
 
 
+func _build_anvil() -> void:
+	var iron := Shapes.paint(Color(0.30, 0.31, 0.37))
+	Shapes.part(_arrow, "box", Vector3(0, 0.18, 0), Vector3(0.42, 0.18, 0.3), iron)
+	Shapes.part(_arrow, "box", Vector3(0, 0.5, 0), Vector3(0.22, 0.2, 0.18), iron)
+	Shapes.part(_arrow, "box", Vector3(0, 0.84, 0), Vector3(0.62, 0.17, 0.32), iron)
+	Shapes.part(_arrow, "cone", Vector3(-0.85, 0.87, 0), Vector3(0.15, 0.3, 0.2), iron, Vector3(0, 0, 90))
+	_glow = Shapes.part(_arrow, "box", Vector3(0, 1.03, 0), Vector3(0.5, 0.04, 0.24), Shapes.paint(Color(2.4, 0.9, 0.2), true))
+	_arrow.position.y = 9.0
+
+
 func _build_bell() -> void:
+	if stats.look == "anvil":
+		_build_anvil()
+		return
 	var bronze := Shapes.paint(Color(0.82, 0.58, 0.24))
 	Shapes.part(_arrow, "cone", Vector3(0, 0.95, 0), Vector3(0.85, 0.95, 0.85), bronze)
 	Shapes.part(_arrow, "ball", Vector3(0, 1.35, 0), Vector3(0.55, 0.5, 0.55), bronze)
@@ -104,6 +117,8 @@ func pulse() -> void:
 		var part: float = stats.pulse
 		if stats.wakes == "strike":
 			Sound.play("socket")
+			if stats.look == "anvil":
+				owner_hero.smith.add_forged()
 			if stats.ruthless > 0.0 and _bursts % 3 == 2:
 				part *= 1.0 + stats.ruthless
 			if stats.pulse_rage > 0.0:
@@ -120,7 +135,7 @@ func _burst(part: float) -> void:
 		return
 	var made := stats.duplicate()
 	made.form = "area"
-	made.look = {"shock": "shock", "slam": "quake", "strike": "ring"}[stats.wakes]
+	made.look = {"shock": "shock", "slam": "quake", "strike": "boom" if stats.look == "anvil" else "ring"}[stats.wakes]
 	made.blast = stats.blast * (1.9 if stats.wakes == "slam" else 1.0)
 	made.here = false
 	made.damage *= part

@@ -32,6 +32,8 @@ func _ready() -> void:
 		stats.again = 1.0
 		stats.again_wait = 0.35
 	_left = stats.ticks
+	if stats.look == "godhammer":
+		_drop_hammer()
 	if stats.delay + stats.fuse >= 0.3 or stats.curse != "":
 		_show_ring()
 	if stats.look in THROWN and from != Vector3.ZERO:
@@ -50,6 +52,20 @@ func _ready() -> void:
 			Shapes.part(_thrown, "ball", Vector3.ZERO, Vector3.ONE * 0.2, Shapes.paint(Color(0.45, 0.9, 0.25)))
 			Shapes.part(_thrown, "stick", Vector3(0, 0.2, 0), Vector3(0.07, 0.1, 0.07), Shapes.paint(Color(0.8, 0.85, 0.8)))
 		_fly()
+
+
+## Hammer of the Gods: it can be seen falling.
+func _drop_hammer() -> void:
+	var tool := Node3D.new()
+	add_child(tool)
+	var gold := Shapes.paint(Color(1.9, 1.4, 0.5), true)
+	Shapes.part(tool, "box", Vector3(0, 1.0, 0), Vector3(1.7, 1.0, 1.1), Shapes.paint(Color(0.85, 0.66, 0.30)))
+	Shapes.part(tool, "box", Vector3(0, 1.0, 0), Vector3(1.75, 0.25, 1.15), gold)
+	Shapes.part(tool, "stick", Vector3(0, 4.2, 0), Vector3(0.22, 2.4, 0.22), Shapes.paint(Color(0.50, 0.34, 0.20)))
+	tool.position.y = 16.0
+	var tween := tool.create_tween()
+	tween.tween_interval(maxf(stats.delay - 0.28, 0.0))
+	tween.tween_property(tool, "position:y", 0.0, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _physics_process(delta: float) -> void:
@@ -279,6 +295,26 @@ func _show() -> void:
 			Effects.wave(world, here + Vector3.UP * 0.5, wide, Color(color * 1.5, 0.9), 0.3)
 			Effects.burst(world, here + Vector3.UP * 0.7, Color(0.9, 1.0, 0.95, 0.9), Color(0.5, 0.85, 0.7, 0.0), 12, 7.0, 0.24, 0.45, 1.0)
 			Effects.dust(world, here, 5, 4.0)
+		"godhammer":
+			Sound.play("explosion")
+			Sound.play("slam")
+			Effects.spikes(world, here, wide * 0.9, 14, 1.3, Color(0.62, 0.50, 0.38))
+			Effects.burst(world, here + Vector3.UP * 0.4, Color(1.0, 0.95, 0.7), Color(1.0, 0.7, 0.2, 0.1), 34, 13.0, 0.3, 0.6)
+			Effects.wave(world, here, wide * 1.3, Color(2.2, 1.7, 0.7, 0.95), 0.4)
+			Effects.wave(world, here, wide * 0.8, Color(2.0, 1.6, 0.9, 0.9), 0.3)
+			Effects.dust(world, here, 26, 8.0)
+			Effects.flash(world, here + Vector3.UP * 2.0, Color(1.0, 0.85, 0.45), wide * 4.0, 9.0)
+			Effects.mark(world, here, wide, Color(0.1, 0.07, 0.05, 0.6), 4.0)
+		"siegering":
+			Sound.play("slam")
+			Effects.wave(world, here, wide, Color(1.3, 1.4, 1.7, 0.95), 0.25)
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.95, 0.97, 1.0), Color(0.6, 0.65, 0.8, 0.0), 14, 9.0, 0.16, 0.35)
+			Effects.dust(world, here, 12, 5.0)
+		"spikes":
+			Sound.play("slam")
+			for i in 14:
+				Effects.spikes(world, here + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 14.0) * wide * 0.75, 0.4, 2, 1.1, Color(0.66, 0.68, 0.76))
+			Effects.wave(world, here, wide, Color(1.3, 1.3, 1.6, 0.95), 0.3)
 		"rainfire":
 			if randf() < 0.4:
 				Sound.play("fire_cast")

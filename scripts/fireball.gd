@@ -79,6 +79,10 @@ func _build_look() -> Node3D:
 			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.44, Effects._see_through(Color(0.4, 0.6, 1.0, 0.4)))
 			for i in 4:
 				Shapes.part(look, "cone", Vector3.ZERO, Vector3(0.06, 0.6, 0.06), Effects._see_through(Color(0.8, 0.9, 1.0, 0.6)), Vector3(i * 47, i * 80, i * 33))
+		"hammer":
+			Shapes.part(look, "stick", Vector3(0, 0, 0.3), Vector3(0.05, 0.5, 0.05), Shapes.paint(Color(0.45, 0.30, 0.20)), Vector3(90, 0, 0))
+			Shapes.part(look, "box", Vector3(0, 0, -0.25), Vector3(0.34, 0.24, 0.22), Shapes.paint(Color(0.42, 0.40, 0.44)))
+			Shapes.part(look, "box", Vector3(0, 0, -0.25), Vector3(0.36, 0.08, 0.24), Shapes.paint(Color(2.2, 0.8, 0.2), true))
 		"flame":
 			for i in 3:
 				var puff := Shapes.part(look, "ball", Vector3(randf_range(-0.2, 0.2), randf_range(-0.15, 0.2), i * 0.2), Vector3.ONE * randf_range(0.16, 0.28), Effects._see_through([Color(1.0, 0.85, 0.35, 0.75), Color(1.0, 0.5, 0.12, 0.65), Color(0.95, 0.25, 0.05, 0.5)][i]))

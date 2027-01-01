@@ -11,6 +11,7 @@ var _hits := 3
 var _left := 6.0
 var _rest := 0.0
 var _ice: Node3D
+var _age := 0.0
 
 
 func _ready() -> void:
@@ -21,8 +22,8 @@ func _ready() -> void:
 	add_to_group("crystals")
 	_ice = Node3D.new()
 	add_child(_ice)
-	var ice := Shapes.paint(Color(0.66, 0.90, 1.0))
-	Shapes.part(_ice, "cone", Vector3(0, 0.95, 0), Vector3(0.42, 1.0, 0.42), ice, Vector3(4, randf() * 90, -5))
+	var ice := Shapes.paint(Color(0.66, 0.90, 1.0) if stats.look != "earth" else Color(0.55, 0.44, 0.33))
+	Shapes.part(_ice, "cone" if stats.look != "earth" else "stone", Vector3(0, 0.95, 0), Vector3(0.42, 1.0, 0.42) * (1.0 if stats.look != "earth" else 1.15), ice, Vector3(4, randf() * 90, -5))
 	for side: float in [-1.0, 1.0]:
 		Shapes.part(_ice, "cone", Vector3(0.28 * side, 0.45, 0.12 * side), Vector3(0.24, 0.55, 0.24), ice, Vector3(10 * side, 0, -24 * side))
 	_ice.scale = Vector3(1, 0.05, 1)
@@ -43,6 +44,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_rest -= delta
+	_age += delta
 	_left -= delta
 	if _left <= 0.0:
 		shatter()
@@ -65,6 +67,6 @@ func shatter() -> void:
 	remove_from_group("crystals")
 	if mine and is_instance_valid(owner_hero):
 		var made := stats.duplicate()
-		made.merge({"form": "area", "look": "cold", "delay": 0.0, "projectiles": 1, "depth": 1}, true)
+		made.merge({"form": "area", "look": "cold" if stats.look != "earth" else "quake", "delay": 0.0, "projectiles": 1, "depth": 1}, true)
 		get_tree().create_timer(0.04, false).timeout.connect(Triggers._cast_now.bind(made, global_position, Vector3.FORWARD, 0, Net.map_seed))
 	queue_free()

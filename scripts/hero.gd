@@ -16,6 +16,7 @@ const Occult := preload("res://scripts/occult.gd")
 const Gunner := preload("res://scripts/gunner.gd")
 const Wild := preload("res://scripts/wild.gd")
 const Sorcery := preload("res://scripts/sorcery.gd")
+const Smith := preload("res://scripts/smith.gd")
 const Mine := preload("res://scripts/mine.gd")
 const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -70,6 +71,7 @@ var _flick := {}
 var gunner: Node
 var wild: Node
 var magic: Node
+var smith: Node
 var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
 var _all_walked := 0.0
@@ -122,6 +124,9 @@ func _ready() -> void:
 		magic = Sorcery.new()
 		magic.hero = self
 		add_child(magic)
+		smith = Smith.new()
+		smith.hero = self
+		add_child(smith)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -446,6 +451,7 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		gunner.prepare(spell, stats)
 		wild.prepare(spell, stats)
 		magic.prepare(spell, stats)
+		smith.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -945,6 +951,7 @@ func _cast(spell: String, changes := {}) -> void:
 		gunner.cast(spell, stats)
 		wild.cast(spell, stats)
 		magic.cast(spell, stats)
+		smith.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -1212,6 +1219,13 @@ func _fly(delta: float) -> void:
 	var done := clampf(1.0 - _dash.left / _dash.time, 0.0, 1.0)
 	global_position = _dash.from.lerp(_dash.to, done)
 	_hop(delta)
+	if _dash.stats.style == "stampede":
+		_dash.next = _dash.get("next", 0.0) - delta
+		if _dash.next <= 0.0:
+			_dash.next = 0.11
+			var step: Dictionary = _dash.stats.duplicate()
+			step.merge({"damage": step.damage * 0.35, "blast": step.blast * 0.6, "look": "fissure", "depth": 1}, true)
+			_release_part(step, "area", global_position)
 	if _dash.stats.style == "spinmove":
 		_model.rotation.y += delta * 28.0
 		_dash.next = _dash.get("next", 0.0) - delta
@@ -1229,8 +1243,11 @@ func _fly(delta: float) -> void:
 	_model.position = Vector3.ZERO
 	if stats.style == "blink":
 		reset_physics_interpolation()
-	if stats.style in ["blink", "leap", "rocket"]:
+	if stats.style in ["blink", "leap", "rocket", "stampede"]:
 		_release_part(stats, "area", global_position)
+		if stats.slam:
+			_wake_pillars(global_position, 3.0)
+			smith.slammed(global_position, 5.0)
 	elif stats.style == "twoslams":
 		var hard := stats.duplicate()
 		hard.damage *= 2.0
@@ -1276,15 +1293,19 @@ func _hop(delta: float) -> void:
 
 # --- Buffs ---
 
+func _is_cry(skill: String) -> bool:
+	return skill == "cry" or (Gems.SKILLS.has(skill) and "Cry" in Gems.SKILLS[skill].tags)
+
+
 func _show_shout(skill: String, stats: Dictionary) -> void:
 	var world := get_parent()
-	Effects.wave(world, global_position, 5.0 if skill in ["cry", "infernalcry"] else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
+	Effects.wave(world, global_position, 5.0 if _is_cry(skill) else 3.0, Color(stats.color * 1.5, 0.95), 0.45)
 	Effects.burst(world, global_position + Vector3.UP * 0.4, stats.color.lightened(0.5), Color(stats.color, 0.0), 26, 5.0, 0.16, 0.8, -1.0)
 	Effects.flash(world, global_position + Vector3.UP, stats.color, 8.0)
 	if skill.ends_with("offer"):
 		Sound.play("bones")
 		Effects.spikes(world, global_position + _aim * 1.3, 0.35, 5, 1.7, Color(0.95, 0.92, 0.80))
-	if skill in ["cry", "infernalcry"] and player == 0:
+	if _is_cry(skill) and player == 0:
 		for enemy: Node3D in get_tree().get_nodes_in_group("enemies"):
 			var gap := enemy.global_position - global_position
 			if gap.length() < 5.0:
@@ -1434,6 +1455,8 @@ func take_hit(damage: float, element := "") -> void:
 	if randf() * 100.0 < evades():
 		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
+	if smith.blocks():
+		return
 	damage *= Gear.reaches(element, self)
 	var loyal := my_minions().filter(func(one: Node3D) -> bool: return one.stats.loyal > 0.0)
 	if not loyal.is_empty():
@@ -1451,6 +1474,7 @@ func take_hit(damage: float, element := "") -> void:
 	Triggers.fire("hurt", global_position, null, {})
 	wild.hurt()
 	magic.hurt()
+	smith.hurt(damage)
 	var from_mana := minf(damage * Tuning.tree_skin_part, mana) if Passives.has("skin") else 0.0
 	mana -= from_mana
 	var costs := 2.0 if element == "chaos" else 1.0    # chaos eats twice as much energy shield

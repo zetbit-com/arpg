@@ -405,7 +405,7 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 				extra[other][0] *= bonus
 		_spark(_sum(damage, extra), element if element != "" or extra.is_empty() else extra.keys()[0])
 	var real: float = _sum(damage, extra) * ailments.damage_factor()
-	if not from_other:
+	if not from_other and real >= 0.5:    # no "0"
 		get_parent().add_child(DamageNumber.new().setup(real, global_position + Vector3.UP * 2.0 * size, Triggers.number_color))
 		Sound.play("hit")
 	_glow(Color.WHITE, 2.0, Tuning.hit_flash_time)

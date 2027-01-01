@@ -171,6 +171,18 @@ const SUPPORTS := {
 	"hourglass": {"name": "Hourglass", "color": Color(0.90, 0.80, 0.45)},
 	"mysticism": {"name": "Mysticism", "color": Color(0.55, 0.70, 0.95)},
 	"expose_cold": {"name": "Cold Exposure", "color": Color(0.50, 0.75, 0.95)},
+	"brambleslam": {"name": "Brambleslam", "color": Color(0.45, 0.60, 0.25)},
+	"enragedcry": {"name": "Enraged Warcry", "color": Color(1.0, 0.25, 0.20)},
+	"enduring": {"name": "Enduring Impact", "color": Color(0.85, 0.70, 0.45)},
+	"upheaval": {"name": "Upheaval", "color": Color(0.75, 0.50, 0.30)},
+	"eruption": {"name": "Volcanic Eruption", "color": Color(1.0, 0.45, 0.15)},
+	"culmination": {"name": "Culmination", "color": Color(0.90, 0.75, 0.90)},
+	"cadence": {"name": "Cadence", "color": Color(0.60, 0.80, 0.95)},
+	"clash": {"name": "Clash", "color": Color(0.90, 0.50, 0.40)},
+	"bloodlust": {"name": "Bloodlust", "color": Color(0.85, 0.10, 0.15)},
+	"fierydeath": {"name": "Fiery Death", "color": Color(1.0, 0.35, 0.15)},
+	"physmastery": {"name": "Physical Mastery", "color": Color(0.80, 0.78, 0.75)},
+	"battershout": {"name": "Battershout", "color": Color(0.80, 0.70, 0.60)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -364,6 +376,18 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"brambleslam": text = "Slams leave 4 brambles in the ground. Each deals %d%% of the damage to who steps on it, and slows." % value
+		"enragedcry": text = "The cry is %d%% stronger. With 12 rage it uses them up and is ready again at once." % value
+		"enduring": text = "%d%% chance for a charge each time it stuns a monster." % value
+		"upheaval": text = "Two more cracks run through the ground. Each deals %d%% less damage." % value
+		"eruption": text = "Hits on burning monsters explode for %d%% of the damage." % value
+		"culmination": text = "Uses up your melee hits in a row: %d%% more damage for each, up to 9." % value
+		"cadence": text = "Each use in a row is %d%% faster, up to 6 times." % value
+		"clash": text = "Deals %d%% more damage to monsters that have a bigger part of their life left than you." % value
+		"bloodlust": text = "Deals %d%% more damage to bleeding monsters." % value
+		"fierydeath": text = "Burning monsters it hit explode when they die, for %d%% of their full life." % value
+		"physmastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
+		"battershout": text = "The cry breaks broken armour apart: %d%% of your weapon damage around each monster." % value
 		"firemastery": text = "The skill counts %d level%s higher." % [value, "" if value == 1 else "s"]
 		"igniter": text = "Ignites monsters %d%% faster." % value
 		"wildfire": text = "Hits on a burning monster also set everybody around it on fire, for %d%% of the damage." % value
@@ -1029,6 +1053,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
 	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
 	"pursuit": 0.0, "retreat": 0.0, "rage_cost": 0.0, "charged": 0.0, "ancestral": 0.0, "spectral": 0.0, "eternal": false, "siphons": 0.0, "mark_boom": 0.0, "frostwave": 0.0, "bounty": 0.0, "profusion": 0.0, "second": false, "spite": 0.0,
+	"brambles": 0.0, "enraged": false, "enduring": 0.0, "lines": 0, "erupts": 0.0, "culminates": 0.0, "cadence": 0.0, "clash": 0.0, "bloodlust": 0.0, "fiery": 0.0, "batters": 0.0, "bang": 0.0,
 	"emits": 0.0, "infused": {}, "infusion": 0.0, "abundant": 0.0, "wild": 0.0, "zenith": 0.0, "swells": 0.0, "inferno": 0.0, "shifting": 0.0, "wildfire": 0.0, "mystic": 0.0,
 	"mark": "", "leaves": {}, "piece": "", "ends": false, "burst_look": "", "stage": 1, "enter": false,
 	"size": 1.0, "crazed": 0.0, "loyal": 0.0, "splashes": 0.0, "burns": 0.0, "curse": "", "strength": 0.0, "bloom": 0.0, "doom": 0.0, "ground": 0.0, "keeps": 0.0, "profanity": 0.0, "withers": 0.0, "hex": 0.0, "reap": 0.0, "part": 0.0, "hurt": 0.0,
@@ -1241,6 +1266,25 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"brambleslam": stats.brambles = part
+			"enragedcry":
+				stats.enraged = true
+				if stats.has("gives"):
+					for stat: String in stats.gives:
+						stats.gives[stat] = roundi(stats.gives[stat] * (1.0 + part))
+				more *= 1.0 + part
+			"enduring": stats.enduring = part
+			"upheaval":
+				stats.lines += 2
+				more *= 1.0 - part
+			"eruption": stats.erupts = part
+			"culmination": stats.culminates = part
+			"cadence": stats.cadence = part
+			"clash": stats.clash = part
+			"bloodlust": stats.bloodlust = part
+			"fierydeath": stats.fiery = part
+			"physmastery": more *= 1.0 + Tuning.damage_per_gem_level * value
+			"battershout": stats.batters = part
 			"firemastery": more *= 1.0 + Tuning.damage_per_gem_level * value
 			"igniter": stats.power *= 1.0 + part
 			"wildfire": stats.wildfire = part

@@ -9,8 +9,8 @@ const Walk := preload("res://scripts/walk.gd")
 
 ## How fast each kind runs, and those that stop far away from the monster.
 const SPEED := {"skull": 1.7, "swarm": 1.25, "zombie": 0.75, "brute": 0.8, "construct": 1.15, "cleric": 0.95}
-const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar", "mirage", "stormorb", "solerai"]
-const TOTEMS := ["effigy", "siege", "artillery", "mortar", "mirage", "stormorb"]     # they stand where you put them
+const FAR := ["arsonist", "sniper", "frostmage", "stormmage", "effigy", "siege", "artillery", "mortar", "mirage", "stormorb", "solerai", "slamtotem"]
+const TOTEMS := ["effigy", "siege", "artillery", "mortar", "mirage", "stormorb", "slamtotem"]     # they stand where you put them
 
 var _stood := 0.0
 
@@ -235,6 +235,11 @@ func _shoot(gap: Vector3) -> void:
 			var bomb: Dictionary = stats.load.duplicate()
 			bomb.thrown_from = hand
 			_send(bomb, _target.global_position, gap.normalized())
+		"slamtotem":
+			_send({"form": "area", "look": "quake", "projectiles": 1, "delay": 0.05, "slam": false}, global_position, gap.normalized())
+			if mine:
+				owner_hero.smith.slammed(global_position, 5.0)
+			create_tween().tween_property(_model, "position:y", 0.0, 0.16).from(0.7)
 		"stormorb": _send({"form": "chain", "range": stats.range + 2.0, "depth": 1}, global_position + Vector3.UP * 1.6, gap.normalized())
 		"solerai": _send({"look": "ball", "blast": 1.1, "speed": 16.0, "homing": 120.0, "range": 12.0}, hand, gap.normalized())
 		"stormmage": _send({"form": "chain", "range": stats.range + 2.0}, hand, gap.normalized())
@@ -454,6 +459,15 @@ func _build_other() -> void:
 				for side: float in [-1.0, 1.0]:
 					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
 				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
+		"slamtotem":
+			var rock := Shapes.paint(Color(0.58, 0.50, 0.42))
+			var dark := Shapes.paint(Color(0.42, 0.35, 0.30))
+			Shapes.part(body, "box", Vector3(0, 0.35, 0), Vector3(0.42, 0.35, 0.42), dark)
+			Shapes.part(body, "box", Vector3(0, 1.0, 0), Vector3(0.36, 0.34, 0.36), rock, Vector3(0, 12, 0))
+			Shapes.part(body, "box", Vector3(0, 1.62, 0), Vector3(0.42, 0.3, 0.42), rock, Vector3(0, -8, 0))
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "ball", Vector3(0.16 * side, 1.66, -0.42), Vector3(0.08, 0.06, 0.05), Shapes.paint(Color(2.0, 1.2, 0.3), true))
+				Shapes.part(body, "cone", Vector3(0.5 * side, 1.95, 0), Vector3(0.1, 0.25, 0.1), dark, Vector3(0, 0, -30 * side))
 		"stormorb":
 			Shapes.part(body, "ball", Vector3(0, 1.6, 0), Vector3.ONE * 0.32, Shapes.paint(Color(1.0, 1.1, 2.4), true))
 			Shapes.part(body, "ball", Vector3(0, 1.6, 0), Vector3.ONE * 0.52, Effects._see_through(Color(0.45, 0.5, 1.0, 0.4)))

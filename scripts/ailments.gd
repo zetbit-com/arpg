@@ -24,6 +24,8 @@ var _shock_power := 1.0     # stronger with the skill tree of the one who shocke
 var _burn_left := 0.0
 var _burn_hit := 0.0        # damage of one burn tick
 var _burn_wait := 0.0
+var _heat_best := 0.0       # the hardest fire hit since the last ignite, and all of them together
+var _heat_sum := 0.0
 var _stuns := 0
 var _dizzy: CPUParticles3D
 var _freezes := 0           # every freeze makes the next one harder
@@ -47,8 +49,9 @@ func _physics_process(delta: float) -> void:
 	_burn_wait -= delta
 	if _burn_wait <= 0.0:
 		_burn_wait += BURN_EVERY
-		monster.get_parent().add_child(DamageNumber.new().setup(_burn_hit * damage_factor(),
-				monster.global_position + Vector3(0.4, 1.6 * monster.size, 0), COLORS.fire))
+		if _burn_hit * damage_factor() >= 0.5:
+			monster.get_parent().add_child(DamageNumber.new().setup(_burn_hit * damage_factor(),
+					monster.global_position + Vector3(0.4, 1.6 * monster.size, 0), COLORS.fire))
 		monster.take_hit(_burn_hit, Vector3.ZERO, true)
 
 
@@ -78,13 +81,20 @@ func add(element: String, damage: float, most_health: float, tough: float, power
 		need *= 1.0 + 0.5 * _freezes
 	elif element == "stun":
 		need *= 1.0 + 0.3 * _stuns
+	if element == "fire":
+		_heat_best = maxf(_heat_best, damage)
+		_heat_sum += damage
 	filled[element] += damage * power / maxf(need, 0.01)
 	if filled[element] < 1.0:
 		return
 	match element:
 		"fire":
 			filled.fire = 0.0
-			var tick: float = boost * damage * Tuning.ignite_damage * BURN_EVERY / Tuning.ignite_time
+			# Many small hits count together. Else a tiny one that fills the last bit would make a fire of 0 damage.
+			var heat := maxf(_heat_best, _heat_sum * Tuning.ignite_from_all)
+			_heat_best = 0.0
+			_heat_sum = 0.0
+			var tick: float = boost * heat * Tuning.ignite_damage * BURN_EVERY / Tuning.ignite_time
 			_burn_hit = tick if _burn_left <= 0.0 else maxf(_burn_hit, tick)
 			_burn_left = Tuning.ignite_time
 			_burn_wait = BURN_EVERY

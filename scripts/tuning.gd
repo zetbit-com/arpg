@@ -321,6 +321,7 @@ var ailment_threshold: Dictionary
 var ailment_fade: float
 var ignite_time: float
 var ignite_damage: float
+var ignite_from_all: float
 var chill_time: float
 var freeze_time: float
 var shock_time: float

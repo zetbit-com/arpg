@@ -17,6 +17,8 @@ var _grown := 0.0
 var _lit := false
 var _cloud: Node3D
 var stage := 1
+var _age := 0.0
+var _quiet := 0.0           # pause after lava burst
 var _entered := true        # Whirlwind Lance only bursts after the hero was in it
 
 
@@ -35,6 +37,9 @@ func _ready() -> void:
 		stage = 2
 		_swirl()
 		_swirl()
+	elif stats.look == "hammer":
+		add_to_group("hammers")
+		_build_hammer()
 	elif stats.look == "frostbomb":
 		_build_bomb()
 	elif stats.look == "tempest":
@@ -51,6 +56,8 @@ func _ready() -> void:
 		_build_cloud()
 	elif stats.look == "oil":
 		add_to_group("gas")     # fire sets it off
+	if stats.bang > 0.0:
+		add_to_group("cracks")
 	for i in points.size():
 		_show_point(i)
 
@@ -58,7 +65,7 @@ func _ready() -> void:
 func _show_point(i: int) -> void:
 	var world := get_parent()
 	match stats.look:
-		"flamewall", "fire":
+		"flamewall", "fire", "lava":
 			var flame := Effects.trail(self, Color(1.0, 0.8, 0.3, 0.9), Color(0.95, 0.15, 0.02, 0.0), 12, 0.36, 0.55, 5.0)
 			flame.position = points[i] + Vector3.UP * 0.35
 			flame.emission_sphere_radius = thick * 0.75
@@ -101,7 +108,11 @@ func _show_point(i: int) -> void:
 func _physics_process(delta: float) -> void:
 	_left -= delta
 	_wait -= delta
+	_age += delta
+	_quiet -= delta
 	if _left <= 0.0:
+		if stats.bang > 0.0 and stats.look == "jagged" and is_in_group("cracks"):
+			erupt(global_position)
 		for flame in _flames:
 			Effects.let_go(flame, get_parent())
 		queue_free()
@@ -172,6 +183,34 @@ func _collapse() -> void:
 	_left = 0.0
 	if mine:
 		Triggers._later(stats, "wave", "", stats.damage / stats.base * (0.8 + 0.9 * (stage - 1)), thick * 1.1, global_position)
+
+
+## Cracked ground breaks open and is gone. Lava bursts where it is closest to the slam, and stays.
+func erupt(spot: Vector3) -> void:
+	if not mine or _quiet > 0.0:
+		return
+	if stats.look == "jagged":
+		remove_from_group("cracks")
+		_left = 0.02
+		Triggers._later(stats, "quake", stats.element, stats.bang, thick * 1.45, global_position)
+		return
+	_quiet = 0.45
+	var near := points.duplicate()
+	near.sort_custom(func(a: Vector3, b: Vector3) -> bool: return (global_position + a).distance_to(spot) < (global_position + b).distance_to(spot))
+	for i in mini(near.size(), 3):
+		Triggers._later(stats, "quake", "fire", stats.bang, 2.1, global_position + near[mini(i * 2, near.size() - 1)])
+
+
+func _build_hammer() -> void:
+	var tool := Node3D.new()
+	add_child(tool)
+	Shapes.part(tool, "stick", Vector3(0, 1.0, 0), Vector3(0.06, 0.75, 0.06), Shapes.paint(Color(0.45, 0.30, 0.20)))
+	Shapes.part(tool, "box", Vector3(0, 0.3, 0), Vector3(0.42, 0.3, 0.3), Shapes.paint(Color(0.40, 0.38, 0.42)))
+	Shapes.part(tool, "box", Vector3(0, 0.3, 0), Vector3(0.44, 0.1, 0.32), Shapes.paint(Color(2.2, 0.8, 0.2), true))
+	tool.rotation = Vector3(0.2, 0.4, -0.35)
+	var heat := Effects.trail(self, Color(1.0, 0.75, 0.3, 0.8), Color(1.0, 0.25, 0.05, 0.0), 9, 0.16, 0.6, 2.0)
+	heat.position.y = 0.5
+	_flames.append(heat)
 
 
 func _build_bomb() -> void:
