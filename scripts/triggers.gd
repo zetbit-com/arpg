@@ -81,6 +81,8 @@ func strike(enemy: Node3D, stats: Dictionary, push: Vector3, part := 1.0) -> voi
 	_leave_marks(enemy, stats)
 	if broke:
 		_break_ice(enemy, stats)
+	elif stats.burst > 0.0:    # Snipe with perfect timing
+		_later(stats, "wave", "", stats.damage * stats.burst, Tuning.snipe_burst_size * (1.0 + Gear.total("area") / 100.0), enemy.global_position, enemy)
 	_wake_others(enemy, stats)
 	if stats.burn > 0.0 and enemy.is_in_group("enemies"):
 		_add_burn(enemy, damage * stats.burn, false)

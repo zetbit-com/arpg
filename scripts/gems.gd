@@ -28,33 +28,33 @@ const SUPPORTS := {
 	"heavy": {"name": "Heavy Swing", "color": Color(0.8, 0.35, 0.2)},
 	"zenith": {"name": "Full Mind", "color": Color(0.4, 0.45, 1.0)},
 	"storm": {"name": "Rising Storm", "color": Color(0.55, 0.85, 0.95)},
-	"haste": {"name": "Martial Tempo", "color": Color(0.35, 0.6, 1.0)},
+	"haste": {"name": "Rapid Attacks", "color": Color(0.35, 0.6, 1.0)},
 	"cheap": {"name": "Saving Mana", "color": Color(0.3, 0.75, 0.9)},
-	"blast": {"name": "Magnified Effect", "color": Color(1.0, 0.75, 0.2)},
-	"focus": {"name": "Concentrated Effect", "color": Color(1.0, 0.55, 0.25)},
+	"blast": {"name": "Magnified Area", "color": Color(1.0, 0.75, 0.2)},
+	"focus": {"name": "Concentrated Area", "color": Color(1.0, 0.55, 0.25)},
 	"echo": {"name": "Spell Echo", "color": Color(0.95, 0.55, 0.8)},
 	"cascade": {"name": "Spell Cascade", "color": Color(0.85, 0.7, 0.45)},
-	"multi": {"name": "Scattershot", "color": Color(0.35, 0.8, 0.35)},
+	"multi": {"name": "Multishot", "color": Color(0.35, 0.8, 0.35)},
 	"pierce": {"name": "Pierce", "color": Color(0.3, 0.85, 0.75)},
 	"homing": {"name": "Homing", "color": Color(0.75, 0.45, 1.0)},
 	"burn": {"name": "Lasting Flames", "color": Color(1.0, 0.4, 0.1)},
 	"chain": {"name": "Chain", "color": Color(0.7, 0.8, 0.25)},
-	"lasting": {"name": "Persistence", "color": Color(0.55, 0.75, 0.95)},
-	"ready": {"name": "Ingenuity", "color": Color(0.95, 0.85, 0.4)},
+	"lasting": {"name": "Prolonged Duration", "color": Color(0.55, 0.75, 0.95)},
+	"ready": {"name": "Cooldown Recovery", "color": Color(0.95, 0.85, 0.4)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
-	"armament": {"name": "Primal Armament", "color": Color(0.95, 0.55, 0.45)},
-	"infuse_shock": {"name": "Lightning Infusion", "color": Color(0.70, 0.65, 1.0)},
-	"infuse_cold": {"name": "Cold Infusion", "color": Color(0.45, 0.80, 1.0)},
+	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
+	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
+	"infuse_cold": {"name": "Cold Attunement", "color": Color(0.45, 0.80, 1.0)},
 	"expose_shock": {"name": "Lightning Exposure", "color": Color(0.60, 0.50, 0.95)},
-	"comorbid": {"name": "Comorbidity", "color": Color(0.55, 0.85, 0.25)},
+	"comorbid": {"name": "Escalating Poison", "color": Color(0.55, 0.85, 0.25)},
 	"plague": {"name": "Bursting Plague", "color": Color(0.70, 0.80, 0.20)},
 	"corrosion": {"name": "Corrosion", "color": Color(0.80, 0.70, 0.25)},
-	"glaciation": {"name": "Glaciation", "color": Color(0.55, 0.90, 0.95)},
+	"glaciation": {"name": "Freeze", "color": Color(0.55, 0.90, 0.95)},
 	"bitefrost": {"name": "Biting Frost", "color": Color(0.35, 0.65, 0.95)},
 	"window": {"name": "Window of Opportunity", "color": Color(1.0, 0.82, 0.35)},
 	"supercrit": {"name": "Supercritical", "color": Color(1.0, 0.45, 0.35)},
 	"close": {"name": "Close Combat", "color": Color(0.90, 0.60, 0.35)},
-	"ambush": {"name": "Ambush", "color": Color(0.75, 0.35, 0.55)},
+	"ambush": {"name": "Find Weakness", "color": Color(0.75, 0.35, 0.55)},
 }
 const OLD_NAMES := {"leap": "chain"}
 
@@ -246,7 +246,7 @@ func support_text(id: String, tier: int) -> String:
 		"glaciation": text = "Freezes monsters %d%% faster." % value
 		"bitefrost": text = "Deals %d%% more damage to a frozen monster, but that ends the freeze." % value
 		"window": text = "The golden moment is %d%% longer, and letting go in it deals %d%% more damage." % [roundi((Tuning.support_window_longer - 1.0) * 100), value]
-		"supercrit": text = "Critical hits deal %d%% more damage, but your critical chance is halved. A certain critical hit stays certain." % value
+		"supercrit": text = "Critical hits deal %d%% more damage, but your critical chance is %d%% smaller. A certain critical hit stays certain." % [value, roundi(Tuning.support_supercrit_less * 100)]
 		"close": text = "Deals up to %d%% more damage the closer you are. Nothing from %d metres on." % [value, Tuning.support_close_range[1]]
 		"ambush": text = "Deals %d%% more damage to monsters with full health, with %d%% more critical chance." % [value, value]
 	var extra_cost := roundi((Tuning.supports[id].mana - 1.0) * 100)
@@ -698,7 +698,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"reach": 2.8, "angle": 100.0, "targets": 99, "splash": 0.0, "windup": 0.07,
 	"life": 0.0, "wait": 0.0, "most": 1, "count": 1, "health": 0.0, "style": "", "fly": 0.0, "high": 0.0, "bring": false, "depth": 0,
 	"strong_crit": 0.0, "crit_part": 1.0, "sure": false, "close": 0.0, "ambush": 0.0, "thaw": 0.0, "expose": 0.0, "twice": 0.0, "plague": 0.0, "corrode": 0.0,
-	"charge": false, "window": 0.0, "in_time": 0.0, "shatter": 0.0, "cone": 0.0, "cone_part": 0.0, "pulse": 0.0, "pulse_wait": 0.35, "boom": 0.0,
+	"charge": false, "window": 0.0, "in_time": 0.0, "shatter": 0.0, "cone": 0.0, "cone_part": 0.0, "pulse": 0.0, "pulse_wait": 0.35, "bursts": 99, "boom": 0.0, "grow": 0.0, "burst": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
@@ -785,7 +785,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.in_time = part
 			"supercrit":
 				stats.strong_crit += value
-				stats.crit_part *= 0.5
+				stats.crit_part *= 1.0 - Tuning.support_supercrit_less
 			"close": stats.close = part
 			"ambush": stats.ambush = part
 			"lasting":

@@ -376,7 +376,7 @@ func _keep_drawing(delta: float) -> void:
 		return
 	var changes := {"damage": _draw.stats.damage * lerpf(Tuning.snipe_early, 1.0, done)}
 	if golden:
-		changes = {"damage": _draw.stats.damage * (1.0 + _draw.stats.in_time), "sure": true, "shatter": Tuning.snipe_shatter}
+		changes = {"damage": _draw.stats.damage * (1.0 + _draw.stats.in_time), "sure": true, "shatter": Tuning.snipe_shatter, "burst": Tuning.snipe_burst}
 		Effects.burst(get_parent(), _hand_spot(), Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.1, 0.0), 14, 6.0, 0.14, 0.35)
 	var skill: String = _draw.skill
 	_stop_drawing()

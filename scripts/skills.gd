@@ -234,7 +234,7 @@ func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
 		lines.append(["Drawing the bow takes %.1f seconds. The golden moment stays for %.2f seconds%s" % [stats.time, stats.window,
 				" and gives %d%% more damage" % roundi(stats.in_time * 100) if stats.in_time > 0.0 else ""], Color(1.0, 0.85, 0.45)])
 	if stats.form == "rod":
-		lines.append(["Each burst: %d%% of the damage. At most %d rods" % [roundi(stats.pulse * 100), stats.most], white])
+		lines.append(["Each burst: %d%% of the damage, %d bursts for each rod. At most %d rods" % [roundi(stats.pulse * 100), stats.bursts, stats.most], white])
 	if stats.boom > 0.0:
 		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.percent * stats.boom * (stats.percent / Tuning.skills.gas.damage)), Color(1.0, 0.65, 0.35)])
 	if stats.cone > 0.0:

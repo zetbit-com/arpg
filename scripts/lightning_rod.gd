@@ -11,6 +11,7 @@ var owner_hero: Node3D
 var _fall := 0.4
 var _left := 8.0
 var _rest := 0.0
+var _bursts := 0
 var _arrow: Node3D
 var _glow: MeshInstance3D
 var _ring: MeshInstance3D
@@ -67,6 +68,9 @@ func _land() -> void:
 func pulse() -> void:
 	if _rest <= 0.0 and _fall <= 0.0 and mine:
 		_burst(stats.pulse)
+		_bursts += 1
+		if _bursts >= stats.bursts:   # used up
+			_left = minf(_left, 0.15)
 
 
 func _burst(part: float) -> void:

@@ -121,6 +121,9 @@ var support_zenith_mana: float
 var snipe_window: float
 var support_window_longer: float
 var snipe_early: float
+var snipe_burst: float
+var snipe_burst_size: float
+var support_supercrit_less: float
 var snipe_shatter: float
 var snipe_shatter_size: float
 var support_chain_less: float

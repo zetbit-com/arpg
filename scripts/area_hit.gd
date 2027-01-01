@@ -13,6 +13,7 @@ var _wait := 0.0
 var _left := 1
 var _all := 0.01             # the whole delay
 var _second := false
+var _first_size := 0.0
 var _thrown: Node3D
 var _ring: MeshInstance3D
 var _cloud: CPUParticles3D
@@ -59,6 +60,14 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 	_hit()
+	if stats.grow > 0.0 and _cloud:   # the gas spreads, up to 80% wider
+		if _first_size == 0.0:
+			_first_size = stats.blast
+			stats = stats.duplicate()
+		stats.blast = minf(stats.blast + _first_size * stats.grow * stats.every, _first_size * 1.8)
+		_cloud.emission_sphere_radius = stats.blast * 0.85
+		if _ring:
+			_ring.scale = Vector3(stats.blast, 1.0, stats.blast)
 	_left -= 1
 	if _left > 0:
 		_wait = stats.every
