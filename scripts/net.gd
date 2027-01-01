@@ -26,6 +26,7 @@ var map_level := 1
 var trip := {"place": "map", "depth": 0, "mods": []}
 var opened := {}               # the map that waits behind the portal of the map device: seed, depth, mods
 var left_map := {}             # a map the group left with T: like opened, and what is already gone in it
+var left_ground := {}          # what lay on the ground of left_map for me: loot and chests of events
 var opened_chests := {}        # numbers of the chests I have opened in this map
 var _built := 0                # monsters with a smaller number were there from the start
 var challenge := 0             # how many levels the monsters are above the hero, from the red portal
@@ -192,6 +193,7 @@ func at_home() -> bool:
 func _travel(new_trip: Dictionary, new_seed: int, extra: int) -> void:
 	if not at_home():
 		opened_chests = {}
+	_remember_ground(new_trip)
 	trip = new_trip
 	trip.tier = Progress.tier
 	map_seed = new_seed
@@ -202,12 +204,12 @@ func _travel(new_trip: Dictionary, new_seed: int, extra: int) -> void:
 	_reload()
 
 
-## Home with the portal of T or of a boss. While the boss lives the map can be entered again.
+## Home with the portal of T or of a boss. The group can always go back into the map, until another one is opened.
 func go_home() -> void:
 	if is_client():
 		return
 	left_map = {}
-	if not at_home() and not get_tree().get_nodes_in_group("boss").is_empty():
+	if not at_home():
 		var gone := []
 		for id in _built:
 			if not monsters.has(id) or not is_instance_valid(monsters[id]) or not monsters[id].is_in_group("enemies"):
@@ -216,7 +218,8 @@ func go_home() -> void:
 		for id: int in events:
 			if not is_instance_valid(events[id]) or events[id].state == "done":
 				done.append(id)
-		left_map = {"seed": map_seed, "depth": trip.depth, "mods": trip.mods, "challenge": challenge, "gone": gone, "done": done, "chests": opened_chests}
+		left_map = {"seed": map_seed, "depth": trip.depth, "mods": trip.mods, "challenge": challenge, "gone": gone, "done": done, "chests": opened_chests,
+				"spot": local_hero.global_position if is_instance_valid(local_hero) else Vector3.ZERO}
 	_travel({"place": "hideout", "depth": 0, "mods": []}, randi(), 0)
 
 
@@ -224,7 +227,7 @@ func enter_left() -> void:
 	if is_client() or left_map.is_empty():
 		return
 	opened_chests = left_map.chests
-	_travel({"place": "map", "depth": left_map.depth, "mods": left_map.mods, "again": true}, left_map.seed, left_map.challenge)
+	_travel({"place": "map", "depth": left_map.depth, "mods": left_map.mods, "again": true, "spot": left_map.spot}, left_map.seed, left_map.challenge)
 
 
 ## One of the three maps the device shows for a depth: seed and curses. They change after a map was opened.
@@ -335,6 +338,7 @@ func _load_map(new_seed: int, new_level: int, new_challenge: int, new_trip: Dict
 	hosting = false
 	if not new_trip.has("again") and new_trip.place == "map":
 		opened_chests = {}
+	_remember_ground(new_trip)   # before the seed changes
 	map_seed = new_seed
 	map_level = new_level
 	challenge = new_challenge
@@ -372,8 +376,49 @@ func finish_world(hero: Node3D) -> void:
 		opened = {}
 	if trip.has("again"):
 		_take_away_what_is_gone()
+		_put_back_on_ground()
 	if is_client():
 		_world_loaded.rpc_id(1, map_seed)
+
+
+## Before the group goes home: loot and event chests stay where they are, for the way back. Every player has his own.
+func _remember_ground(new_trip: Dictionary) -> void:
+	if at_home():
+		return   # from home into a map: it is used in _put_back_on_ground, or it is for another map
+	left_ground = {}
+	if new_trip.place != "hideout" or world == null:
+		return
+	var loot := []
+	for thing: Node3D in get_tree().get_nodes_in_group("loot"):
+		var shared: bool = thing.shared_id >= 0
+		if not shared or not is_client():   # what players threw away belongs to all, the host keeps it
+			loot.append([thing.item, thing.global_position, shared])
+	var chests := []
+	for chest: Node3D in get_tree().get_nodes_in_group("chests"):
+		if chest.event_name != "":
+			chests.append([chest.global_position, chest.event_name])
+	left_ground = {"seed": map_seed, "loot": loot, "chests": chests}
+
+
+func _put_back_on_ground() -> void:
+	if left_ground.get("seed", -1) != map_seed:
+		return
+	for thing: Array in left_ground.loot:
+		if thing[2]:
+			_share(thing[0], thing[1], 0)
+		else:
+			var loot := Loot.new()
+			loot.item = thing[0]
+			loot.position = thing[1]
+			world.add_child(loot)
+	for one: Array in left_ground.chests:
+		var chest: Node3D = load("res://scripts/chest.gd").new()
+		chest.hero = local_hero
+		chest.golden = true
+		chest.event_name = one[1]
+		chest.position = one[0]
+		world.add_child(chest)
+	left_ground = {}
 
 
 ## The group comes back into a map: dead monsters stay dead, finished events and open chests are gone.
@@ -395,6 +440,8 @@ func _take_away_what_is_gone() -> void:
 			events[id].remove_from_group("events")
 			events[id].queue_free()
 	left_map = {}
+	if get_tree().get_nodes_in_group("boss").is_empty():
+		world.open_portal()
 
 
 ## A player has built the map and now needs to know what is still alive in it.
@@ -427,7 +474,7 @@ func _world_loaded(his_seed: int) -> void:
 func _back_gate(his_seed: int, what: Dictionary) -> void:
 	if his_seed == map_seed and world:
 		left_map = what
-		world.open_gate("back", Vector3(-4.5, 0, -8.5))
+		world.open_gate("back", Vector3(3.4, 0, -3.0))
 
 
 @rpc("authority", "call_remote", "reliable")

@@ -28,6 +28,8 @@ func _ready() -> void:
 	add_child(_map)
 
 	_hero = Hero.new()
+	if Net.trip.has("spot"):   # back in a map, where the group has left it
+		_hero.position = Net.trip.spot
 	add_child(_hero)
 
 	var camera := CameraRig.new()
@@ -45,7 +47,7 @@ func _ready() -> void:
 		home.map = _map
 		add_child(home)
 		if not Net.left_map.is_empty():
-			open_gate("back", Vector3(-4.5, 0, -8.5))
+			open_gate("back", Vector3(3.4, 0, -3.0))
 		Net.finish_world(_hero)
 		return
 
