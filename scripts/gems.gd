@@ -12,9 +12,10 @@ signal changed
 signal message(text: String)
 signal open_window(page: String)     # something in the world wants a window, like the map device
 
+const Relics := preload("res://scripts/relics.gd")
 const SAVE_FILE := "gems.cfg"
 const GEAR_SLOTS := 40      # the first slots of the bag are for gear
-const GEM_SLOTS := 20       # the rest is for gems
+const GEM_SLOTS := 30       # the rest is for gems
 const BAG_SIZE := GEAR_SLOTS + GEM_SLOTS
 const SKILL_SLOTS := 5
 const LEGENDARY := Color(1.0, 0.52, 0.08)
@@ -148,6 +149,7 @@ func item_name(item: Dictionary) -> String:
 		"raw_support": return "Raw Support Gem (T%d)" % item.level
 		"skill": return "%s (level %d)" % [SKILLS[item.id].name, item.level] + (", %d sockets" % sockets_of(item) if sockets_of(item) > Tuning.start_sockets else "")
 		"orb": return Tuning.orbs[item.id].name
+		"tool", "jewel": return Relics.name_of(item)
 	return support_name(item.id, item.level)
 
 
@@ -157,6 +159,7 @@ func item_text(item: Dictionary) -> String:
 		"raw_support": return "Right click to cut it into a tier %d support of your choice. T1 is the best." % item.level
 		"skill": return "%d sockets for supports. Right click to socket it." % sockets_of(item)
 		"orb": return "Legendary. Gives one of your skill gems %d sockets for supports. Right click to use it." % Tuning.orbs[item.id].sockets
+		"tool", "jewel": return Relics.text_of(item)
 	return support_text(item.id, item.level) + " Right click to socket it."
 
 
@@ -168,6 +171,7 @@ func item_color(item: Dictionary) -> Color:
 		"raw_support": return Color(0.8, 0.8, 0.8)
 		"skill": return SKILLS[item.id].color
 		"orb": return LEGENDARY
+		"tool", "jewel": return Relics.color_of(item)
 	return SUPPORTS[item.id].color
 
 
@@ -218,8 +222,13 @@ func gear_fits() -> bool:
 	return _free_slot("gear") >= 0
 
 
+## Gear and jewels are all different, everything else makes stacks.
+func is_single(item: Dictionary) -> bool:
+	return item.kind in ["gear", "jewel"]
+
+
 func find_same(item: Dictionary) -> int:
-	if item.kind == "gear":
+	if is_single(item):
 		return -1
 	for i in bag.size():
 		var other: Dictionary = bag[i]
@@ -271,7 +280,7 @@ func move(from: int, to: int) -> void:
 		return
 	var item: Dictionary = bag[from]
 	var other: Dictionary = bag[to]
-	if item.kind != "gear" and not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
+	if not is_single(item) and not other.is_empty() and other.kind == item.kind and other.id == item.id and other.level == item.level \
 			and sockets_of(other) == sockets_of(item):
 		other.count += item.count
 		bag[from] = {}
@@ -298,8 +307,19 @@ func drop(slot: int, all := false) -> void:
 	hero.throw_away(item)
 
 
+func break_jewel(slot: int) -> void:
+	if bag[slot].get("kind", "") != "jewel":
+		return
+	bag[slot] = {}
+	shards += 1
+	message.emit("+1 shard")
+	Sound.play("cut")
+	_save()
+
+
 ## Destroys a piece of gear. Rare ones leave a shard.
 func break_gear(slot: int) -> void:
+	Relics.rescue(bag[slot])
 	var gain: int = Tuning.break_shards[bag[slot].rarity]
 	shards += gain
 	message.emit("+1 shard" if gain == 1 else "Destroyed")
@@ -315,6 +335,7 @@ func recycle_gear(slots: Array) -> void:
 	for slot: int in slots:
 		if bag[slot].get("kind", "") != "gear":
 			continue
+		Relics.rescue(bag[slot])
 		gain += Tuning.break_shards[bag[slot].rarity]
 		count += 1
 		bag[slot] = {}

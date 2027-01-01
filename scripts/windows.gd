@@ -6,6 +6,7 @@ const DebugWindow := preload("res://scripts/debug_window.gd")
 const LegendWindow := preload("res://scripts/legend_window.gd")
 const StarWindow := preload("res://scripts/star_window.gd")
 const Stash := preload("res://scripts/stash.gd")
+const Relics := preload("res://scripts/relics.gd")
 const StatsPage := preload("res://scripts/stats_page.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
@@ -246,7 +247,9 @@ func _fill_crafting(list: VBoxContainer) -> void:
 		words.add_child(_text(lines[i][0], 16, lines[i][1]))
 
 	if _craft_item.has("power"):
-		item_side.add_child(_power_label(_craft_item, 425.0))
+		item_side.add_child(_wrapped(Gear.power_text(_craft_item), Gems.LEGENDARY, 425.0))
+	if _craft_item.has("jewel"):
+		item_side.add_child(_wrapped("Socket:  " + Relics.socket_text(_craft_item).replace("\n", ",  "), Relics.JEWEL_COLOR, 425.0))
 
 	for kind: String in ["prefix", "suffix"]:
 		item_side.add_child(_text("Prefixes" if kind == "prefix" else "Suffixes", 18, Gear.KIND_COLORS[kind]))
@@ -584,6 +587,12 @@ func _fill_cutting() -> void:
 	if raw.kind == "orb":
 		_left = _panel(Vector2(60, 60), "Which skill gets %d sockets?" % Tuning.orbs[raw.id].sockets)
 		_list_orb(_left.get_child(0), raw)
+	elif raw.kind == "tool" and raw.id == "eye":
+		_left = _panel(Vector2(60, 60), "Which skill gets a level more?")
+		_list_eye(_left.get_child(0))
+	elif raw.kind in ["tool", "jewel"]:
+		_left = _panel(Vector2(40, 30), "%s: on which item?" % Gems.item_name(raw))
+		_list_gear(_left.get_child(0), raw)
 	elif raw.kind == "raw_skill":
 		_left = _panel(Vector2(60, 60), "What should this gem become?")
 		_list_skills(_left.get_child(0), raw)
@@ -593,6 +602,55 @@ func _fill_cutting() -> void:
 	else:
 		_left = _panel(Vector2(30, 40), "Supports for " + Gems.SKILLS[_cut_for].name)
 		_list_supports(_left.get_child(0))
+
+
+## A Void Chisel, a Blood Drop or a jewel: every worn item with what would happen to it.
+func _list_gear(list: VBoxContainer, thing: Dictionary) -> void:
+	if thing.kind == "jewel":
+		list.add_child(_text(Relics.jewel_lines(thing), 17, Color(0.86, 0.74, 1.0)))
+	for slot: String in Gear.SLOTS:
+		var item: Dictionary = Gear.worn.get(slot, {})
+		if item.is_empty():
+			continue
+		var can := Relics.outcome(item, thing)
+		var action := func() -> void:
+			Relics.use_on(item, _cutting)
+			if thing.kind == "jewel":
+				_cutting = -1
+			_page = "gear"
+			_rebuild.call_deferred()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		list.add_child(row)
+		var picture := _item_button(item, 56)
+		picture.disabled = not can[0]
+		picture.pressed.connect(action)
+		row.add_child(picture)
+		row.add_child(_make_choice("%s\n%s" % [item.name, can[1].replace("\n", "   ")], Gear.RARITY_COLORS[item.rarity], not can[0], action))
+		row.modulate.a = 1.0 if can[0] else 0.45
+	list.add_child(_text("For an item in the bag: drag it there.", 16, GREY))
+	list.add_child(_back_button("Back", 200, _open.bind(_page)))
+
+
+func _list_eye(list: VBoxContainer) -> void:
+	for skill: Dictionary in Gems.skill_slots:
+		if skill.is_empty():
+			continue
+		var full: bool = skill.level >= Tuning.gem_level_most
+		var action := func() -> void:
+			Relics.use_eye(skill.id, _cutting)
+			_rebuild.call_deferred()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 12)
+		list.add_child(row)
+		var picture := _skill_button(skill.id, 64)
+		picture.disabled = full
+		picture.pressed.connect(action)
+		row.add_child(picture)
+		row.add_child(_make_choice("%s\n%s" % [Gems.SKILLS[skill.id].name, "Level %d is the highest" % skill.level if full else "From level %d to %d" % [skill.level, skill.level + 1]],
+				Gems.SKILLS[skill.id].color.lightened(0.15), full, action))
+	list.add_child(_text("Only skills in a skill slot are shown.", 16, GREY))
+	list.add_child(_back_button("Back", 200, _open.bind(_page)))
 
 
 func _list_skills(list: VBoxContainer, raw: Dictionary) -> void:
@@ -927,7 +985,7 @@ func _show_hover(button: Control, item: Dictionary, slot: Variant) -> void:
 		if item.kind == "gear":
 			hint = "Left click: options and crafting.   Right click: %s." % ("take off" if slot is String else "wear")
 		else:
-			hint = "Left click: options.   Right click: %s." % ("use" if item.kind == "orb" else ("cut" if item.kind.begins_with("raw") else "socket"))
+			hint = "Left click: options.   Right click: %s." % ("use" if item.kind in ["orb", "tool", "jewel"] else ("cut" if item.kind.begins_with("raw") else "socket"))
 	_hover = _float()
 	_fill_details(_hover.get_child(0), item)
 	if hint != "":
@@ -1068,22 +1126,29 @@ func _fill_gear_details(list: VBoxContainer, item: Dictionary, worn: Dictionary)
 			_add_line(table, title, text, color, arrow, right, color)
 
 
+	if item.has("jewel") or worn.has("jewel"):
+		_add_texts(groups, "Socket", Relics.JEWEL_COLOR, [Relics.socket_text(item), Relics.socket_text(worn)] if two else [Relics.socket_text(item)])
 	# The powers of legendary items, each below its own item.
 	if item.has("power") or worn.has("power"):
-		table = _add_group(groups, Gems.LEGENDARY.darkened(0.3))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		table.add_child(row)
-		var head := _text("Power", 15, GREY)
-		head.custom_minimum_size.x = 84   # the title and the arrow of the lines above
-		head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		row.add_child(head)
-		for one: Dictionary in [item, worn] if two else [item]:
-			row.add_child(_power_label(one, (BAG_WIDTH - 110) / 2.0 if two else 350.0))
+		_add_texts(groups, "Power", Gems.LEGENDARY, [Gear.power_text(item), Gear.power_text(worn)] if two else [Gear.power_text(item)])
 
 
-func _power_label(item: Dictionary, wide: float) -> Label:
-	var label := _text(Gear.power_text(item), 15, Gems.LEGENDARY.lightened(0.3))
+## Long texts side by side in one box.
+func _add_texts(groups: VBoxContainer, title: String, color: Color, texts: Array) -> void:
+	var table := _add_group(groups, color.darkened(0.3))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	table.add_child(row)
+	var head := _text(title, 15, GREY)
+	head.custom_minimum_size.x = 84   # the title and the arrow of the lines above
+	head.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(head)
+	for text: String in texts:
+		row.add_child(_wrapped(text, color, (BAG_WIDTH - 110) / 2.0 if texts.size() == 2 else 350.0))
+
+
+func _wrapped(text: String, color: Color, wide: float) -> Label:
+	var label := _text(text, 15, color.lightened(0.3))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = wide
 	label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -1229,13 +1294,17 @@ func _add_actions(list: VBoxContainer) -> void:
 		else:
 			_action(row, "Take off", Gear.take_off.bind(_selected))
 		_action(row, "Craft", _choose_craft_item.bind(item))
+		if not item.get("jewel", {}).is_empty():
+			_action(row, "Jewel out", Relics.take_out.bind(item))
 		if _selected is int:
 			_action(row, ["Destroy", "Destroy", "Break (1 shard)", "Break (%d shards)" % Tuning.break_shards[3]][item.rarity], _break_selected)
 			_action(row, "Drop", _drop_selected)
 	else:
-		_action(row, "Use" if item.kind == "orb" else ("Cut" if item.kind.begins_with("raw") else "Socket"), _use_item.bind(_selected))
+		_action(row, "Use" if item.kind in ["orb", "tool", "jewel"] else ("Cut" if item.kind.begins_with("raw") else "Socket"), _use_item.bind(_selected))
 		if item.kind in ["skill", "raw_skill"]:
 			_action(row, "Recycle into a support gem (T%d)" % Gems.recycle_tier(item.level), Gems.recycle.bind(_selected))
+		if item.kind == "jewel":
+			_action(row, "Break (1 shard)", Gems.break_jewel.bind(_selected))
 		_action(row, "Drop" if item.count == 1 else "Drop 1", _drop_selected)
 		if item.count > 1:
 			_action(row, "Drop all %d" % item.count, _drop_selected.bind(true))
@@ -1283,7 +1352,9 @@ func _use_item(slot: int) -> void:
 	if item.kind == "gear":
 		_page = "gear"
 		Gear.wear(slot)
-	elif item.kind.begins_with("raw") or item.kind == "orb":
+	elif item.kind.begins_with("raw") or item.kind in ["orb", "tool", "jewel"]:
+		if item.kind == "jewel" or item.get("id", "") in ["chisel", "blood"]:
+			_page = "gear"
 		_cutting = slot
 		_cut_for = ""
 	else:
@@ -1322,11 +1393,16 @@ func _can_drop(_at: Vector2, data: Variant, place: String, where: Variant) -> bo
 	var item: Dictionary = data.item
 	match place:
 		"bag":
-			return data.place in ["skill", "socket"] or (item.kind == "gear") == (where < Gems.GEAR_SLOTS)
+			return data.place in ["skill", "socket"] or (item.kind == "gear") == (where < Gems.GEAR_SLOTS) or (data.place == "bag" and _for_gear(item) and not Gems.bag[where].is_empty())
 		"stash": return data.place in ["bag", "stash"]
-		"worn": return data.place == "bag" and item.kind == "gear"
+		"worn": return data.place == "bag" and (item.kind == "gear" or (_for_gear(item) and Gear.worn.has(where)))
 		"skill", "socket": return data.place == "bag" and item.kind != "gear"
 	return false
+
+
+## Jewels, chisels and blood are dragged on a piece of gear.
+func _for_gear(item: Dictionary) -> bool:
+	return item.kind == "jewel" or (item.kind == "tool" and item.id != "eye")
 
 
 func _drop(_at: Vector2, data: Variant, place: String, where: Variant) -> void:
@@ -1341,11 +1417,17 @@ func _move(data: Dictionary, place: String, where: Variant) -> void:
 	_craft_result = {}
 	var from: Variant = data.where
 	match [data.place, place]:
+		["bag", "bag"] when _for_gear(data.item) and where < Gems.GEAR_SLOTS: Relics.use_on(Gems.bag[where], from)
 		["bag", "bag"]: Gems.move(from, where)
+		["bag", "worn"] when _for_gear(data.item): Relics.use_on(Gear.worn[where], from)
 		["bag", "stash"]: Stash.put(from, where)
 		["bag", "worn"]: Gear.wear(from)
 		["bag", "skill"], ["bag", "socket"]:
 			var skill: int = where if place == "skill" else where[0]
+			if data.item.kind == "tool" and not Gems.skill_slots[skill].is_empty():
+				Relics.use_eye(Gems.skill_slots[skill].id, from)
+				_rebuild()
+				return
 			if not Gems.skill_slots[skill].is_empty():
 				Gems.choose(skill)
 			_use_item(from)
@@ -1480,11 +1562,56 @@ func _item_button(item: Dictionary, side: float) -> Button:
 		return _support_button(item.id, side)
 	if item.kind == "orb":
 		return _orb_button(item.id, side)
+	if item.kind in ["tool", "jewel"]:
+		return _relic_button(item, side)
 	if item.kind != "gear":
 		return _gem_button(Gems.item_color(item), side, item.kind.begins_with("raw"))
 	var button := _square(side)
-	button.draw.connect(func() -> void: _draw_gear(button, item.get("type", item.id), Gear.RARITY_COLORS[item.rarity], side))
+	button.draw.connect(func() -> void:
+		_draw_gear(button, item.get("type", item.id), Gear.RARITY_COLORS[item.rarity], side)
+		if item.has("jewel"):   # its socket, in the corner
+			var spot := Vector2(side - 11, side - 11)
+			button.draw_circle(spot, 6.5, Color(0.05, 0.03, 0.08), true, -1.0, true)
+			if not item.jewel.is_empty():
+				button.draw_circle(spot, 4.5, Relics.JEWEL_COLOR.lightened(0.2), true, -1.0, true)
+			button.draw_arc(spot, 6.0, 0, TAU, 20, Relics.JEWEL_COLOR, 1.5, true))
 	return button
+
+
+func _relic_button(item: Dictionary, side: float) -> Button:
+	var button := _square(side)
+	button.draw.connect(_draw_relic.bind(button, item, side))
+	return button
+
+
+func _draw_relic(button: Button, item: Dictionary, side: float) -> void:
+	var color := Relics.color_of(item)
+	var c := Vector2(side, side) / 2.0
+	var r := side * 0.34
+	button.draw_circle(c, r * 1.25, Color(color, 0.16), true, -1.0, true)
+	match item.id if item.kind == "tool" else "jewel":
+		"chisel":
+			button.draw_line(c + Vector2(0.75, -0.75) * r, c + Vector2(0.1, -0.1) * r, Color(0.55, 0.38, 0.25), side * 0.13, true)
+			button.draw_colored_polygon(PackedVector2Array([c + Vector2(0.3, -0.05) * r, c + Vector2(0.05, -0.3) * r, c + Vector2(-0.65, 0.35) * r, c + Vector2(-0.85, 0.85) * r, c + Vector2(-0.35, 0.65) * r]), color)
+		"blood":
+			button.draw_circle(c + Vector2(0, 0.3) * r, r * 0.6, color, true, -1.0, true)
+			button.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.95) * r, c + Vector2(0.54, 0.05) * r, c + Vector2(-0.54, 0.05) * r]), color)
+			button.draw_circle(c + Vector2(-0.2, 0.3) * r, r * 0.15, Color(1, 1, 1, 0.7), true, -1.0, true)
+		"eye":
+			button.draw_circle(c, r * 0.92, color.darkened(0.15), true, -1.0, true)
+			button.draw_arc(c, r * 0.92, 0, TAU, 32, color.lightened(0.5), 2.0, true)
+			button.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -0.8) * r, c + Vector2(0.24, 0) * r, c + Vector2(0, 0.8) * r, c + Vector2(-0.24, 0) * r]), Color(0.03, 0.08, 0.07))
+			button.draw_circle(c + Vector2(-0.35, -0.35) * r, r * 0.13, Color(1, 1, 1, 0.85), true, -1.0, true)
+		"jewel":
+			var ring := PackedVector2Array()
+			var core := PackedVector2Array()
+			for i in 6:
+				ring.append(c + Vector2.UP.rotated(TAU * i / 6.0) * r)
+				core.append(c + Vector2.UP.rotated(TAU * i / 6.0) * r * 0.55)
+			button.draw_colored_polygon(ring, color.darkened(0.35))
+			for i in 6:
+				button.draw_line(ring[i], core[i], color.lightened(0.25), 1.5, true)
+			button.draw_colored_polygon(core, color.lightened(0.15 + 0.5 * (7 - item.level) / 6.0))
 
 
 ## A golden ball with one bright stone for each socket it gives.

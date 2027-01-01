@@ -135,6 +135,7 @@ better graphics and sound.
 - Big numbers are shown with `Tuning.short` (5k, 1.22M, 3B). Items are dragged with `_can_drag` in `windows.gd`; dropped outside the windows they fall on the ground.
 - Saves: always use `Save.store` and `Save.fetch`, never `ConfigFile.save/load` (they keep the version before as .bak, so a crash cannot wipe a character). Check `Gems.has_room` before anything that puts an item into the bag.
 - The hideout is open at every level (owner: no reason to lock it). Below 60 the game still starts in a levelling map, T goes home, and the map device offers maps of your level (`_levelling()` in `map_window.gd`, depth 0, +0..+5 levels, first one without a curse). Depths begin at 60.
+- Each event has loot that nothing else drops (owner's wish), see `relics.gd`, `relic_*` in `tuning.gd`: the Rift gives Void Chisels (one socket for an item, never more than one) and Void Jewels (2 stats, in the socket, can be taken out), the Blood Circle gives Blood Drops (worst stat one tier better, up to T1), the Spectral Cat gives Cat's Eyes (a skill gem one level more, up to 30). `Gear.power_total` counts legendary powers and jewels.
 - F1 opens the test page (`debug_window.gd`): test characters, levels, loot, jumping to bosses and events. It only works when started with play.bat, not in a release (`allowed()`). When something new can drop or appear, add a button for it there.
 - Dying has no penalty (owner decided this).
 - Skill tree (P): `passives.gd` has all nodes and rules, `tree_view.gd` the screen, numbers of special rules are `tree_*` in `tuning.gd`. One point per level, 60 at most. Left click takes a node and the way to it, right click gives it back; respec is always free (owner decided).
@@ -146,7 +147,7 @@ better graphics and sound.
   The Rift (owner: like Abyss): a crack opens when a hero comes close, monsters climb out; it can be walked over.
   Blood Circle (like Ritual): F at the altar, a ring closes, three waves; nobody inside can leave.
   Spectral Cat (the owner wanted it instead of the Last Journey, which is gone): F at a big ghost cat, she walks towards the boss for 30 seconds, only while a hero is in her wide light. Every monster that the light touches gets `cat_levels` (1) more levels until it dies (`monster.lift`).
-  Each ends with a chest (golden, one more shard). Normal items for now; the owner plans that every event later gives something special for progression.
+  Each ends with a chest (golden, one more shard). Besides normal items each has its own special loot, see below.
   Their monsters have `event` = number of the event, give less experience and loot. The host runs events, the others follow `news()`.
 - Items show an item tier (the best tier they can roll), never an item level. A smaller tier number is better.
 - Item comparison: fixed layout, 3 prefix and 3 suffix lines, the same stat on the same line; the second item is the worn one with "(equipped)" after its name.

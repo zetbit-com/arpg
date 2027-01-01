@@ -97,6 +97,12 @@ func _build() -> void:
 	_button(row, "All legendaries of the %s" % Tuning.classes[own].name, func() -> void: _drop(_legendaries(own, level)))
 	_button(row, "All legendaries for everybody", func() -> void: _drop(_legendaries("", level)))
 
+	row = _row(list)
+	for id: String in Gems.Relics.TOOLS:
+		_button(row, "5 " + Gems.Relics.TOOLS[id].name + "s", func() -> void: _drop([Gems.Relics.tool(id, 5)]))
+	_button(row, "Jewel", func() -> void: _drop([Gems.Relics.make_jewel(level)]))
+	_button(row, "5 jewels T%d" % Gear.best_tier(level), func() -> void: _drop(range(5).map(func(_i: int) -> Dictionary: return Gems.Relics.make_jewel(level, Gear.best_tier(level)))))
+
 	_text(list, "Map" + ("      only the host can do this" if Net.is_client() else ""), 18, GOLD)
 	row = _row(list)
 	_button(row, "New map", _new_map)

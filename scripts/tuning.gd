@@ -159,6 +159,13 @@ var tiers := [
 			"gives": {"health": 6.0, "damage": 3.0, "xp": 3.0, "gear": 2.0, "gems": 2.0, "shards": 2.0, "legendary": 4.0}},
 ]
 
+# --- Loot that only the events have (relics.gd). 1.4 = one for certain, a second one with a chance of 40% ---
+var relic_jewels := 1.4              # The Rift
+var relic_chisels := 0.75
+var relic_blood := 1.5               # Blood Circle
+var relic_eyes := 1.3                # Spectral Cat
+var gem_level_most := 30             # with Cat's Eyes. Gems that drop end at 20
+
 # --- Star levels after the highest level ---
 var star_first := 0.7                # the first one needs this part of what level 60 needed
 var star_growth := 0.015             # and every next one 1.5% more

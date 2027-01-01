@@ -102,7 +102,7 @@ static func _leave(spot: int) -> Dictionary:
 
 
 static func _same(item: Dictionary) -> int:
-	if item.kind == "gear":
+	if Gems.is_single(item):
 		return -1
 	for i in items.size():
 		var other: Dictionary = items[i]

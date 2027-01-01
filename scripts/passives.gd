@@ -29,7 +29,7 @@ const TEXT := {
 	"projectiles": "Fireball throws +%s", "chain": "Chain Lightning reaches %s more monsters",
 	"health": "+%s health", "health_percent": "%s%% more health", "health_regen": "+%s health per second",
 	"move_speed": "%s%% faster walking", "roll": "Rolls %s%% farther", "potion": "Potions give %s%% more",
-	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot",
+	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot", "gem_level": "All skills count %s levels higher",
 	"crit": "+%s%% critical chance", "crit_damage": "Critical hits deal %s%% more", "poison": "Poison deals %s%% more",
 	"poison_hit": "Every hit, also of minions, poisons for %s%% of its damage", "leech": "+%s health for each hit, also of minions",
 	"guard": "%s%% less damage taken", "dodge": "+%s%% chance to avoid a hit", "frail": "%s%% less health",
@@ -287,6 +287,8 @@ func stat_text(stat: String, value: float) -> String:
 		return "Fireball throws %d more fireball%s" % [value, "" if value == 1 else "s"]
 	if stat in ["homing", "fork", "back"]:   # they work or they do not, without a number
 		return TEXT[stat]
+	if stat == "gem_level" and value == 1:
+		return "All skills count 1 level higher"
 	if value < 0.0:
 		return TEXT[stat].replace("more", "less").replace("faster", "slower").replace("+%s", "-%s") % String.num(-value, 1).trim_suffix(".0")
 	return TEXT[stat] % String.num(value, 1).trim_suffix(".0")

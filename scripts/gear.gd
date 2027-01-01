@@ -7,6 +7,7 @@ extends Node
 ## `stats` are the random prefixes and suffixes.
 
 const Legendaries := preload("res://scripts/legendaries.gd")
+const Relics := preload("res://scripts/relics.gd")
 const SAVE_FILE := "gear.cfg"
 const SLOTS := ["weapon", "helmet", "amulet", "chest", "ring", "gloves", "belt", "boots"]
 const SLOT_NAMES := {"weapon": "Weapon", "helmet": "Helmet", "amulet": "Amulet", "chest": "Chest armour",
@@ -176,11 +177,16 @@ func put_power(id: String) -> void:
 	Gems.save_bag()
 
 
+## Of legendary powers and jewels.
 func power_total(stat: String) -> float:
 	var sum := 0.0
 	for item: Dictionary in worn.values():
 		if item.has("power"):
 			sum += Legendaries.ITEMS.get(item.power, {}).get("gives", {}).get(stat, 0.0)
+		if item.has("jewel") and not item.jewel.is_empty():
+			for one: Dictionary in item.jewel.stats:
+				if one.id == stat:
+					sum += one.value
 	return sum
 
 

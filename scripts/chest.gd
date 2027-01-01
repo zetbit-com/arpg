@@ -64,6 +64,7 @@ func open() -> void:
 	tween.chain().tween_callback(queue_free)
 	var drops := Gems.chest_drops(Progress.level + Net.challenge, golden)
 	if event_name != "":
+		drops.append_array(Gems.Relics.of_event(event_name, Progress.level + Net.challenge))
 		for i in Net.more("event_items"):
 			drops.append(Gear.make(Gear.SLOTS.pick_random(), 2, Progress.level + Net.challenge))
 		drops.append({"kind": "shards", "id": "", "level": 1, "count": 1})
