@@ -46,6 +46,7 @@ const TEXT := {
 	"add_shock": "Adds %s Lightning Damage",
 	"gain_fire": "Gain %s%% of Damage as Extra Fire Damage",
 	"gain_cold": "Gain %s%% of Damage as Extra Cold Damage",
+	"gain_chaos": "Gain %s%% of Damage as Extra Chaos Damage",
 	"gain_shock": "Gain %s%% of Damage as Extra Lightning Damage",
 	"gem_level": "+%s to Level of all Skills",
 	"level_fire": "+%s to Level of all Fire Spell Skills",

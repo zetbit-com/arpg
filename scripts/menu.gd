@@ -533,8 +533,6 @@ func _show_options() -> void:
 	_switch("Mana bar above the character", Settings.mana_above, func(on: bool) -> void:
 		Settings.mana_above = on
 		Settings.save())
-	if not Net.online:
-		_button("Start fresh from level 1", _ask_start_over)
 	_button("Back", _show_main)
 
 
@@ -610,23 +608,6 @@ func _line(text: String, font_size: int) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = _list.custom_minimum_size.x
 	_list.add_child(label)
-
-
-func _ask_start_over() -> void:
-	_clear()
-	var label := Label.new()
-	label.text = "This deletes the level, skill tree, gear, skills, gems and shards of this character."
-	label.add_theme_font_size_override("font_size", 22)
-	_list.add_child(label)
-	_button("Yes, delete everything", func() -> void:
-		Gear.start_over()
-		Progress.start_over()
-		Gems.start_over()
-		Skills.start_over()
-		Passives.start_over()
-		_close()
-		Net.next_map())
-	_button("No, go back", _show_options)
 
 
 func _button(text: String, action: Callable) -> void:

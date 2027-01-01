@@ -183,6 +183,19 @@ const SUPPORTS := {
 	"fierydeath": {"name": "Fiery Death", "color": Color(1.0, 0.35, 0.15)},
 	"physmastery": {"name": "Physical Mastery", "color": Color(0.80, 0.78, 0.75)},
 	"battershout": {"name": "Battershout", "color": Color(0.80, 0.70, 0.60)},
+	"openwound": {"name": "Open Wound", "color": Color(0.80, 0.15, 0.20)},
+	"dismember": {"name": "Dismember", "color": Color(0.70, 0.10, 0.10)},
+	"vampirism": {"name": "Vampirism", "color": Color(0.75, 0.05, 0.20)},
+	"giantblade": {"name": "Impaling Blade", "color": Color(0.85, 0.88, 1.0)},
+	"excision": {"name": "Excision", "color": Color(0.90, 0.45, 0.45)},
+	"galvanising": {"name": "Galvanising Blades", "color": Color(0.70, 0.72, 1.0)},
+	"multitrap": {"name": "Multitrap", "color": Color(0.75, 0.65, 0.45)},
+	"rearm": {"name": "Rearm", "color": Color(0.60, 0.75, 0.55)},
+	"skitter": {"name": "Skitterbots", "color": Color(0.55, 0.65, 0.80)},
+	"chainreaction": {"name": "Chain Reaction", "color": Color(1.0, 0.65, 0.35)},
+	"chaosattune": {"name": "Chaos Attunement", "color": Color(0.62, 0.35, 0.78)},
+	"blazingcrit": {"name": "Blazing Critical", "color": Color(1.0, 0.55, 0.20)},
+	"leverage": {"name": "Leverage", "color": Color(0.90, 0.80, 0.50)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -376,6 +389,19 @@ func support_text(id: String, tier: int) -> String:
 				Tuning.support_extra_projectiles, value, roundi((1.0 - Tuning.support_multi_slower) * 100)]
 		"pierce": text = "Flies on through %d group%s of monsters." % [value, "" if value == 1 else "s"]
 		"lasting": text = "Lasts %d%% longer." % value
+		"openwound": text = "Bleeding monsters it hits take %d%% more physical damage from everything you do." % value
+		"dismember": text = "Bleeding monsters it kills explode for %d%% of the damage." % value
+		"vampirism": text = "Every 6 seconds one use deals 30%% more damage and heals you for %d%% of it." % value
+		"giantblade": text = "Every 4th strike a row of giant swords breaks out of the ground for %d%% of the damage." % value
+		"excision": text = "Hits pull one more splinter out of impaled monsters, %d%% stronger." % value
+		"galvanising": text = "Deals %d%% more damage for each buried blade close to you, up to 5." % value
+		"multitrap": text = "Throws 2 more traps. Each deals %d%% less damage." % value
+		"rearm": text = "%d%% chance that a trap is ready again after it went off." % value
+		"skitter": text = "The traps have legs and run at monsters. They deal %d%% more damage." % value
+		"chainreaction": text = "Deals %d%% more damage for each trap that went off in the last 2 seconds." % value
+		"chaosattune": text = "Deals %d%% of its damage again as chaos damage." % value
+		"blazingcrit": text = "Critical hits give all your attacks %d%% extra fire damage for 5 seconds." % value
+		"leverage": text = "Hits on stunned or frozen monsters have %d%% more chance to be critical." % value
 		"brambleslam": text = "Slams leave 4 brambles in the ground. Each deals %d%% of the damage to who steps on it, and slows." % value
 		"enragedcry": text = "The cry is %d%% stronger. With 12 rage it uses them up and is ready again at once." % value
 		"enduring": text = "%d%% chance for a charge each time it stuns a monster." % value
@@ -1053,6 +1079,7 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"jitter": 0.0, "heat": 0, "uses_heat": 0.0, "beam": 0.0, "vs_shocked": 0.0, "reignite": 0.0, "sets_off": 0.0, "trigger": "step", "seek": 0.0, "vs_held": 0.0, "cluster": 0, "holds": 0.0, "load": {}, "waited": 0.0,
 	"cull": 0.0, "finish": 0.0, "each_ailment": 0.0, "stoic": 0.0, "living": 0.0, "conducts": 0.0, "armour_boom": 0.0, "speeds_up": 0.0, "innervates": 0.0, "dire": 0.0,
 	"pursuit": 0.0, "retreat": 0.0, "rage_cost": 0.0, "charged": 0.0, "ancestral": 0.0, "spectral": 0.0, "eternal": false, "siphons": 0.0, "mark_boom": 0.0, "frostwave": 0.0, "bounty": 0.0, "profusion": 0.0, "second": false, "spite": 0.0,
+	"wounds": 0.0, "dismembers": 0.0, "vampire": 0.0, "giant": 0.0, "excise": 0.0, "galvanises": 0.0, "rearms": 0.0, "runs": false, "chained": 0.0, "chaotic": 0.0, "blazes": 0.0, "levers": 0.0, "follows": false, "pulls": 0.0, "hunts": 0.0,
 	"brambles": 0.0, "enraged": false, "enduring": 0.0, "lines": 0, "erupts": 0.0, "culminates": 0.0, "cadence": 0.0, "clash": 0.0, "bloodlust": 0.0, "fiery": 0.0, "batters": 0.0, "bang": 0.0,
 	"emits": 0.0, "infused": {}, "infusion": 0.0, "abundant": 0.0, "wild": 0.0, "zenith": 0.0, "swells": 0.0, "inferno": 0.0, "shifting": 0.0, "wildfire": 0.0, "mystic": 0.0,
 	"mark": "", "leaves": {}, "piece": "", "ends": false, "burst_look": "", "stage": 1, "enter": false,
@@ -1266,6 +1293,24 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				if stats.look in ["gas", "cloud"]:
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
+			"openwound": stats.wounds = part
+			"dismember": stats.dismembers = part
+			"vampirism": stats.vampire = part
+			"giantblade": stats.giant = part
+			"excision": stats.excise = part
+			"galvanising": stats.galvanises = part
+			"multitrap":
+				stats.projectiles += 2
+				stats.most += 4
+				more *= 1.0 - part
+			"rearm": stats.rearms = part
+			"skitter":
+				stats.runs = true
+				more *= 1.0 + part
+			"chainreaction": stats.chained = part
+			"chaosattune": stats.chaotic = part
+			"blazingcrit": stats.blazes = value
+			"leverage": stats.levers = part
 			"brambleslam": stats.brambles = part
 			"enragedcry":
 				stats.enraged = true
@@ -1400,6 +1445,9 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 				stats.most += 1
 				more *= 1.0 - part
 	stats.extra = _added(main_factor, tags)
+	if stats.chaotic > 0.0:
+		var dark: Array = stats.extra.get("chaos", [0.0, 1.0, 1.0])
+		stats.extra["chaos"] = [dark[0] + stats.chaotic, dark[1], dark[2]]
 	if brutal:
 		for kind: String in stats.extra:
 			stats.extra[kind][0] *= 0.5
@@ -1489,7 +1537,7 @@ func own_tags() -> String:
 ## gained as another element. Saved as a part of the main damage, so echoes and so on keep it in balance.
 func _added(main_factor: float, tags: String) -> Dictionary:
 	var extra := {}
-	for element: String in ["fire", "cold", "shock"]:
+	for element: String in ["fire", "cold", "shock", "chaos"]:
 		var flat := Gear.total("add_" + element)
 		var gain := Gear.total("gain_" + element) / 100.0
 		if flat > 0.0 or gain > 0.0:

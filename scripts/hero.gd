@@ -17,6 +17,7 @@ const Gunner := preload("res://scripts/gunner.gd")
 const Wild := preload("res://scripts/wild.gd")
 const Sorcery := preload("res://scripts/sorcery.gd")
 const Smith := preload("res://scripts/smith.gd")
+const Duel := preload("res://scripts/duel.gd")
 const Mine := preload("res://scripts/mine.gd")
 const Banner := preload("res://scripts/banner.gd")
 const SkillList := preload("res://scripts/skill_list.gd")
@@ -72,6 +73,7 @@ var gunner: Node
 var wild: Node
 var magic: Node
 var smith: Node
+var duel: Node
 var moved_at := 0            # the last roll or jump
 var occult: Node             # only the own hero has it
 var _all_walked := 0.0
@@ -127,6 +129,9 @@ func _ready() -> void:
 		smith = Smith.new()
 		smith.hero = self
 		add_child(smith)
+		duel = Duel.new()
+		duel.hero = self
+		add_child(duel)
 	collision_layer = 2
 	collision_mask = 1 | 4
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -452,6 +457,7 @@ func _prepare(spell: String, stats: Dictionary) -> void:
 		wild.prepare(spell, stats)
 		magic.prepare(spell, stats)
 		smith.prepare(spell, stats)
+		duel.prepare(spell, stats)
 	if spell == "twister":    # takes the power of the whirlwind it is thrown in
 		for whirl: Node3D in get_tree().get_nodes_in_group("whirls"):
 			if whirl.mine and whirl.touches(global_position, 0.5):
@@ -952,6 +958,7 @@ func _cast(spell: String, changes := {}) -> void:
 		wild.cast(spell, stats)
 		magic.cast(spell, stats)
 		smith.cast(spell, stats)
+		duel.cast(spell, stats)
 	if stats.wave > 0.0:    # Perfect Strike: a wave of fire behind the blow
 		var fire := stats.duplicate()
 		fire.merge({"form": "line", "look": "fissure", "damage": stats.damage * stats.wave, "steps": 6, "blast": 1.6, "depth": 1, "wave": 0.0}, true)
@@ -1455,7 +1462,7 @@ func take_hit(damage: float, element := "") -> void:
 	if randf() * 100.0 < evades():
 		Effects.burst(get_parent(), global_position + Vector3.UP, Color(0.7, 0.6, 0.95, 0.8), Color(0.3, 0.2, 0.5, 0.0), 8, 3.0, 0.25, 0.4, -1.0)
 		return
-	if smith.blocks():
+	if duel.blocks() or smith.blocks():
 		return
 	damage *= Gear.reaches(element, self)
 	var loyal := my_minions().filter(func(one: Node3D) -> bool: return one.stats.loyal > 0.0)

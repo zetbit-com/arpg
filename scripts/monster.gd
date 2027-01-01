@@ -428,7 +428,8 @@ func take_hit(damage: float, push: Vector3, from_other := false, element := "", 
 		elif element in Ailments.ELEMENTS:
 			ailments.add(element, damage, _max_health, _toughness(), power, boost)
 		for other: String in extra:
-			ailments.add(other, extra[other][0], _max_health, _toughness(), extra[other][1], extra[other][2])
+			if other in Ailments.ELEMENTS:
+				ailments.add(other, extra[other][0], _max_health, _toughness(), extra[other][1], extra[other][2])
 
 
 ## The hit with the added damage of the elements.

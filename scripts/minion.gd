@@ -42,7 +42,7 @@ func _ready() -> void:
 	add_child(_model)
 	if kind in ["beast", "ghost"]:
 		_build_beast()
-	elif kind in ["zombie", "skull", "swarm", "solerai"] + TOTEMS:
+	elif kind in ["zombie", "skull", "swarm", "solerai", "demon"] + TOTEMS:
 		_build_other()
 	else:
 		_build_skeleton()
@@ -459,6 +459,18 @@ func _build_other() -> void:
 				for side: float in [-1.0, 1.0]:
 					Shapes.part(body, "stick", Vector3(0.34 * side, 1.02, -0.42), Vector3(0.05, 0.38, 0.05), iron, Vector3(0, -24.0 * side, 90))
 				Shapes.part(body, "cone", Vector3(0, 1.08, -0.72), Vector3(0.09, 0.2, 0.09), Shapes.paint(Color(2.0, 0.9, 0.3), true) if kind == "siege" else iron, Vector3(-108, 0, 0))
+		"demon":
+			var dark := Shapes.paint(Color(0.20, 0.10, 0.28))
+			_arm = Node3D.new()
+			_arm.position = Vector3(0.35, 1.15, 0)
+			Shapes.part(body, "cone", Vector3(0, 0.75, 0), Vector3(0.4, 0.8, 0.34), dark)
+			Shapes.part(body, "ball", Vector3(0, 1.3, 0), Vector3(0.38, 0.26, 0.28), dark)
+			Shapes.part(body, "ball", Vector3(0, 1.62, -0.08), Vector3(0.22, 0.25, 0.25), dark)
+			body.add_child(_arm)
+			for side: float in [-1.0, 1.0]:
+				Shapes.part(body, "cone", Vector3(0.17 * side, 1.95, -0.05), Vector3(0.06, 0.22, 0.06), Shapes.paint(Color(0.75, 0.68, 0.60)), Vector3(0, 0, -20 * side))
+				Shapes.part(body, "ball", Vector3(0.09 * side, 1.66, -0.3), Vector3(0.05, 0.04, 0.03), Shapes.paint(Color(2.4, 0.3, 0.6), true))
+				Shapes.part(body if side < 0 else _arm, "cone", Vector3(-0.38, 0.95, -0.35) if side < 0 else Vector3(0, -0.2, -0.35), Vector3(0.1, 0.42, 0.1), dark, Vector3(-80, 0, 0))
 		"slamtotem":
 			var rock := Shapes.paint(Color(0.58, 0.50, 0.42))
 			var dark := Shapes.paint(Color(0.42, 0.35, 0.30))

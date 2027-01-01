@@ -220,7 +220,7 @@ func _spiral(stats: Dictionary) -> void:
 				done[done.next] = done.get(done.next, 0) + 1
 				done.erase("next")
 			var made := stats.duplicate()
-			made.merge({"form": "shot", "look": "arrow", "chased": []}, true)
+			made.merge({"form": "shot", "look": "knife" if stats.look == "knife" else "arrow", "chased": []}, true)
 			hero._model.rotation.y = atan2(-way.x, -way.z)
 			hero.spawn(made, hero._hand_spot(), way))
 

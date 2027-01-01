@@ -295,6 +295,24 @@ func _show() -> void:
 			Effects.wave(world, here + Vector3.UP * 0.5, wide, Color(color * 1.5, 0.9), 0.3)
 			Effects.burst(world, here + Vector3.UP * 0.7, Color(0.9, 1.0, 0.95, 0.9), Color(0.5, 0.85, 0.7, 0.0), 12, 7.0, 0.24, 0.45, 1.0)
 			Effects.dust(world, here, 5, 4.0)
+		"blades":
+			Sound.play("hit")
+			for i in 3:
+				var at := here + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 3.0 + here.x) * wide * 0.35
+				Effects.spikes(world, at, 0.3, 1, 1.3, Color(0.80, 0.84, 0.94))
+			Effects.wave(world, here, wide, Color(1.3, 1.35, 1.6, 0.8), 0.2)
+		"dark":
+			Sound.play("shade")
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.55, 0.28, 0.85, 0.9), Color(0.08, 0.02, 0.15, 0.0), int(10 + wide * 5), 5.5, 0.34, 0.7, -1.0)
+			Effects.wave(world, here, wide, Color(0.8, 0.4, 1.5, 0.95), 0.3)
+			Effects.mark(world, here, wide * 0.8, Color(0.12, 0.04, 0.22, 0.6), 1.6)
+		"serpent":
+			Sound.play("poison")
+			for side: float in [-1.0, 1.0]:    # two rows of teeth snap shut
+				for i in 4:
+					Effects.spikes(world, here + Vector3(-0.9 + i * 0.6, 0, side * 0.8), 0.25, 1, 1.5, Color(0.55, 0.90, 0.35))
+			Effects.burst(world, here + Vector3.UP * 0.8, Color(0.65, 1.0, 0.35), Color(0.2, 0.5, 0.1, 0.0), 20, 6.0, 0.26, 0.6)
+			Effects.wave(world, here, wide, Color(0.7, 1.5, 0.4, 0.95), 0.28)
 		"godhammer":
 			Sound.play("explosion")
 			Sound.play("slam")

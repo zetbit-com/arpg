@@ -27,6 +27,9 @@ func _ready() -> void:
 	_left = stats.life
 	_arrow = Node3D.new()
 	add_child(_arrow)
+	if stats.look == "blade":
+		_build_blade()
+		return
 	if stats.wakes == "slam":
 		_build_pillar()
 		return
@@ -60,6 +63,18 @@ func _build_pillar() -> void:
 	_arrow.scale = Vector3(1, 0.05, 1)
 	create_tween().tween_property(_arrow, "scale", Vector3.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	Effects.dust.call_deferred(get_parent(), position, 7, 3.0)
+
+
+## A buried blade breaks out of the ground.
+func _build_blade() -> void:
+	var steel := Shapes.paint(Color(0.80, 0.84, 0.94))
+	Shapes.part(_arrow, "cone", Vector3(0, 0.75, 0), Vector3(0.16, 0.85, 0.05), steel)
+	Shapes.part(_arrow, "box", Vector3(0, 0.12, 0), Vector3(0.3, 0.06, 0.08), Shapes.paint(Color(0.82, 0.62, 0.28)))
+	_glow = Shapes.part(_arrow, "ball", Vector3(0, 0.12, 0), Vector3.ONE * 0.12, Shapes.paint(Color(1.2, 1.2, 2.2), true))
+	_arrow.rotation = Vector3(randf_range(-0.25, 0.25), randf() * TAU, randf_range(-0.25, 0.25))
+	_fall = 0.0
+	_arrow.scale = Vector3(1, 0.05, 1)
+	create_tween().tween_property(_arrow, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _build_anvil() -> void:

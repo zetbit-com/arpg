@@ -18,6 +18,7 @@ var _lit := false
 var _cloud: Node3D
 var stage := 1
 var _age := 0.0
+var _spinner: Node3D
 var _quiet := 0.0           # pause after lava burst
 var _entered := true        # Whirlwind Lance only bursts after the hero was in it
 
@@ -37,6 +38,21 @@ func _ready() -> void:
 		stage = 2
 		_swirl()
 		_swirl()
+	elif stats.look == "blades":
+		add_to_group("orbits")
+		_spinner = Node3D.new()
+		_spinner.position.y = 1.0
+		add_child(_spinner)
+		_add_blade()
+	elif stats.look == "sand":
+		for i in 3:
+			var sand := Effects.trail(self, Color(0.95, 0.82, 0.55, 0.75), Color(0.75, 0.6, 0.35, 0.0), 26, 0.17, 0.6, 0.6)
+			sand.emission_sphere_radius = thick * 0.9
+			sand.scale.y = 0.25
+			sand.tangential_accel_min = 18.0
+			sand.tangential_accel_max = 26.0
+			sand.position.y = 0.35 + 0.5 * i
+			_flames.append(sand)
 	elif stats.look == "hammer":
 		add_to_group("hammers")
 		_build_hammer()
@@ -110,6 +126,10 @@ func _physics_process(delta: float) -> void:
 	_wait -= delta
 	_age += delta
 	_quiet -= delta
+	if stats.follows and is_instance_valid(owner_hero):
+		global_position = Vector3(owner_hero.global_position.x, 0, owner_hero.global_position.z)
+	if _spinner:
+		_spinner.rotation.y += delta * 9.0
 	if _left <= 0.0:
 		if stats.bang > 0.0 and stats.look == "jagged" and is_in_group("cracks"):
 			erupt(global_position)
@@ -183,6 +203,25 @@ func _collapse() -> void:
 	_left = 0.0
 	if mine:
 		Triggers._later(stats, "wave", "", stats.damage / stats.base * (0.8 + 0.9 * (stage - 1)), thick * 1.1, global_position)
+
+
+## Blade Vortex: one more blade, and all of them stay longer.
+func more_blades(fresh: Dictionary) -> void:
+	_left = fresh.life
+	stage += 1
+	if stage > 10:
+		stage = 10
+		return
+	stats = stats.duplicate()
+	stats.damage += fresh.damage * 0.6
+	_add_blade()
+
+
+func _add_blade() -> void:
+	var hold := Node3D.new()
+	hold.rotation.y = stage * 2.4
+	_spinner.add_child(hold)
+	Shapes.part(hold, "cone", Vector3(0, 0.12 * (stage % 3), -thick * 0.75), Vector3(0.1, 0.5, 0.035), Shapes.paint(Color(0.85, 0.88, 0.97)), Vector3(0, 0, 90))
 
 
 ## Cracked ground breaks open and is gone. Lava bursts where it is closest to the slam, and stays.
