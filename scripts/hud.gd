@@ -9,6 +9,7 @@ const Minimap := preload("res://scripts/minimap.gd")
 const Menu := preload("res://scripts/menu.gd")
 const Windows := preload("res://scripts/windows.gd")
 const AbilityBar := preload("res://scripts/ability_bar.gd")
+const BuffBar := preload("res://scripts/buff_bar.gd")
 
 var hero: Node3D
 var map: Node3D
@@ -27,7 +28,6 @@ var _death_screen: ColorRect
 var _message: Label
 var _windows: Control
 var _streak: Label           # kills in a row
-var _gifts: Label            # what shrines and legendary items give right now
 var _danger: ColorRect       # red edges when the health is low
 var _danger_paint := ShaderMaterial.new()
 var _message_tween: Tween
@@ -90,6 +90,9 @@ func _ready() -> void:
 	var tooltip := Tooltip.new()
 	ability_bar.tooltip = tooltip
 	add_child(ability_bar)
+	var buff_bar := BuffBar.new()
+	buff_bar.tooltip = tooltip
+	add_child(buff_bar)
 
 	var windows := Windows.new()
 	windows.hero = hero
@@ -126,16 +129,6 @@ func _ready() -> void:
 	_streak.offset_bottom = 30
 	_streak.add_theme_color_override("font_color", Color(1.0, 0.72, 0.35))
 	add_child(_streak)
-	_gifts = _label("", 18)
-	_gifts.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	_gifts.offset_left = 44
-	_gifts.offset_right = 400
-	_gifts.offset_top = -260
-	_gifts.offset_bottom = -90
-	_gifts.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_gifts.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_gifts.add_theme_color_override("font_color", Color(1.0, 0.88, 0.55))
-	add_child(_gifts)
 	_message = _label("", 24)
 	_message.z_index = 1
 	_message.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -180,11 +173,6 @@ func _process(_delta: float) -> void:
 	_streak.text = "%d\nkills" % hero.streak
 	_streak.modulate.a = clampf(hero.streak_left / Tuning.streak_time * 1.5, 0.25, 1.0)
 	_streak.scale = Vector2.ONE
-	_gifts.visible = Net.menu_open == ""
-	_gifts.text = ""
-	for buff: Dictionary in Skills.buffs.values():
-		if buff.get("title", "") != "":
-			_gifts.text += "%s   %d s\n" % [buff.title, ceili(buff.left)]
 	_mana_bar.modulate = Color(2.2, 1.4, 1.4) if hero.no_mana_left > 0.0 else Color.WHITE
 	_fill_potion(_health_potion, hero.health_potions)
 	_fill_potion(_mana_potion, hero.mana_potions)

@@ -201,6 +201,17 @@ func _show() -> void:
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(1.0, 0.15, 0.1), Color(0.5, 0.0, 0.0, 0.3), 16, 8.0, 0.2, 0.5, 14.0)
 			Effects.wave(world, here, wide, Color(1.5, 0.2, 0.2, 0.9), 0.25)
 			Effects.mark(world, here, wide * 0.7, Color(0.4, 0.02, 0.02, 0.5), 2.5)
+		"sick":
+			Sound.play("poison")
+			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.6, 1.0, 0.65), Color(0.2, 0.5, 0.3, 0.0), 14, 4.0, 0.24, 0.7, 1.0)
+			Effects.wave(world, here, wide, Color(0.6, 1.3, 0.7, 0.9), 0.3)
+		"bones":
+			Sound.play("bones")
+			for i in 10:
+				var way := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 10.0) * wide * 0.85
+				Effects.spikes(world, here + way, 0.35, 2, 0.95, Color(0.95, 0.92, 0.80))
+			Effects.spikes(world, here, wide * 0.4, 5, 0.6, Color(0.95, 0.92, 0.80))
+			Effects.dust(world, here, 10, 4.0)
 		"plague":
 			Sound.play("poison")
 			Effects.burst(world, here + Vector3.UP * 0.6, Color(0.75, 1.0, 0.3), Color(0.35, 0.6, 0.1, 0.0), 22, 8.0, 0.26, 0.6, 6.0)

@@ -546,8 +546,9 @@ func nearest_target(spot: Vector3, minions := true) -> Node3D:
 		return best
 	var gap := best.global_position.distance_to(spot) - 1.5
 	for minion: Node3D in get_tree().get_nodes_in_group("minions"):
-		if minion.global_position.distance_to(spot) < gap:
-			gap = minion.global_position.distance_to(spot)
+		var far: float = minion.global_position.distance_to(spot) * (0.35 if minion.stats.get("taunt", false) else 1.0)   # Meat Shield
+		if far < gap:
+			gap = far
 			best = minion
 	return best
 

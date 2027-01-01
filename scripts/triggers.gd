@@ -188,7 +188,9 @@ func _after_hit(enemy: Node3D, stats: Dictionary, damage: float) -> void:
 	if stats.bleed > 0.0:
 		add_dot(enemy, "bleed", damage * stats.bleed * (1.0 + stats.dot_more), 4.0 * stats.dot_time)
 	if stats.drain > 0.0:
-		add_dot(enemy, "drain", stats.damage * stats.drain * (1.0 + stats.dot_more), stats.life * stats.dot_time, stats)
+		add_dot(enemy, "drain", stats.damage * stats.drain * (1.0 + stats.dot_more) * stats.life * stats.dot_time, stats.life * stats.dot_time, stats)
+	if stats.contagion > 0.0:
+		add_dot(enemy, "contagion", stats.damage / stats.base * 0.3 * stats.contagion * (1.0 + stats.dot_more) * stats.life * stats.dot_time, stats.life * stats.dot_time, stats)
 	var leech: float = stats.leech_part + Skills.buff_total("leech_part") / 100.0
 	if leech > 0.0 and is_instance_valid(Net.local_hero):
 		Net.local_hero.heal(minf(damage * leech, Net.local_hero.max_health() * 0.05))
@@ -305,9 +307,10 @@ func _spread_contagion(enemy: Node3D) -> void:
 		return
 	var stats: Dictionary = sick[0].stats
 	var drains := dots(enemy, "drain")
-	Effects.wave(Net.world, enemy.global_position, stats.blast, Color(0.6, 1.3, 0.7, 0.9), 0.35)
+	var far: float = stats.spread * stats.blast / maxf(Tuning.skills.contagion.blast, 0.1)
+	Effects.wave(Net.world, enemy.global_position, far, Color(0.6, 1.3, 0.7, 0.9), 0.35)
 	for other: Node3D in get_tree().get_nodes_in_group("enemies"):
-		if other != enemy and other.global_position.distance_to(enemy.global_position) < stats.blast + other.body_radius():
+		if other != enemy and other.global_position.distance_to(enemy.global_position) < far + other.body_radius():
 			add_dot(other, "contagion", sick[0].damage * 1.15, sick[0].life, stats)
 			if not drains.is_empty():
 				add_dot(other, "drain", drains[0].damage, drains[0].life, drains[0].stats)
@@ -401,14 +404,14 @@ func give_gift(which: int, life: float) -> void:
 ## One of the other attack skills of the hero, without mana.
 func _cast_free(not_this: String) -> void:
 	var ids: Array = Gems.skill_slots.map(func(gem: Dictionary) -> String: return gem.get("id", "")).filter(func(one: String) -> bool:
-		return one not in ["", not_this] and Skills.fits_weapon(one) and Gems.SKILLS[one].form in ["shot", "area", "line", "chain", "ring", "comet", "rod"])
+		return one not in ["", not_this] and Skills.fits_weapon(one) and Gems.SKILLS[one].form in ["shot", "area", "line", "chain", "ring", "comet", "rod", "wall", "crystals"] and not Tuning.skills[one].get("charge", false))
 	if ids.is_empty():
 		return
 	var hero: Node3D = Net.local_hero
 	var made: Dictionary = Gems.spell_stats(ids.pick_random())
 	made.depth = 1
 	var spot: Vector3 = hero.global_position
-	if made.form in ["area", "comet", "rod"]:
+	if made.form in ["area", "comet", "rod", "wall"]:
 		spot = hero.aim_spot(made.ahead if made.ahead > 0.0 else made.range)
 	get_tree().create_timer(0.12, false).timeout.connect(_cast_now.bind(made, spot, hero.aim(), 0, Net.map_seed))
 

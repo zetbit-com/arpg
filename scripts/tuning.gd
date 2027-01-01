@@ -131,6 +131,9 @@ var support_chain_less: float
 var support_infuse_less: float
 var support_deepcuts_less: float
 var support_swift_less: float
+var support_considered_slower: float
+var seals_most: int
+var seal_time: float
 var support_expose_time: float
 var support_corrosion_most: int
 var support_corrosion_time: float

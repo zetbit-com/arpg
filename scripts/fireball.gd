@@ -16,6 +16,9 @@ var owner_hero: Node3D       # where it comes back to
 var ignore: Node3D           # it starts at this monster and does not hit it
 var _jumps_left := 0
 var _coming_back := false
+var _bounces := 0
+var _turn := 0.0             # Spark: where it drifts to
+var _hot := false             # it flew through a wall of fire
 var _split := false
 var _look: Node3D
 var _burned: Array[Node3D] = []   # each ball hurts a monster only once
@@ -24,6 +27,7 @@ var _burned: Array[Node3D] = []   # each ball hurts a monster only once
 func _ready() -> void:
 	_pierce_left = stats.pierce
 	_jumps_left = stats.ricochet
+	_bounces = stats.bounce
 	if ignore:
 		_burned.append(ignore)
 	if stats.look == "ball":
@@ -63,6 +67,10 @@ func _build_look() -> Node3D:
 			Shapes.part(look, "stick", Vector3.ZERO, Vector3(0.05, 0.28, 0.05), Shapes.paint(Color(0.45, 0.32, 0.2)), Vector3(90, 0, 0))
 			Shapes.part(look, "cone", Vector3(0, 0, -0.38), Vector3(0.11, 0.15, 0.11), steel, Vector3(-90, 0, 0))
 			Shapes.part(look, "box", Vector3(0, 0, 0.22), Vector3(0.11, 0.02, 0.08), tint)
+		"spark":
+			for i in 3:
+				Shapes.part(look, "box", Vector3(randf_range(-0.1, 0.1), 0, (i - 1) * 0.17), Vector3(0.045, 0.045, 0.13), Shapes.paint(Color(1.3, 1.3, 2.4), true), Vector3(0, 35 - 70 * (i % 2), 0))
+			Shapes.part(look, "ball", Vector3.ZERO, Vector3.ONE * 0.09, Shapes.paint(Color(2.0, 2.0, 2.6), true))
 		"crescent":   # a wide bow of light
 			var light_paint := Shapes.paint(Color(Color(stats.color).lightened(0.3) * 1.7), true)
 			for i in 9:
@@ -102,11 +110,19 @@ func _physics_process(delta: float) -> void:
 		way = way.normalized()
 	elif stats.homing > 0.0:
 		_steer(delta)
+	elif stats.wander > 0.0:
+		_turn = clampf(_turn + randf_range(-1.0, 1.0) * stats.wander * 12.0 * delta, -stats.wander, stats.wander)
+		way = way.rotated(Vector3.UP, _turn * delta)
 	_point()
 	var step: Vector3 = way * stats.speed * delta
 	var query := PhysicsRayQueryParameters3D.create(global_position, global_position + step, 1)
 	var wall := get_world_3d().direct_space_state.intersect_ray(query)
 	if not wall.is_empty():
+		if _bounces > 0:
+			_bounces -= 1
+			global_position = wall.position - way * 0.15
+			way = way.bounce(Vector3(wall.normal.x, 0, wall.normal.z).normalized()).normalized()
+			return
 		# Stay just outside the wall, so the blast is not blocked by it.
 		global_position = wall.position - way * 0.1
 		_explode()
@@ -114,6 +130,8 @@ func _physics_process(delta: float) -> void:
 		return
 	global_position += step
 	_flown += step.length()
+	if not _hot and (mine or not _flame_walls().is_empty()):
+		_through_fire()
 	if mine:
 		for crystal: Node3D in get_tree().get_nodes_in_group("crystals"):
 			if _flat_distance(crystal) < stats.catch + 0.3:
@@ -137,6 +155,25 @@ func _physics_process(delta: float) -> void:
 		if stats.blast > 1.0:
 			_explode()
 		_end()
+
+
+func _flame_walls() -> Array:
+	return get_tree().get_nodes_in_group("flame_walls")
+
+
+## Flame Wall: what flies through it carries fire from now on.
+func _through_fire() -> void:
+	for wall: Node3D in _flame_walls():
+		if wall.stats.adds_fire > 0.0 and wall.touches(global_position):
+			_hot = true
+			Effects.trail(self, Color(1.0, 0.8, 0.25, 0.9), Color(0.95, 0.2, 0.02, 0.0), 14, 0.2, 0.3, 1.0)
+			if not mine:
+				return
+			stats = stats.duplicate()
+			stats.extra = stats.extra.duplicate(true)
+			var old: Array = stats.extra.get("fire", [0.0, 1.0, 1.0])
+			stats.extra["fire"] = [old[0] + wall.stats.adds_fire / maxf(1.0, stats.projectiles / 4.0), old[1], old[2]]
+			return
 
 
 ## Lightning Arrow, Ice Shot, and splitting in two.
@@ -296,6 +333,17 @@ func _explode() -> void:
 	if hit_something:
 		get_viewport().get_camera_3d().shake()
 
+	if stats.small > 0 and stats.blast > 1.0:    # Fireball: small firebolts in all directions
+		var bolt := stats.duplicate()
+		bolt.merge({"small": 0, "blast": 0.5, "damage": stats.damage * 0.3, "projectiles": 1, "range": 4.5, "speed": 15.0, "depth": 1, "fork": false, "back": false, "homing": 0.0, "pierce": 0}, true)
+		for i: int in stats.small:
+			var ball: Node3D = get_script().new()
+			ball.stats = bolt
+			ball.mine = mine
+			ball.owner_hero = owner_hero
+			ball.way = Vector3.FORWARD.rotated(Vector3.UP, TAU * (i + 0.5) / stats.small)
+			ball.position = global_position
+			get_parent().add_child.call_deferred(ball)
 	_show_sparks()
 	var blast := _ball(1.0, stats.color, 0.6)
 	blast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

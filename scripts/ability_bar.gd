@@ -9,7 +9,6 @@ var hero: Node3D
 var tooltip: Control
 var _slots: Array[Button] = []
 var _menu: PanelContainer
-var _buffs := Control.new()   # the active buffs above the slots
 
 
 func _ready() -> void:
@@ -26,10 +25,6 @@ func _ready() -> void:
 		slot.mouse_exited.connect(tooltip.hide_for)
 		add_child(slot)
 		_slots.append(slot)
-	_buffs.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_buffs.position = Vector2(-400, -232)
-	_buffs.draw.connect(_draw_buffs)
-	add_child(_buffs)
 	Skills.changed.connect(_redraw)
 
 
@@ -41,7 +36,6 @@ func _process(_delta: float) -> void:
 		if skill != "" and Skills.wait_left(skill) > -0.1 and (Skills.waits.has(skill) or _slots[i].has_meta("waits")):
 			_slots[i].set_meta("waits", true)
 			_slots[i].queue_redraw()
-	_buffs.queue_redraw()
 
 
 ## A click anywhere else closes the menu.
@@ -103,29 +97,6 @@ func _close_menu() -> void:
 	if _menu:
 		_menu.queue_free()
 		_menu = null
-
-
-## Skill buffs with their picture, short ones from the skill tree as a star. The bar below runs out.
-func _draw_buffs() -> void:
-	var x := 0.0
-	for id: String in Skills.buffs:
-		var buff: Dictionary = Skills.buffs[id]
-		var middle := Vector2(x + 22, 22)
-		if Gems.SKILLS.has(id):
-			Icons.draw_skill(_buffs, id, middle, 21.0)
-		else:
-			_buffs.draw_circle(middle, 17.0, Color(0.10, 0.09, 0.14), true, -1.0, true)
-			_buffs.draw_arc(middle, 17.0, 0, TAU, 28, Color(1.0, 0.8, 0.36), 2.0, true)
-			var star := PackedVector2Array()
-			for i in 8:
-				star.append(middle + Vector2.UP.rotated(TAU * i / 8.0) * (11.0 if i % 2 == 0 else 4.0))
-			_buffs.draw_colored_polygon(star, Color(1.0, 0.86, 0.5))
-		if buff.has("count"):
-			_buffs.draw_string_outline(ThemeDB.fallback_font, Vector2(x + 2, 30), str(buff.count), HORIZONTAL_ALIGNMENT_CENTER, 40, 22, 8, Color(0.03, 0.03, 0.05))
-			_buffs.draw_string(ThemeDB.fallback_font, Vector2(x + 2, 30), str(buff.count), HORIZONTAL_ALIGNMENT_CENTER, 40, 22, Color(1.0, 0.55, 0.4) if buff.has("rage") else Color.WHITE)
-		_buffs.draw_rect(Rect2(x + 2, 47, 40, 5), Color(0.05, 0.05, 0.08))
-		_buffs.draw_rect(Rect2(x + 2, 47, 40.0 * clampf(buff.left / buff.life, 0.0, 1.0), 5), Color(0.95, 0.8, 0.4))
-		x += 50.0
 
 
 func _draw_slot(slot: Button, index: int) -> void:

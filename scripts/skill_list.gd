@@ -13,7 +13,7 @@ const SHOT := ["multi", "haste", "pierce", "armament"]
 ## What is heard when a skill starts. Skills that are not here have the sound of what they make (see _throw in hero.gd and area_hit.gd).
 const SOUNDS := {"perforate": "stab", "haemorrhage": "swing", "charged": "heavy", "cyclone": "swing", "bloodied": "pact", "viper": "stab", "stab": "stab", "rod": "arrow", "gas": "arrow", "grenade": "throw", "flask": "throw",
 	"snipe": "snipe", "velocity": "siege", "glacial": "crossbow", "canister": "throw", "surge": "buff", "cry": "roar", "wind": "wind", "rounds": "buff", "shade": "shade", "pact": "pact",
-	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "raise": "bones"}
+	"blink": "blink", "grave": "spirit", "leap": "leap", "vault": "leap", "rocket": "rocket", "step": "dash", "arsonist": "bones", "bonecage": "bones", "contagion": "poison", "drain": "wisp", "bonestorm": "bone", "spark": "lightning"}
 
 ## The free attack of each weapon.
 const BASICS := {"staff": "bolt", "sword": "sword", "bow": "arrow", "crossbow": "quarrel", "dagger": "stab", "sceptre": "wisp"}
@@ -27,23 +27,27 @@ const BASIC_INFO := {
 }
 
 ## Skills that are gone, and what takes their place in old saves.
-const OLD_SKILLS := {"rain": "gas", "siege": "velocity", "scatter": "permafrost", "ballista": "canister", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage"}
+const OLD_SKILLS := {"rain": "gas", "siege": "velocity", "scatter": "permafrost", "ballista": "canister", "breaker": "perforate", "quake": "cyclone", "fissure": "haemorrhage",
+		"lightning": "spark", "frost": "nova", "lance": "flamewall", "spear": "bonestorm", "spirit": "bonecage", "raise": "arsonist"}
 
 ## best: so many of the first supports are the most popular ones in Path of Exile 2 (they get a star).
 const SKILLS := {
 	# --- Sorceress ---
-	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire", "role": "area", "form": "shot",
-			"tags": "Spell, Projectile, Area, Fire", "about": "Throws a ball of fire that explodes on the first monster or wall and burns everything close by.",
-			"supports": ["multi", "damage", "heavy", "haste", "blast", "focus", "burn", "pierce", "homing", "echo", "storm", "zenith", "cheap"]},
-	"lightning": {"name": "Chain Lightning", "color": Color(0.6, 0.6, 1.0), "weapon": "staff", "element": "shock", "role": "area", "form": "chain",
-			"tags": "Spell, Lightning, Chaining", "about": "Strikes the monster you aim at, then chains to others close to it.",
-			"supports": ["chain", "damage", "heavy", "haste", "echo", "storm", "zenith", "cheap"]},
-	"comet": {"name": "Comet", "color": Color(0.6, 0.88, 1.0), "weapon": "staff", "element": "cold", "role": "area", "form": "comet",
-			"tags": "Spell, Area, Cold", "about": "A huge ball of ice falls where you point. It takes a moment to land and hits very hard.", "supports": AREA},
-	"frost": {"name": "Frost Ring", "color": Color(0.4, 0.8, 1.0), "weapon": "staff", "element": "cold", "role": "area", "form": "ring",
-			"tags": "Spell, Area, Cold, Freeze", "about": "A ring of ice around you. It hurts and slows monsters, and freezes them quickly.", "supports": AREA},
-	"lance": {"name": "Ice Lance", "color": Color(0.72, 0.93, 1.0), "weapon": "staff", "element": "cold", "role": "single", "form": "shot",
-			"tags": "Spell, Projectile, Cold, Single target", "about": "A fast spear of ice for one monster. It hurts slowed and frozen monsters much more.", "supports": SHOT},
+	"fireball": {"name": "Fireball", "color": Color(1.0, 0.5, 0.12), "weapon": "staff", "element": "fire", "role": "area", "form": "shot", "best": 5,
+			"tags": "Spell, Projectile, Area, Fire", "about": "A heavy ball of fire. It explodes when it hits, and small firebolts fly out of it.",
+			"supports": ["multi", "unleash", "infuse_fire", "arcane", "blast", "considered", "controlled", "focus", "pierce"]},
+	"spark": {"name": "Spark", "color": Color(0.66, 0.68, 1.0), "weapon": "staff", "element": "shock", "role": "area", "form": "shot", "best": 5,
+			"tags": "Spell, Projectile, Lightning", "about": "Six sparks run wildly over the ground and bounce off walls until they hit something.",
+			"supports": ["accelerate", "arcane", "pierce", "lasting", "mastery", "multi", "unleash", "infuse_shock", "expose_shock", "controlled"]},
+	"flamewall": {"name": "Flame Wall", "color": Color(1.0, 0.42, 0.12), "weapon": "staff", "element": "fire", "role": "area", "form": "wall", "best": 5,
+			"tags": "Spell, Area, Fire, Stays", "about": "A wall of fire across your way. It burns everything inside, and all your projectiles that fly through it deal added fire damage.",
+			"supports": ["fortress", "cascade", "lasting", "arcane", "blast", "infuse_fire", "focus"]},
+	"comet": {"name": "Comet", "color": Color(0.6, 0.88, 1.0), "weapon": "staff", "element": "cold", "role": "single", "form": "comet", "best": 5,
+			"tags": "Spell, Area, Cold", "about": "A huge ball of ice falls where you point. It takes a moment to land and hits very hard.",
+			"supports": ["echo", "focus", "penetrate", "considered", "glaciation", "blast", "infuse_cold", "controlled", "cascade", "arcane"]},
+	"nova": {"name": "Ice Nova", "color": Color(0.4, 0.8, 1.0), "weapon": "staff", "element": "cold", "role": "area", "form": "ring", "best": 5,
+			"tags": "Spell, Area, Cold, Freeze", "about": "A ring of ice around you. It throws monsters back, slows them and freezes them quickly.",
+			"supports": ["projection", "unleash", "blast", "glaciation", "arcane", "echo", "infuse_cold", "focus", "bitefrost"]},
 	"surge": {"name": "Arcane Surge", "color": Color(0.80, 0.50, 1.0), "weapon": "staff", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff", "about": "Magic overflows: you cast much faster, and every 3rd spell also throws three magic bolts that find their target.", "supports": BUFF},
 	"blink": {"name": "Blink", "color": Color(0.65, 0.62, 1.0), "weapon": "staff", "element": "shock", "role": "move", "form": "move",
@@ -122,12 +126,21 @@ const SKILLS := {
 			"tags": "Attack, Movement", "about": "Dash through monsters to where you point, and cut everything on the way.",
 			"supports": ["ready", "close", "brutality", "momentum", "bleed"]},
 	# --- Witch ---
-	"spear": {"name": "Bone Spear", "color": Color(0.95, 0.92, 0.80), "weapon": "sceptre", "element": "", "role": "single", "form": "shot",
-			"tags": "Spell, Projectile, Single target", "about": "A sharp spear of bone that flies through two groups of monsters.", "supports": SHOT},
-	"raise": {"name": "Raise Skeletons", "color": Color(0.75, 0.85, 0.70), "weapon": "sceptre", "element": "", "role": "area", "form": "minion",
-			"tags": "Spell, Minion", "about": "Two skeletons climb out of the ground and fight for you. Monsters attack them too.", "supports": MINION},
-	"spirit": {"name": "Spirit Blast", "color": Color(0.70, 0.45, 1.0), "weapon": "sceptre", "element": "cold", "role": "area", "form": "area",
-			"tags": "Spell, Area, Cold", "about": "Souls burst out of the ground where you point, and also around each of your minions.", "supports": AREA},
+	"drain": {"name": "Essence Drain", "color": Color(0.72, 0.42, 0.95), "weapon": "sceptre", "element": "", "role": "single", "form": "shot", "best": 5,
+			"tags": "Spell, Projectile, Chaos, Damage over time", "about": "A slow ball of chaos that eats one monster for four seconds and heals you with it.",
+			"supports": ["chain", "swift", "arcane", "controlled", "lasting", "unleash", "chaosfreeze", "multi"]},
+	"contagion": {"name": "Contagion", "color": Color(0.50, 0.85, 0.50), "weapon": "sceptre", "element": "", "role": "area", "form": "area", "best": 5,
+			"tags": "Spell, Area, Chaos, Damage over time", "about": "Makes monsters sick. When one of them dies, the plague jumps to all others close by, and takes Essence Drain with it.",
+			"supports": ["blast", "unleash", "hinder", "chaosfreeze", "arcane", "swift", "lasting"]},
+	"bonestorm": {"name": "Bonestorm", "color": Color(0.95, 0.92, 0.80), "weapon": "sceptre", "element": "", "role": "single", "form": "shot", "best": 5,
+			"tags": "Spell, Projectile, Hold", "about": "Hold the button: sharp bones gather around you. Let go, and all of them fly. They stay stuck in monsters and hurt again with your next hit.",
+			"supports": ["multi", "arcane", "brutality", "impale", "pin", "heft", "pierce", "considered"]},
+	"bonecage": {"name": "Bone Cage", "color": Color(0.88, 0.84, 0.72), "weapon": "sceptre", "element": "", "role": "area", "form": "area", "best": 5,
+			"tags": "Spell, Area, Pin", "about": "A ring of bone spikes breaks out of the ground where you point, and pins down everything inside.",
+			"supports": ["blast", "cascade", "pin", "brutality", "arcane", "heft", "echo", "focus"]},
+	"arsonist": {"name": "Skeletal Arsonist", "color": Color(1.0, 0.62, 0.30), "weapon": "sceptre", "element": "fire", "role": "area", "form": "minion", "best": 5,
+			"tags": "Spell, Minion, Fire", "about": "Skeletons that throw fire bombs. They stay with you until they fall. When you have the most of them, a new one makes the oldest explode.",
+			"supports": ["multi", "haste", "infuse_fire", "feeding", "minionmastery", "meatshield", "instability", "lastgasp", "horde", "elemarmy"]},
 	"pact": {"name": "Dark Pact", "color": Color(0.85, 0.30, 0.55), "weapon": "sceptre", "element": "", "role": "buff", "form": "buff",
 			"tags": "Buff, Minion", "about": "Your minions become wild: faster, and they hit much harder. You get stronger too.", "supports": BUFF},
 	"grave": {"name": "Grave Walk", "color": Color(0.55, 0.75, 0.95), "weapon": "sceptre", "element": "cold", "role": "move", "form": "move",

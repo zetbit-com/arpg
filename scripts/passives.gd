@@ -27,7 +27,7 @@ const TEXT := {
 	"mana_regen": "+%s mana per second", "mana_cheap": "Spells cost %s%% less mana", "area": "%s%% bigger blasts",
 	"ignite": "Ignite burns %s%% harder", "freeze": "Freeze lasts %s%% longer", "shocked": "Shock is %s%% stronger",
 	"build_fire": "Ignites %s%% faster", "build_cold": "Freezes %s%% faster", "build_shock": "Shocks %s%% faster",
-	"projectiles": "Fireball throws +%s", "chain": "Chain Lightning reaches %s more monsters",
+	"projectiles": "Fireball throws +%s", "chain": "Spark throws %s more sparks",
 	"health": "+%s health", "health_percent": "%s%% more health", "health_regen": "+%s health per second",
 	"move_speed": "%s%% faster walking", "roll": "Rolls %s%% farther", "potion": "Potions give %s%% more",
 	"health_kill": "+%s health for each kill", "mana_kill": "+%s mana for each kill", "luck": "%s%% more loot", "gem_level": "All skills count %s levels higher",

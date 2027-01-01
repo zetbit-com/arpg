@@ -60,6 +60,23 @@ const SUPPORTS := {
 	"lifeleech": {"name": "Life Leech", "color": Color(0.90, 0.35, 0.45)},
 	"vitality": {"name": "Vitality", "color": Color(0.45, 0.85, 0.50)},
 	"premeditation": {"name": "Premeditation", "color": Color(0.95, 0.70, 0.35)},
+	"accelerate": {"name": "Projectile Acceleration", "color": Color(0.40, 0.85, 0.75)},
+	"arcane": {"name": "Rapid Casting", "color": Color(0.40, 0.60, 1.0)},
+	"mastery": {"name": "Lightning Mastery", "color": Color(0.72, 0.68, 1.0)},
+	"fortress": {"name": "Fortress", "color": Color(0.95, 0.50, 0.30)},
+	"projection": {"name": "Astral Projection", "color": Color(0.70, 0.75, 1.0)},
+	"unleash": {"name": "Unleash", "color": Color(0.85, 0.60, 1.0)},
+	"considered": {"name": "Considered Casting", "color": Color(0.55, 0.50, 0.95)},
+	"controlled": {"name": "Controlled Destruction", "color": Color(0.50, 0.45, 0.85)},
+	"hinder": {"name": "Hinder", "color": Color(0.55, 0.70, 0.55)},
+	"chaosfreeze": {"name": "Chaotic Freeze", "color": Color(0.60, 0.65, 0.95)},
+	"pin": {"name": "Pin", "color": Color(0.80, 0.65, 0.40)},
+	"feeding": {"name": "Feeding Frenzy", "color": Color(0.95, 0.45, 0.35)},
+	"minionmastery": {"name": "Minion Mastery", "color": Color(0.65, 0.90, 0.60)},
+	"meatshield": {"name": "Meat Shield", "color": Color(0.80, 0.55, 0.45)},
+	"elemarmy": {"name": "Elemental Army", "color": Color(0.75, 0.80, 0.50)},
+	"lastgasp": {"name": "Last Gasp", "color": Color(0.75, 0.70, 0.90)},
+	"instability": {"name": "Minion Instability", "color": Color(1.0, 0.60, 0.25)},
 	"horde": {"name": "One More", "color": Color(0.6, 0.85, 0.55)},
 	"armament": {"name": "Elemental Armament", "color": Color(0.95, 0.55, 0.45)},
 	"infuse_shock": {"name": "Lightning Attunement", "color": Color(0.70, 0.65, 1.0)},
@@ -268,6 +285,23 @@ func support_text(id: String, tier: int) -> String:
 		"window": text = "The golden moment is %d%% longer, and letting go in it deals %d%% more damage." % [roundi((Tuning.support_window_longer - 1.0) * 100), value]
 		"supercrit": text = "Critical hits deal %d%% more damage, but your critical chance is %d%% smaller. A certain critical hit stays certain." % [value, roundi(Tuning.support_supercrit_less * 100)]
 		"close": text = "Deals up to %d%% more damage the closer you are. Nothing from %d metres on." % [value, Tuning.support_close_range[1]]
+		"accelerate": text = "Flies %d%% faster and farther." % value
+		"arcane": text = "Casts %d%% faster." % value
+		"mastery": text = "Counts %d level%s higher." % [value, "" if value == 1 else "s"]
+		"minionmastery": text = "The minions count %d level%s higher." % [value, "" if value == 1 else "s"]
+		"fortress": text = "The wall becomes a ring, so everything you shoot out of it flies through fire. Deals %d%% less damage." % value
+		"projection": text = "Bursts where you point instead of around you, and is %d%% bigger." % value
+		"unleash": text = "While you do not cast it, it saves up to %d repeats, one every %.1f seconds. Each deals %d%% of the damage." % [Tuning.seals_most, Tuning.seal_time, value]
+		"considered": text = "Deals %d%% more damage, but casts %d%% slower." % [value, roundi(Tuning.support_considered_slower * 100)]
+		"controlled": text = "Deals %d%% more damage, but never critical hits." % value
+		"hinder": text = "Slows what it hits for %s seconds." % String.num(support_value(id, tier), 1).trim_suffix(".0")
+		"chaosfreeze": text = "Its damage over time also freezes. Works %d%% as well as cold." % value
+		"pin": text = "Hits pin monsters down: they fill the yellow bar %d%% faster, and a full one cannot move." % value
+		"feeding": text = "Minions deal %d%% more damage and are faster, but take 20%% more." % value
+		"meatshield": text = "Minions take %d%% less damage, and monsters attack them first." % value
+		"elemarmy": text = "Minions take %d%% less damage." % value
+		"lastgasp": text = "Minions fight on for %d seconds after they should be dead." % value
+		"instability": text = "Minions explode when they die, for %d%% of their hit times ten." % value
 		"payload": text = "%d%% chance that it explodes a second time." % value
 		"fuse": text = "Explodes after %d%% less time." % value
 		"potent": text = "Monsters it hits take %d%% more fire, cold and lightning damage from you for %d seconds." % [value, roundi(Tuning.support_expose_time)]
@@ -740,6 +774,8 @@ const EMPTY := {"id": "", "role": "", "form": "shot", "element": "", "color": Co
 	"base": 1.0, "stun": 0.0, "vs_broken": 0.0, "heft": 0.0, "penetrate": 0.0, "potent": 0.0, "far": 0.0, "armour_break": 0.0, "impale": 0.0, "impale_more": 0.0,
 	"rupture": 0.0, "bleed": 0.0, "dot_more": 0.0, "dot_time": 1.0, "drain": 0.0, "heal": 0.0, "leech_part": 0.0, "slows": 0.0, "blinds": 0.0, "rage": 0.0, "fuse": 0.0,
 	"chance_again": 0.0, "hard": 3, "walk": 0.0, "here": false, "third": {}, "double": 0, "life_cost": 0.0, "seals": 0.0, "step_in": 0.0, "full": {}, "golden": {}, "wave": 0.0,
+	"wander": 0.0, "bounce": 0, "small": 0, "remote": false, "contagion": 0.0, "spread": 3.0, "stack": 0, "stack_every": 0.11, "chaos_cold": 0.0, "circle": false, "adds_fire": 0.0,
+	"pace": 1.0, "taken": 1.0, "taunt": false, "bursts_low": 0.0, "lingers": 0.0,
 	"extra": {}}   # added damage: element -> [part of the damage, power, boost]
 
 
@@ -834,6 +870,39 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 			"close": stats.close = part
 			"ambush": stats.ambush = part
 			"payload": stats.chance_again = part
+			"accelerate":
+				stats.speed *= 1.0 + part
+				stats.range *= 1.0 + part
+			"arcane":
+				stats.time /= 1.0 + part
+				stats.stack_every /= 1.0 + part
+			"mastery", "minionmastery": more *= 1.0 + Tuning.damage_per_gem_level * value
+			"fortress":
+				stats.circle = true
+				more *= 1.0 - part
+			"projection":
+				stats.remote = true
+				stats.blast *= 1.0 + part
+			"unleash": stats.seals = part
+			"considered":
+				more *= 1.0 + part
+				stats.time /= 1.0 - Tuning.support_considered_slower
+			"controlled":
+				more *= 1.0 + part
+				stats.crit_part = 0.0
+			"hinder": stats.slows = value
+			"chaosfreeze": stats.chaos_cold = part
+			"pin": stats.stun = maxf(stats.stun, 0.8) * (1.0 + part)
+			"feeding":
+				more *= 1.0 + part
+				stats.pace *= 1.0 + part * 0.5
+				stats.taken *= 1.2
+			"meatshield":
+				stats.taken *= 1.0 - part
+				stats.taunt = true
+			"elemarmy": stats.taken *= 1.0 - part
+			"lastgasp": stats.lingers = value
+			"instability": stats.bursts_low = part
 			"fuse":
 				stats.fuse *= 1.0 - part
 				stats.delay *= 1.0 - part * 0.3
@@ -867,6 +936,8 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 			"premeditation": stats.gives["all_damage"] = stats.gives.get("all_damage", 0.0) + value
 			"lasting":
 				stats.life *= 1.0 + part
+				if stats.wander > 0.0:
+					stats.range *= 1.0 + part
 				if stats.look == "gas":
 					stats.ticks = roundi(stats.ticks * (1.0 + part))
 			"ready": stats.wait *= 1.0 - part
@@ -887,7 +958,7 @@ func spell_stats(spell: String, small := {}) -> Dictionary:
 	more *= Gear.change_skill(spell, stats)
 	match spell:
 		"fireball": stats.projectiles += int(Gear.total("projectiles"))
-		"lightning": stats.jumps += int(Gear.total("chain"))
+		"spark": stats.projectiles += int(Gear.total("chain"))
 		"comet":
 			if Passives.has("deep"):
 				stats.fall = 0.5

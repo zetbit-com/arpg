@@ -277,13 +277,21 @@ func describe(skill: String) -> Array:
 
 
 func _describe_numbers(stats: Dictionary, lines: Array, white: Color) -> void:
-	if stats.charge:
+	if stats.charge and stats.stack == 0:
 		lines.append(["Charging takes %.1f seconds. The golden moment stays for %.2f seconds%s" % [stats.time, stats.window,
 				" and gives %d%% more damage" % roundi(stats.in_time * 100) if stats.in_time > 0.0 else ""], Color(1.0, 0.85, 0.45)])
 	if stats.form == "rod":
 		lines.append(["Each burst: %d%% of the damage, %d bursts for each rod. At most %d rods" % [roundi(stats.pulse * 100), stats.bursts, stats.most], white])
 	if stats.boom > 0.0:
 		lines.append(["Explosion of the gas: %s fire damage" % Tuning.short(stats.damage / stats.base * stats.boom), Color(1.0, 0.65, 0.35)])
+	if stats.drain > 0.0:
+		lines.append(["Eats %s health every second for %.1f seconds" % [Tuning.short(stats.damage * stats.drain * (1.0 + stats.dot_more)), stats.life * stats.dot_time], Color(0.8, 0.6, 1.0)])
+	if stats.contagion > 0.0:
+		lines.append(["Plague: %s damage every second for %.1f seconds, 15%% stronger with each jump" % [Tuning.short(stats.damage / stats.base * 0.3 * stats.contagion * (1.0 + stats.dot_more)), stats.life * stats.dot_time], Color(0.6, 1.0, 0.65)])
+	if stats.adds_fire > 0.0:
+		lines.append(["Projectiles that fly through it deal %d%% added fire damage" % roundi(stats.adds_fire * 100), Color(1.0, 0.65, 0.35)])
+	if stats.stack > 0:
+		lines.append(["Up to %d bones, one every %.2f seconds" % [stats.stack + (stats.projectiles - 1) * 2, stats.stack_every], white])
 	if stats.life_cost > 0.0:
 		lines.append(["Costs %d%% of your health" % roundi(stats.life_cost * 100), Color(1.0, 0.5, 0.45)])
 	if not stats.third.is_empty():

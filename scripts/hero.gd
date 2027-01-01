@@ -6,6 +6,7 @@ const CHEST_HEIGHT := 0.9
 const Fireball := preload("res://scripts/fireball.gd")
 const LightningRod := preload("res://scripts/lightning_rod.gd")
 const Crystal := preload("res://scripts/crystal.gd")
+const Zone := preload("res://scripts/zone.gd")
 const FrostRing := preload("res://scripts/frost_ring.gd")
 const Comet := preload("res://scripts/comet.gd")
 const Lightning := preload("res://scripts/leaping_lightning.gd")
@@ -409,6 +410,23 @@ func _keep_drawing(delta: float) -> void:
 	_draw_ring.visible = true
 	_draw_ring.scale = Vector3.ONE * lerpf(2.6, 0.95, done)
 	_draw_ring.material_override.albedo_color = Color(2.4, 1.7, 0.4, 1.0) if golden else (Color(0.95, 1.0, 0.7, 0.25 + 0.5 * done) if done < 1.0 else Color(0.8, 0.85, 0.7, 0.6))
+	if _draw.stats.stack > 0:
+		golden = false
+		var have: int = clampi(int(_draw.time / _draw.stats.stack_every), 1, _draw.stats.stack)
+		if have != _draw.get("have", 0):
+			_draw.have = have
+			Effects.burst(get_parent(), global_position + Vector3.FORWARD.rotated(Vector3.UP, have * 2.4) * 0.9 + Vector3.UP * 1.1, Color(0.97, 0.94, 0.84), Color(0.7, 0.6, 0.5, 0.2), 4, 1.5, 0.15, 0.5, 0.0, "cone")
+			if have == _draw.stats.stack:
+				Sound.play("socket")
+		_draw_ring.scale = Vector3.ONE * lerpf(0.8, 1.8, float(have) / _draw.stats.stack)
+		_draw_ring.material_override.albedo_color = Color(0.95, 0.9, 0.75, 0.4 + 0.5 * have / _draw.stats.stack)
+		if _held[_draw.slot]:
+			return
+		var bones: String = _draw.skill
+		var many: int = have + (_draw.stats.projectiles - 1) * 2
+		_stop_drawing()
+		_cast(bones, {"projectiles": many})
+		return
 	if golden and not _draw.told:
 		_draw.told = true
 		Sound.play("socket")
@@ -651,9 +669,18 @@ func _cast(spell: String, changes := {}) -> void:
 	Triggers.fire("cast", stats.spot, null, stats)
 	if stats.form != "strike":
 		Passives.attacked()
+	var seals := 0
+	if stats.seals > 0.0:    # Unleash
+		seals = mini(int(Skills.since_used(spell) / Tuning.seal_time), Tuning.seals_most)
 	Skills.note_use(spell)
 	if stats.role in ["move", "buff"] or stats.form == "minion":
 		return
+	for i in seals:
+		var saved := stats.duplicate(true)
+		saved.damage *= stats.seals
+		create_tween().tween_callback(func() -> void:
+			if not is_dead():
+				_release(spell, saved)).set_delay(0.14 * (i + 1))
 	if stats.double > 0:    # Double Barrel
 		_shots += 1
 		if _shots % int(stats.double) == 0:
@@ -696,16 +723,14 @@ func _release(skill: String, stats: Dictionary) -> void:
 	match stats.form:
 		"buff": _show_shout(skill, stats)
 		"move": pass
-		"ring", "comet", "area", "rod", "crystals":
-			var middle: Vector3 = chest if stats.form == "ring" else (global_position if stats.here else stats.spot)
+		"ring", "comet", "area", "rod", "crystals", "wall", "zone":
+			var middle: Vector3 = chest if stats.form == "ring" and not stats.remote else (global_position if stats.here else stats.spot)
 			if stats.look == "spin":
 				_spin_left = 0.26
 			if stats.ahead > 0.0:
 				middle = _before_wall(global_position, _aim * stats.ahead)
 			for place in _blast_places(stats, middle):
 				_make(stats, place, _aim)
-			if skill == "spirit":
-				_burst_minions(stats)
 		"line": _make(stats, global_position, _aim)
 		"minion": _make(stats, stats.spot, _aim)
 		_: _make(stats, _hand_spot(), _aim)
@@ -766,6 +791,20 @@ func _make(stats: Dictionary, spot: Vector3, way: Vector3, ignore: Node3D = null
 			var rod := LightningRod.new()
 			rod.owner_hero = self
 			_add(rod, stats, spot)
+		"wall", "zone":
+			var zone := Zone.new()
+			zone.owner_hero = self
+			zone.thick = stats.blast
+			if stats.form == "wall":
+				zone.points.clear()
+				var side := way.cross(Vector3.UP)
+				if stats.circle:
+					for i in 11:
+						zone.points.append(Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 11.0) * 2.7)
+				else:
+					for i in 5:
+						zone.points.append(side * (i - 2) * 1.35)
+			_add(zone, stats, Vector3(spot.x, 0, spot.z))
 		"crystals":   # a curved wall across the way
 			for i: int in stats.count:
 				var turn: float = (i - (stats.count - 1) / 2.0) * 0.32
@@ -793,7 +832,7 @@ func my_minions(look := "") -> Array:
 
 ## The oldest ones make room.
 func _call_minions(stats: Dictionary, spot: Vector3) -> void:
-	Sound.play("build" if stats.look == "ballista" else "bones")
+	Sound.play("bones")
 	var have := my_minions(stats.look)
 	while have.size() > maxi(stats.most - stats.count, 0):
 		have.pop_front().go()
@@ -804,15 +843,6 @@ func _call_minions(stats: Dictionary, spot: Vector3) -> void:
 		if stats.look != "ballista" and stats.count > 1:
 			place = _before_wall(spot, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 1.2)
 		_add(minion, stats, Vector3(place.x, 0, place.z))
-
-
-## Spirit Blast also bursts around each minion.
-func _burst_minions(stats: Dictionary) -> void:
-	var small := stats.duplicate()
-	small.damage *= 0.5
-	small.blast *= 0.8
-	for minion: Node3D in my_minions():
-		_add(AreaHit.new(), small, minion.global_position)
 
 
 # --- Movement skills ---
@@ -863,7 +893,7 @@ func _fly(delta: float) -> void:
 	elif stats.style == "dash":
 		_cut_through(from, stats)
 	if stats.bring:
-		for minion: Node3D in my_minions("skeleton"):
+		for minion: Node3D in my_minions():
 			minion.global_position = _before_wall(global_position, Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU) * 1.6)
 	Triggers.fire("move", global_position, null, stats)
 
@@ -941,7 +971,7 @@ func _raise_hand(spell: String, color: Color, time: float) -> void:
 	var goal := Vector3(1.4, -0.45, 0)
 	if spell == "comet":
 		goal = Vector3(2.5, -0.2, 0)
-	elif spell == "frost":
+	elif spell == "nova":
 		goal = Vector3(1.75, 0.35, 0)
 	_hand_glow.material_override = Shapes.paint(Color(color.lightened(0.35) * 1.5, 1.0), true)
 	_hand_glow.visible = true
@@ -983,7 +1013,7 @@ func _leave_prints() -> void:
 func _blast_places(stats: Dictionary, middle: Vector3) -> Array[Vector3]:
 	var places: Array[Vector3] = [middle]
 	if stats.cascade:
-		var side: Vector3 = _aim.cross(Vector3.UP) * stats.blast * 1.4
+		var side: Vector3 = _aim.cross(Vector3.UP) * stats.blast * 1.4 if stats.form != "wall" else _aim * 2.2
 		for way: Vector3 in [side, -side]:
 			places.append(_before_wall(middle, way))
 	elif stats.projectiles > 1 and stats.form in ["area", "rod"]:   # Scattershot: close together around the spot

@@ -7,6 +7,13 @@ const INK := Color(0.06, 0.05, 0.09)
 
 ## Pictures as text: letter:color:numbers. S = shape, B = bar, D = dot, O = arc (x, y, size, from, to, width), A = arrow, X = explosion.
 const PICTURES := {
+	"spark": "O:#8f93ff:0,0,0.55,0,120,0.1 O:#8f93ff:0,0,0.8,200,300,0.1 D:#dfe2ff:0,0,0.2 D:#b9beff:0.6,-0.55,0.12 D:#b9beff:-0.65,-0.4,0.12 D:#b9beff:-0.35,0.65,0.12 D:#b9beff:0.6,0.5,0.12 S:#ffffff:0.1,-0.5,-0.15,0.05,0.05,0.05,-0.1,0.5,0.2,-0.05,0,-0.05",
+	"flamewall": "S:#f2541b:-0.95,0.8,-0.8,-0.2,-0.5,0.3,-0.3,-0.75,0,0.1,0.3,-0.85,0.5,0.2,0.8,-0.3,0.95,0.8 S:#ffb03a:-0.7,0.8,-0.55,0.35,-0.25,-0.05,0,0.45,0.3,-0.15,0.5,0.5,0.7,0.8",
+	"drain": "D:#5a2a86:0.15,-0.1,0.55 D:#a860e0:0.15,-0.1,0.4 D:#e6c4ff:0.1,-0.15,0.16 S:#8a46c4:-0.95,0.9,-0.35,0.05,-0.05,0.4 D:#ff5a6a:-0.55,-0.6,0.13",
+	"contagion": "D:#3e8a45:0,0,0.35 D:#8fe08a:0,0,0.2 D:#5fb35c:0.65,-0.45,0.17 D:#5fb35c:-0.6,-0.5,0.17 D:#5fb35c:-0.55,0.6,0.17 D:#5fb35c:0.6,0.55,0.17 B:#8fe08a:0.25,-0.2,0.5,-0.35,0.07 B:#8fe08a:-0.25,-0.2,-0.45,-0.38,0.07 B:#8fe08a:-0.22,0.22,-0.42,0.46,0.07 B:#8fe08a:0.22,0.22,0.46,0.42,0.07",
+	"bonestorm": "S:#f4eed6:0.95,-0.95,0.2,-0.05,0.05,-0.2 S:#f4eed6:0.6,-0.95,-0.2,-0.05,-0.35,-0.2 S:#f4eed6:0.95,-0.5,0.2,0.4,0.05,0.25 S:#f4eed6:0.3,-0.6,-0.55,0.45,-0.7,0.3 S:#f4eed6:0.6,0,-0.15,0.85,-0.3,0.7",
+	"bonecage": "S:#d8d0b4:-0.95,0.7,-0.8,-0.6,-0.6,0.75 S:#f4eed6:-0.55,0.85,-0.35,-0.85,-0.15,0.9 S:#f4eed6:0.15,0.9,0.35,-0.85,0.55,0.85 S:#d8d0b4:0.6,0.75,0.8,-0.6,0.95,0.7 D:#c94b4b:0,0.15,0.2",
+	"arsonist": "D:#f4eed6:-0.2,-0.1,0.5 D:#2a1420:-0.4,-0.1,0.12 D:#2a1420:0,-0.1,0.12 S:#f4eed6:-0.45,0.3,0.05,0.3,0,0.65,-0.4,0.65 D:#34343c:0.6,0.4,0.3 X:#ff9a2a:0.72,-0.05,0.25",
 	"canister": "D:#5fae2a:-0.4,0.35,0.34 D:#7fd03a:0.35,0.4,0.38 D:#3c5560:0,-0.1,0.42 S:#9fb4bd:-0.16,-0.75,0.16,-0.75,0.16,-0.45,-0.16,-0.45 D:#b6ff5a:0,-0.1,0.18",
 	"permafrost": "S:#9fe4ff:-0.8,0.8,0.1,-0.95,0.3,-0.75 S:#c9f2ff:-0.75,0.85,0.7,-0.75,0.85,-0.5 S:#9fe4ff:-0.7,0.9,0.95,-0.1,0.95,0.15",
 	"glacial": "S:#7fcdf5:-0.95,0.75,-0.75,-0.2,-0.45,0.75 S:#a9e6ff:-0.5,0.8,-0.1,-0.9,0.3,0.8 S:#7fcdf5:0.3,0.75,0.65,-0.45,0.95,0.75",
@@ -22,7 +29,7 @@ const PICTURES := {
 ## A cut skill gem: a colored tile with cut corners and a picture. half: half of its side.
 static func draw_skill(on: CanvasItem, id: String, c: Vector2, half: float) -> void:
 	var tint: Color = {"fireball": Color(0.62, 0.16, 0.05), "lightning": Color(0.24, 0.18, 0.62), "comet": Color(0.08, 0.30, 0.58),
-			"frost": Color(0.05, 0.42, 0.56), "bolt": Color(0.34, 0.14, 0.52), "sword": Color(0.34, 0.33, 0.40)}.get(id, _tint(id))
+			"nova": Color(0.05, 0.42, 0.56), "bolt": Color(0.34, 0.14, 0.52), "sword": Color(0.34, 0.33, 0.40)}.get(id, _tint(id))
 	_tile(on, c, half, INK)
 	_tile(on, c, half * 0.93, tint.lightened(0.45))
 	_tile(on, c, half * 0.84, tint.darkened(0.45))
@@ -32,9 +39,8 @@ static func draw_skill(on: CanvasItem, id: String, c: Vector2, half: float) -> v
 	var r := half * 0.78
 	match id:
 		"fireball": _fireball(on, c, r)
-		"lightning": _lightning(on, c, r)
 		"comet": _comet(on, c, r)
-		"frost": _frost(on, c, r)
+		"nova": _frost(on, c, r)
 		"bolt": _bolt(on, c, r)
 		"sword": _sword(on, c, r)
 		_: _picture(on, id, c, r)
@@ -72,19 +78,6 @@ static func _fireball(on: CanvasItem, c: Vector2, r: float) -> void:
 	on.draw_circle(c + Vector2(-0.34, 0.34) * r, r * 0.17, Color(1.0, 0.98, 0.8), true, -1.0, true)
 	for spark: Vector2 in [Vector2(0.72, 0.2), Vector2(0.5, 0.62), Vector2(-0.55, -0.62)]:
 		on.draw_circle(c + spark * r, r * 0.07, Color(1.0, 0.7, 0.25), true, -1.0, true)
-
-
-## A thick bolt that jumps on to two more points.
-static func _lightning(on: CanvasItem, c: Vector2, r: float) -> void:
-	for side: Array in [[[0.1, 0.05], [0.5, -0.1], [0.55, 0.25], [0.88, 0.1]], [[-0.1, -0.1], [-0.42, 0.12], [-0.55, -0.2], [-0.85, 0.05]]]:
-		var line := PackedVector2Array()
-		for point: Array in side:
-			line.append(c + Vector2(point[0], point[1]) * r)
-		on.draw_polyline(line, Color(0.5, 0.55, 1.0), r * 0.13, true)
-		on.draw_polyline(line, Color(0.92, 0.94, 1.0), r * 0.05, true)
-		on.draw_circle(line[3], r * 0.13, Color(0.75, 0.8, 1.0), true, -1.0, true)
-	_shape(on, c, r, [[0.3, -0.98], [-0.5, 0.12], [-0.08, 0.12], [-0.32, 0.98], [0.52, -0.2], [0.08, -0.2]], Color(0.66, 0.70, 1.0))
-	_shape(on, c, r, [[0.2, -0.78], [-0.3, 0.02], [0.05, 0.02], [-0.16, 0.6], [0.32, -0.1], [-0.02, -0.1]], Color(0.97, 0.97, 1.0), false)
 
 
 ## A crooked block of ice falling from the sky.
@@ -198,9 +191,6 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 						for i in n.size() / 2:
 							points.append([n[i * 2], n[i * 2 + 1]])
 						_shape(on, c, r, points, color)
-		"lance":
-			_shape(on, c, r, [[0.95, -0.95], [0.18, 0.12], [-0.9, 0.9], [-0.12, -0.18]], Color(0.62, 0.88, 1.0))
-			_shape(on, c, r, [[0.95, -0.95], [0.0, 0.0], [-0.9, 0.9], [-0.12, -0.18]], Color(0.92, 0.98, 1.0), false)
 		"surge":
 			for i in 3:
 				on.draw_arc(c, r * (0.92 - i * 0.24), i * 2.1, i * 2.1 + PI * 1.35, 24, Color(0.85, 0.6, 1.0).lightened(i * 0.25), r * 0.13, true)
@@ -303,16 +293,6 @@ static func _picture(on: CanvasItem, id: String, c: Vector2, r: float) -> void:
 		"step":
 			_speed(on, c, r, Color(0.75, 0.62, 1.0))
 			_shape(on, c, r, [[-0.4, -0.55], [0.95, -0.05], [-0.4, 0.45], [-0.1, -0.05]], Color(0.75, 0.6, 1.0))
-		"spear":
-			_shape(on, c, r, [[0.98, -0.98], [0.02, 0.32], [-0.32, -0.02]], bone)
-			for at: Vector2 in [Vector2(-0.45, 0.2), Vector2(-0.2, 0.45)]:
-				_dot(on, c, r, at, 0.2, bone)
-		"raise":
-			_shape(on, c, r, [[-0.9, 0.55], [0.9, 0.55], [0.7, 0.9], [-0.7, 0.9]], Color(0.42, 0.32, 0.25))
-			_skull(on, c, r, Vector2(0, -0.35), 0.5, bone, Color(0.3, 0.1, 0.45))
-		"spirit":
-			_boom(on, c, r, Vector2(0, 0.1), 0.85, Color(0.5, 0.25, 0.9), Color(0.75, 0.5, 1.0), 8)
-			_skull(on, c, r, Vector2(0, -0.05), 0.33, Color(0.95, 0.9, 1.0), Color(0.3, 0.1, 0.5))
 		"pact":
 			for i in 5:
 				var a := Vector2.UP.rotated(TAU * i / 5.0) * 0.85

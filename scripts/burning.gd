@@ -63,7 +63,13 @@ func _physics_process(delta: float) -> void:
 			hit *= 2.0
 		_was = enemy.global_position
 	Triggers.number_color = COLORS[kind] if kind != "fire" else Triggers.PLAIN
-	enemy.take_hit(hit, Vector3.ZERO)
+	if stats.get("slows", 0.0) > 0.0:
+		enemy.slow(1.0)
+		Net.effect(enemy, "slow", 1.0)
+	if stats.get("chaos_cold", 0.0) > 0.0:
+		enemy.take_hit(hit, Vector3.ZERO, false, "cold", stats.chaos_cold * 2.0)
+	else:
+		enemy.take_hit(hit, Vector3.ZERO)
 	Triggers.number_color = Triggers.PLAIN
 	if heal > 0.0 and is_instance_valid(Net.local_hero):
 		Net.local_hero.heal(hit * heal)

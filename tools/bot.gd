@@ -19,12 +19,13 @@ func equip(cls: String, level: int) -> void:
 			if s > score: score = s; best = it
 		Gear.worn[slot] = best
 	var ids := List.SKILLS.keys().filter(func(i): return List.SKILLS[i].weapon == Tuning.classes[cls].weapon)
+	ids.sort_custom(func(a, z): return int(List.SKILLS[a].form == "minion") > int(List.SKILLS[z].form == "minion"))
 	Gems.skill_slots = [{}, {}, {}, {}, {}]
 	var many := clampi(1 + level / 4, 1, 5); var picked := []
 	for role in ["area", "single", "move", "buff", "area", "area"]:
 		for id in ids: if picked.size() < many and List.SKILLS[id].role == role and not picked.has(id): picked.append(id); break
 	for i in picked.size():
-		var sup: Array = List.SKILLS[picked[i]].supports.filter(func(s): return s in ["damage", "cheap", "armament", "haste", "comorbid"]) if level > 8 else []
+		var sup: Array = List.SKILLS[picked[i]].supports.filter(func(s): return s in ["damage", "cheap"]) if level > 8 else []
 		Gems.skill_slots[i] = {"id": picked[i], "level": clampi(1 + int(level / 3.2), 1, 20), "supports": (sup + ["", ""]).slice(0, 2), "tiers": [Gear.best_tier(level), Gear.best_tier(level)]}
 	Passives.taken.clear()
 	for goal in ["embers", "might", "well", "chill", "quick", "storm", "searing", "cruel", "deep", "wide", "far", "dance"]:
