@@ -276,14 +276,11 @@ func throw_worn(slot: String) -> void:
 # --- Drops ---
 
 func roll_drop(item_level: int, luck := 1.0) -> Dictionary:
-	if randf() >= Tuning.drop_gear * luck:
+	if randf() >= Tuning.gear_per_map * luck / Tuning.map_kills(item_level):
 		return {}
-	var roll := randf()
-	var rarity := 0
-	if roll < Tuning.gear_rare_chance:
-		rarity = 2
-	elif roll < Tuning.gear_rare_chance + Tuning.gear_magic_chance:
-		rarity = 1
+	var rarity := 2 if randf() < Tuning.gear_rare_chance else 1
+	if item_level < Tuning.gear_normal_until and randf() < Tuning.gear_normal_chance:
+		rarity = 0
 	return make(SLOTS.pick_random(), rarity, item_level)
 
 
@@ -305,7 +302,7 @@ func any_legendary(item_level: int) -> Dictionary:
 func roll_legendary(monster_level: int, worth: float) -> Dictionary:
 	if monster_level < Tuning.legendary_from:
 		return {}
-	var map := Tuning.at_level(Tuning.kills_for_level, mini(monster_level, Tuning.max_level)) * Tuning.map_worth
+	var map := Tuning.map_kills(monster_level)
 	var luck: float = (1.0 + total("luck") / 100.0) * (1.0 + Tuning.depth_luck * Net.trip.depth) * Net.mod("legendary")
 	return any_legendary(monster_level) if randf() < Tuning.legendary_per_map * luck * worth / map else {}
 
@@ -407,8 +404,9 @@ func tier_chances(item_level: int) -> Dictionary:
 		chance = minf(Tuning.tier_one_chance + Tuning.challenge_tier_one * maxi(item_level - start, 0), Tuning.tier_one_most)
 	var chances := {best: chance}
 	var left := 100.0 - chance
-	for tier in range(best + 1, WORST_TIER + 1):
-		var part: float = left if tier == WORST_TIER else left * Tuning.next_tier_share
+	var worst := mini(best + Tuning.worst_tier_below, WORST_TIER)
+	for tier in range(best + 1, worst + 1):
+		var part: float = left if tier == worst else left * Tuning.next_tier_share
 		chances[tier] = part
 		left -= part
 	return chances

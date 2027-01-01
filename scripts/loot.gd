@@ -17,6 +17,9 @@ var _gem: MeshInstance3D
 
 
 func _ready() -> void:
+	if item.kind == "gear" and shared_id < 0 and item.rarity < Settings.loot_shown:
+		queue_free()   # the player does not want to see it (options)
+		return
 	add_to_group("loot")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var color := Gems.item_color(item)
@@ -109,6 +112,8 @@ func given_to(hero: Node3D, is_me: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	if _gem == null:
+		return
 	_time += delta
 	_age += delta
 	# Shards and orbs come by themselves, with Treasure Hunter all gems too. Not what somebody has thrown away.

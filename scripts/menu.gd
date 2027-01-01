@@ -281,6 +281,10 @@ func _show_options() -> void:
 		Settings.save()
 		Sound.play("pickup"))
 	_list.add_child(slider)
+	_button("Gear on the ground:  " + ["everything", "blue and better", "only rare and better"][Settings.loot_shown], func() -> void:
+		Settings.loot_shown = (Settings.loot_shown + 1) % 3
+		Settings.save()
+		_show_options())
 	_switch("Full screen", Settings.full_screen, Settings.set_full_screen)
 	_switch("Screen shake", Settings.shake, func(on: bool) -> void:
 		Settings.shake = on

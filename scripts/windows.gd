@@ -7,6 +7,7 @@ const LegendWindow := preload("res://scripts/legend_window.gd")
 const StarWindow := preload("res://scripts/star_window.gd")
 const Stash := preload("res://scripts/stash.gd")
 const Relics := preload("res://scripts/relics.gd")
+const SettingsTool := preload("res://scripts/settings_tool.gd")
 const StatsPage := preload("res://scripts/stats_page.gd")
 const TreeView := preload("res://scripts/tree_view.gd")
 const Icons := preload("res://scripts/icons.gd")
@@ -64,6 +65,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_open("" if _page == "stars" else "stars")
 			else:
 				Gems.message.emit("Star levels begin after level %d" % Tuning.max_level)
+		KEY_F2:
+			if DebugWindow.allowed():
+				_open("" if _page == "settings" else "settings")
 		KEY_F1:
 			if DebugWindow.allowed():
 				_open("" if _page == "debug" else "debug")
@@ -105,7 +109,7 @@ func _open(page: String) -> void:
 
 
 func _refresh_later() -> void:
-	if _page not in ["", "tree", "maps", "debug", "legends", "stars"]:
+	if _page not in ["", "tree", "maps", "debug", "legends", "stars", "settings"]:
 		_rebuild.call_deferred()
 
 
@@ -123,7 +127,7 @@ func _rebuild() -> void:
 		_tree = null
 	if _page == "":
 		return
-	var pages := {"maps": MapWindow, "debug": DebugWindow, "legends": LegendWindow, "stars": StarWindow}
+	var pages := {"maps": MapWindow, "debug": DebugWindow, "settings": SettingsTool, "legends": LegendWindow, "stars": StarWindow}
 	if pages.has(_page):
 		_tree = pages[_page].new()
 		_tree.close = func() -> void: _open("")

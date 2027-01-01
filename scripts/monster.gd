@@ -547,7 +547,7 @@ func _drop_level() -> int:
 func _drops() -> Array:
 	var luck: float = Tuning.monster_ranks[rank].luck * (1.0 + Gear.total("luck") / 100.0) * (Tuning.event_luck if event >= 0 else 1.0) \
 			* (1.0 + Tuning.depth_luck * Net.trip.depth)
-	return [Gems.roll_drop(_drop_level(), luck * Net.mod("gems")), Gear.roll_drop(_drop_level(), luck * Net.mod("gear")), Gems.roll_shards(luck * Net.mod("shards"))].filter(
+	return [Gems.roll_drop(_drop_level(), luck * Net.mod("gems")), Gear.roll_drop(_drop_level(), luck * Net.mod("gear")), Gems.roll_shards(_drop_level(), luck * Net.mod("shards"))].filter(
 			func(drop: Dictionary) -> bool: return not drop.is_empty())
 
 

@@ -482,7 +482,7 @@ func _grow(skill: Dictionary, goal: int) -> void:
 
 ## About one orb in 5 maps. worth: how much experience the monster gives, so elites and bosses drop it more often.
 func roll_orb(monster_level: int, worth: float) -> Dictionary:
-	var map := Tuning.at_level(Tuning.kills_for_level, monster_level) * Tuning.map_worth
+	var map := Tuning.map_kills(monster_level)
 	if randf() >= Tuning.orb_per_map * Net.mod("orbs") * worth / map:
 		return {}
 	var best := "minor"
@@ -852,11 +852,12 @@ func roll_drop(monster_level: int, luck := 1.0) -> Dictionary:
 		gem_dropped = true
 		return {"kind": "raw_skill", "id": "", "level": 1}
 	var roll := randf()
-	var supports: float = Tuning.drop_support_gem * Net.mod("supports")
+	var map := Tuning.map_kills(monster_level)
+	var supports: float = Tuning.gems_support_per_map / map * Net.mod("supports")
 	if roll < supports * luck:
 		gem_dropped = true
 		return _raw_support(monster_level)
-	if roll < (supports + Tuning.drop_skill_gem) * luck:
+	if roll < (supports + Tuning.gems_skill_per_map / map) * luck:
 		gem_dropped = true
 		return _raw_skill(monster_level)
 	return {}
@@ -906,8 +907,8 @@ func chest_drops(level: int, golden: bool) -> Array:
 	return drops
 
 
-func roll_shards(luck := 1.0) -> Dictionary:
-	if randf() >= Tuning.drop_shards * luck:
+func roll_shards(monster_level: int, luck := 1.0) -> Dictionary:
+	if randf() >= Tuning.shards_per_map * luck / Tuning.map_kills(monster_level):
 		return {}
 	return _shards(1)
 

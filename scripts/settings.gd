@@ -9,6 +9,7 @@ var shake := true
 var damage_numbers := true
 var health_above := false   # bars above the hero
 var mana_above := false
+var loot_shown := 0          # 0 = everything, 1 = blue and better, 2 = rare and better
 
 
 func _ready() -> void:
@@ -20,6 +21,7 @@ func _ready() -> void:
 		damage_numbers = file.get_value("options", "damage_numbers", damage_numbers)
 		health_above = file.get_value("options", "health_above", health_above)
 		mana_above = file.get_value("options", "mana_above", mana_above)
+		loot_shown = file.get_value("options", "loot_shown", loot_shown)
 	if not full_screen and not Save.is_second():
 		_apply_screen()
 
@@ -32,6 +34,7 @@ func save() -> void:
 	file.set_value("options", "damage_numbers", damage_numbers)
 	file.set_value("options", "health_above", health_above)
 	file.set_value("options", "mana_above", mana_above)
+	file.set_value("options", "loot_shown", loot_shown)
 	Save.store(file, Save.path(SAVE_FILE))
 
 
